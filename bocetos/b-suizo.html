@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boceto B · Suizo — Incipit 2.0</title>
+    <link rel="preconnect" href="https://fonts.bunny.net" />
+    <link href="https://fonts.bunny.net/css?family=inter-tight:400,500,600,700,800" rel="stylesheet" />
+    <link rel="stylesheet" href="comun/marco.css" />
+    <link rel="stylesheet" href="comun/puntuacion.css" />
+    <style>
+      body {
+        --pagina: #dcdcdc;
+        --pagina-tinta: #0b0b0b;
+        --fondo: #ffffff;
+        --tinta: #0b0b0b;
+        --t2: #5c5c5c;
+        --t3: #9b9b9b;
+        --hilo: #0b0b0b;
+        --hilo-suave: #e6e6e6;
+        --acento: #2347ff;
+        --sans: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;
+        /* puntuación: estante de 10 lomos, en negro */
+        --r-lleno: var(--tinta);
+        --r-estante: var(--tinta);
+      }
+
+      .pantalla {
+        font-family: var(--sans);
+        letter-spacing: -0.01em;
+      }
+
+      .portada {
+        display: block;
+        object-fit: cover;
+        background: var(--hilo-suave);
+      }
+
+      .sin-portada {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 9%;
+        background: var(--tinta);
+        color: #fff;
+      }
+
+      .sp-titulo {
+        font: 700 11px/1 var(--sans);
+        letter-spacing: -0.02em;
+      }
+
+      .sp-autor {
+        font: 500 7px/1.1 var(--sans);
+        color: #9b9b9b;
+      }
+
+      .mayus {
+        font: 600 10.5px/1 var(--sans);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ------------------------------------------------------ biblioteca */
+      .sz {
+        padding: 58px 20px 120px;
+      }
+
+      .sz-cab {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .sz-cab h1 {
+        margin: 0;
+        font: 800 30px/1 var(--sans);
+        letter-spacing: -0.045em;
+      }
+
+      .sz-cab .sz-fecha {
+        margin-left: auto;
+        color: var(--t3);
+      }
+
+      .sz-icono {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+      }
+
+      .sz-cifras {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin-top: 18px;
+        border-block: 2px solid var(--hilo);
+      }
+
+      .sz-cifras div {
+        padding: 12px 0 12px 10px;
+        border-left: 1px solid var(--hilo-suave);
+      }
+
+      .sz-cifras div:first-child {
+        padding-left: 0;
+        border-left: 0;
+      }
+
+      .sz-cifras b {
+        display: block;
+        font: 700 34px/1 var(--sans);
+        letter-spacing: -0.05em;
+      }
+
+      .sz-cifras span {
+        display: block;
+        margin-top: 8px;
+        color: var(--t2);
+        font-size: 9.5px;
+      }
+
+      .sz-cifras .activo b {
+        color: var(--acento);
+      }
+
+      .sz-sec {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin: 30px 0 14px;
+        padding-top: 8px;
+        border-top: 1px solid var(--hilo);
+      }
+
+      .sz-sec span:first-child {
+        color: var(--t3);
+      }
+
+      .sz-sec em {
+        margin-left: auto;
+        font-style: normal;
+        color: var(--t3);
+      }
+
+      .sz-ley {
+        position: relative;
+        display: grid;
+        grid-template-columns: 58px 1fr auto;
+        gap: 14px;
+        align-items: start;
+        padding-bottom: 16px;
+        margin-bottom: 16px;
+      }
+
+      .sz-ley .portada {
+        width: 58px;
+        height: 87px;
+      }
+
+      .sz-ley h3 {
+        margin: 0;
+        font: 700 18px/1.08 var(--sans);
+        letter-spacing: -0.03em;
+      }
+
+      .sz-ley p {
+        margin: 4px 0 0;
+        color: var(--t2);
+        font-size: 14px;
+      }
+
+      .sz-ley .sz-pag {
+        margin-top: 18px;
+        color: var(--t3);
+      }
+
+      .sz-pct {
+        font: 700 30px/0.9 var(--sans);
+        letter-spacing: -0.05em;
+      }
+
+      .sz-pct small {
+        font-size: 15px;
+        letter-spacing: 0;
+      }
+
+      .sz-pct.vacio {
+        color: var(--hilo-suave);
+      }
+
+      .sz-barra {
+        position: absolute;
+        left: 72px;
+        right: 0;
+        bottom: 0;
+        height: 3px;
+        background: var(--hilo-suave);
+      }
+
+      .sz-barra i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: var(--acento);
+      }
+
+      .sz-rejilla {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+
+      .sz-rejilla .portada {
+        width: 100%;
+        aspect-ratio: 2 / 3;
+      }
+
+      .sz-lista {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .sz-lista li {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px;
+        padding: 11px 0;
+        border-bottom: 1px solid var(--hilo-suave);
+        font: 600 15px/1.2 var(--sans);
+      }
+
+      .sz-lista li span {
+        color: var(--t3);
+        font-weight: 500;
+        font-size: 13px;
+      }
+
+      .sz-tabs {
+        position: absolute;
+        inset: auto 0 0;
+        z-index: 20;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        padding: 0 20px 30px;
+        background: var(--fondo);
+        border-top: 2px solid var(--hilo);
+      }
+
+      .sz-tabs span {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 14px 0 0;
+        color: var(--t3);
+      }
+
+      .sz-tabs span::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        background: var(--hilo-suave);
+      }
+
+      .sz-tabs span.activo {
+        color: var(--tinta);
+      }
+
+      .sz-tabs span.activo::before {
+        background: var(--acento);
+      }
+
+      /* ----------------------------------------------------------- ficha */
+      .sz-ficha {
+        padding: 56px 20px 64px;
+      }
+
+      .sz-nav {
+        display: flex;
+        justify-content: space-between;
+        color: var(--t2);
+      }
+
+      .sz-titulo {
+        margin: 26px 0 18px;
+        font: 800 44px/0.92 var(--sans);
+        letter-spacing: -0.055em;
+      }
+
+      .sz-fi-grid {
+        display: grid;
+        grid-template-columns: 128px 1fr;
+        gap: 16px;
+      }
+
+      .sz-fi-grid .portada {
+        width: 128px;
+        height: 194px;
+      }
+
+      .sz-datos {
+        margin: 0;
+        border-top: 2px solid var(--hilo);
+      }
+
+      .sz-datos div {
+        padding: 7px 0;
+        border-bottom: 1px solid var(--hilo-suave);
+      }
+
+      .sz-datos dt {
+        color: var(--t3);
+        font-size: 9px;
+      }
+
+      .sz-datos dd {
+        margin: 3px 0 0;
+        font: 600 13.5px/1.15 var(--sans);
+      }
+
+      .sz-estados {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border: 2px solid var(--hilo);
+      }
+
+      .sz-estados span {
+        padding: 12px 4px;
+        text-align: center;
+        font: 600 12.5px/1 var(--sans);
+        border-left: 1px solid var(--hilo);
+      }
+
+      .sz-estados span:first-child {
+        border-left: 0;
+      }
+
+      .sz-estados span.activo {
+        background: var(--tinta);
+        color: #fff;
+      }
+
+      .sz-puntua {
+        display: flex;
+        align-items: flex-end;
+        gap: 18px;
+      }
+
+      .sz-nota {
+        font: 800 78px/0.76 var(--sans);
+        letter-spacing: -0.06em;
+        min-width: 62px;
+      }
+
+      .sz-nota small {
+        font-size: 16px;
+        letter-spacing: 0;
+        color: var(--t3);
+      }
+
+      .sz-puntua .r {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+
+      .sz-puntua .r-etiqueta b {
+        display: none;
+      }
+
+      .sz-puntua .r-etiqueta span {
+        opacity: 1;
+        font: 700 13px var(--sans);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .sz-lecturas {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+
+      .sz-lecturas td {
+        padding: 9px 0;
+        border-bottom: 1px solid var(--hilo-suave);
+      }
+
+      .sz-lecturas td:first-child {
+        width: 34px;
+        color: var(--t3);
+        font-weight: 600;
+      }
+
+      .sz-lecturas td:last-child {
+        text-align: right;
+        color: var(--t3);
+      }
+
+      .sz-mas {
+        display: inline-block;
+        margin-top: 12px;
+        color: var(--acento);
+      }
+
+      .sz-texto {
+        margin: 0;
+        font: 400 15.5px/1.5 var(--sans);
+        letter-spacing: -0.005em;
+      }
+
+      .sz-fuente {
+        margin: 12px 0 0;
+        color: var(--t3);
+        font-size: 9px;
+      }
+
+      /* ---------------------------------------------------- exportación */
+      .ex-sz {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 20px 20px 18px;
+        background: var(--acento);
+        color: #fff;
+        font-family: var(--sans);
+      }
+
+      .ex-sz-top {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        padding-bottom: 8px;
+        border-bottom: 2px solid #fff;
+        font-size: 9px;
+      }
+
+      .ex-sz-top span:last-child {
+        text-align: right;
+      }
+
+      .ex-sz-gigante {
+        margin: 2px 0 0 -16px;
+        font: 800 292px/0.8 var(--sans);
+        letter-spacing: -0.075em;
+      }
+
+      .ex-sz-linea {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-block: 1px solid #fff;
+        font-size: 9px;
+      }
+
+      .ex-sz-rejilla {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 4px;
+        margin-top: 12px;
+      }
+
+      .ex-sz-rejilla .portada {
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        filter: grayscale(1) contrast(1.15) brightness(1.05);
+        mix-blend-mode: multiply;
+        background: #fff;
+      }
+
+      .ex-sz-rejilla .sin-portada {
+        background: #fff;
+        color: #000;
+      }
+
+      .ex-sz-rejilla .fav {
+        filter: none;
+        mix-blend-mode: normal;
+        outline: 2px solid #fff;
+        outline-offset: 1px;
+      }
+
+      .ex-sz-meses {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 4px;
+        height: 62px;
+        margin-top: auto;
+        padding-bottom: 10px;
+      }
+
+      .ex-sz-meses div {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: stretch;
+        gap: 4px;
+      }
+
+      .ex-sz-meses i {
+        display: block;
+        background: #fff;
+      }
+
+      .ex-sz-meses i.cero {
+        height: 2px !important;
+        opacity: 0.4;
+      }
+
+      .ex-sz-meses span {
+        text-align: center;
+        font: 600 8px/1 var(--sans);
+      }
+
+      .ex-sz-cifras {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-top: 2px solid #fff;
+      }
+
+      .ex-sz-cifras div {
+        padding-top: 8px;
+      }
+
+      .ex-sz-cifras b {
+        display: block;
+        font: 700 30px/1 var(--sans);
+        letter-spacing: -0.05em;
+      }
+
+      .ex-sz-cifras span {
+        display: block;
+        margin-top: 4px;
+        font-size: 8.5px;
+        opacity: 0.85;
+      }
+
+      .ex-sz-fav {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-top: 14px;
+        padding-top: 8px;
+        border-top: 1px solid #fff;
+        font: 700 15px/1.1 var(--sans);
+        letter-spacing: -0.02em;
+      }
+
+      .ex-sz-fav span {
+        font-size: 9px;
+        letter-spacing: 0.04em;
+      }
+    </style>
+  </head>
+  <body class="boceto">
+    <div id="cab"></div>
+    <main class="telefonos"></main>
+
+    <script src="comun/datos.js"></script>
+    <script src="comun/puntuacion.js"></script>
+    <script>
+      const I = INCIPIT
+      const L = (id) => I.libro(id)
+      const dos = (n) => String(n).padStart(2, '0')
+
+      const icono = {
+        buscar:
+          '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>',
+        mas: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v16M4 12h16"/></svg>',
+      }
+
+      const leyendo = I.leyendo
+        .map(({ id, pagina, desde }) => {
+          const l = L(id)
+          const pct = pagina ? Math.round((pagina / l.p) * 100) : null
+          return `<article class="sz-ley">${I.portada(id)}
+            <div><h3>${l.t}</h3><p>${l.a}</p>
+              <p class="sz-pag mayus num">${pagina ? `${pagina} / ${l.p} págs.` : `Desde 03.12`}</p></div>
+            <b class="sz-pct num ${pct ? '' : 'vacio'}">${pct ?? '—'}${pct ? '<small>%</small>' : ''}</b>
+            ${pct ? `<i class="sz-barra"><i style="width:${pct}%"></i></i>` : ''}
+          </article>`
+        })
+        .join('')
+
+      const biblioteca = `<div class="sz">
+        <header class="sz-cab"><h1>Incipit</h1><span class="sz-fecha mayus num">20.12.26</span>
+          <span class="sz-icono">${icono.buscar}</span><span class="sz-icono">${icono.mas}</span></header>
+        <div class="sz-cifras">
+          ${['leyendo', 'pendiente', 'leido', 'abandonado']
+            .map(
+              (e, i) =>
+                `<div class="${i === 0 ? 'activo' : ''}"><b class="num">${dos(I.estantes[e])}</b><span class="mayus">${I.estadosPlural[e]}</span></div>`,
+            )
+            .join('')}
+        </div>
+
+        <h2 class="sz-sec mayus"><span>01</span><span>Leyendo ahora</span></h2>
+        ${leyendo}
+
+        <h2 class="sz-sec mayus"><span>02</span><span>Leídos en 2026</span><em class="num">12</em></h2>
+        <div class="sz-rejilla">${I.anio.map(({ id }) => I.portada(id)).join('')}</div>
+
+        <h2 class="sz-sec mayus"><span>03</span><span>Siguientes pendientes</span><em class="num">37</em></h2>
+        <ul class="sz-lista">${I.pendientes
+          .map((id) => `<li>${L(id).t}<span>${L(id).a.split(' ').slice(-1)}</span></li>`)
+          .join('')}</ul>
+      </div>`
+
+      const tabs = `<nav class="sz-tabs mayus"><span class="activo">Biblioteca</span><span>Buscar</span><span>Resumen</span></nav>`
+
+      const f = I.ficha
+      const lf = L(f.id)
+      const fecha = (s) => s // los bocetos ya traen la fecha legible
+      const ficha = `<div class="sz-ficha">
+        <div class="sz-nav mayus"><span>← Biblioteca</span><span>Editar</span></div>
+        <h1 class="sz-titulo">La sombra<br>del viento</h1>
+        <div class="sz-fi-grid">
+          ${I.portada(f.id, { tam: 'L' })}
+          <dl class="sz-datos">
+            <div><dt class="mayus">Autor</dt><dd>${lf.a}</dd></div>
+            <div><dt class="mayus">Saga</dt><dd>${f.saga}, ${f.sagaN}</dd></div>
+            <div><dt class="mayus">Edición</dt><dd>${f.editorial}, ${f.edicion}</dd></div>
+            <div><dt class="mayus">Páginas</dt><dd class="num">${lf.p}</dd></div>
+          </dl>
+        </div>
+
+        <h3 class="sz-sec mayus"><span>01</span><span>Estado</span></h3>
+        <div class="sz-estados">${['leyendo', 'pendiente', 'leido', 'abandonado']
+          .map((e) => `<span class="${e === f.estado ? 'activo' : ''}">${I.estados[e]}</span>`)
+          .join('')}</div>
+
+        <h3 class="sz-sec mayus"><span>02</span><span>Puntuación</span><em>toca o arrastra</em></h3>
+        <div class="sz-puntua">
+          <b class="sz-nota num" id="sz-nota">${f.nota}</b>
+          <span data-puntuacion="estante" data-valor="${f.nota}" data-interactivo></span>
+        </div>
+
+        <h3 class="sz-sec mayus"><span>03</span><span>Lecturas</span><em>2</em></h3>
+        <table class="sz-lecturas num">${f.lecturas
+          .map((l) => `<tr><td>${dos(l.n)}</td><td>${fecha(l.inicio)} → ${fecha(l.fin)}</td><td>${l.dias} d</td></tr>`)
+          .join('')}</table>
+        <span class="sz-mas mayus">+ Nueva lectura</span>
+
+        <h3 class="sz-sec mayus"><span>04</span><span>Notas</span><em>privadas</em></h3>
+        <p class="sz-texto">${f.notas}</p>
+
+        <h3 class="sz-sec mayus"><span>05</span><span>Sinopsis</span></h3>
+        <p class="sz-texto">${f.sinopsis}</p>
+        <p class="sz-fuente mayus">Fuente: Google Books · ES</p>
+      </div>`
+
+      const r = I.resumen
+      const exportacion = `<div class="ex-sz">
+        <div class="ex-sz-top mayus"><span>Incipit</span><span>Resumen anual</span><span>${r.anio}</span></div>
+        <div class="ex-sz-gigante num">${r.libros}</div>
+        <div class="ex-sz-linea mayus"><span>Libros leídos</span><span class="num">01.01 — 31.12.${r.anio}</span></div>
+        <div class="ex-sz-rejilla">${I.anio
+          .map(({ id }) => I.portada(id, { clase: id === r.favorito ? 'fav' : '' }))
+          .join('')}</div>
+        <div class="ex-sz-meses">${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+          .map((m) => {
+            const n = I.anio.filter((x) => x.mes === m).length
+            return `<div><i class="${n ? '' : 'cero'}" style="height:${n * 22}px"></i><span>${m[0].toUpperCase()}</span></div>`
+          })
+          .join('')}</div>
+        <div class="ex-sz-cifras">
+          <div><b class="num">${r.paginas}</b><span class="mayus">Páginas</span></div>
+          <div><b class="num">${r.paginasDia}</b><span class="mayus">Páginas al día</span></div>
+          <div><b class="num">${r.media}</b><span class="mayus">Nota media</span></div>
+        </div>
+        <div class="ex-sz-fav"><span class="mayus">Favorito</span>${L(r.favorito).t} — ${L(r.favorito).a}</div>
+      </div>`
+
+      document.getElementById('cab').outerHTML = I.cabecera(
+        'b-suizo.html',
+        'Dirección B',
+        'Monocromo suizo',
+        'Blanco y negro, rejilla estricta, grotesca muy apretada y cifras grandes. Un único azul para lo que importa (el progreso, lo activo). Puntuación con un «estante» de diez lomos.',
+      )
+      document.querySelector('.telefonos').innerHTML =
+        I.telefono(biblioteca, {
+          titulo: 'Biblioteca',
+          nota: 'Los cuatro estantes como cifras; debajo, lectura en curso y tu año.',
+          extra: tabs,
+        }) +
+        I.telefono(ficha, { titulo: 'Ficha del libro', nota: 'Rejilla de datos, estado en bloque, nota en grande.' }) +
+        I.historia(exportacion, {
+          titulo: 'Exportación · Tu año',
+          nota: 'Cartel: portadas en duotono azul; el favorito, a todo color.',
+        })
+      I.iniciarPuntuaciones()
+      document.addEventListener('puntuacion', (e) => {
+        document.getElementById('sz-nota').textContent = e.detail || '–'
+      })
+    </script>
+  </body>
+</html>

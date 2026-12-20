@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bocetos — Incipit 2.0</title>
+    <link rel="preconnect" href="https://fonts.bunny.net" />
+    <link
+      href="https://fonts.bunny.net/css?family=newsreader:500,500i|inter:400,500,600|inter-tight:800|figtree:800|cormorant-garamond:500"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="comun/marco.css" />
+    <style>
+      body {
+        --pagina: #efede9;
+        --pagina-tinta: #1c1b19;
+        font-family: 'Inter', system-ui, sans-serif;
+      }
+
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 8px 40px 70px;
+      }
+
+      .direcciones {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 16px;
+        margin-top: 24px;
+      }
+
+      .direccion {
+        display: flex;
+        flex-direction: column;
+        min-height: 300px;
+        padding: 22px;
+        border-radius: 20px;
+        text-decoration: none;
+        background: var(--f);
+        color: var(--t);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+        transition: transform 0.15s ease;
+      }
+
+      .direccion:hover {
+        transform: translateY(-3px);
+      }
+
+      .direccion small {
+        font: 600 11px 'Inter';
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        opacity: 0.6;
+      }
+
+      .direccion .muestra {
+        margin: 18px 0 8px;
+        font-size: 48px;
+        line-height: 0.95;
+      }
+
+      .direccion p {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.45;
+        opacity: 0.8;
+      }
+
+      .direccion .paleta {
+        display: flex;
+        gap: 6px;
+        margin-top: auto;
+        padding-top: 18px;
+      }
+
+      .direccion .paleta i {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.3);
+      }
+
+      .bloque {
+        margin-top: 36px;
+        padding: 26px 28px;
+        border-radius: 20px;
+        background: #fff;
+      }
+
+      .bloque h2 {
+        margin: 0 0 10px;
+        font: 600 19px 'Inter';
+      }
+
+      .bloque p,
+      .bloque li {
+        color: #55514b;
+        font-size: 15px;
+        line-height: 1.55;
+      }
+
+      .bloque ol {
+        margin: 0;
+        padding-left: 20px;
+      }
+
+      .bloque a {
+        color: inherit;
+      }
+
+      code {
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: #f1eee9;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body class="boceto">
+    <div id="cab"></div>
+    <main>
+      <div class="direcciones">
+        <a class="direccion" href="a-editorial.html" style="--f: #fbfaf7; --t: #141312">
+          <small>A</small>
+          <span class="muestra" style="font-family: Newsreader, serif; font-style: italic">Editorial</span>
+          <p>Revista literaria: serif, filetes y versalitas, un solo rojo de imprenta. Puntuación: subrayado.</p>
+          <span class="paleta"><i style="background: #fbfaf7"></i><i style="background: #141312"></i><i style="background: #d23b20"></i><i style="background: #ffd84a"></i></span>
+        </a>
+        <a class="direccion" href="b-suizo.html" style="--f: #ffffff; --t: #0b0b0b">
+          <small>B</small>
+          <span class="muestra" style="font-family: 'Inter Tight', sans-serif; font-weight: 800; letter-spacing: -0.05em">Suizo</span>
+          <p>Blanco y negro, rejilla y cifras grandes, un único azul. Puntuación: estante de diez.</p>
+          <span class="paleta"><i style="background: #fff"></i><i style="background: #0b0b0b"></i><i style="background: #2347ff"></i><i style="background: #e6e6e6"></i></span>
+        </a>
+        <a class="direccion" href="c-suave.html" style="--f: #f5f3f0; --t: #1d1b22">
+          <small>C</small>
+          <span class="muestra" style="font-family: Figtree, sans-serif; font-weight: 800; letter-spacing: -0.03em">Suave</span>
+          <p>App nativa de iPhone: tarjetas, segmentos y pastel por estado. Puntuación: lomos que se llenan.</p>
+          <span class="paleta"><i style="background: #ffe5d6"></i><i style="background: #e6e3ff"></i><i style="background: #d8f3e3"></i><i style="background: #6355e8"></i></span>
+        </a>
+        <a class="direccion" href="d-oscuro.html" style="--f: #0c0b0a; --t: #f1ebe1">
+          <small>D</small>
+          <span class="muestra" style="font-family: 'Cormorant Garamond', serif; font-weight: 500">Oscuro</span>
+          <p>Sala de lectura de noche: portadas que brillan, serif clásica y latón. Puntuación: romanos.</p>
+          <span class="paleta"><i style="background: #0c0b0a"></i><i style="background: #1f1c19"></i><i style="background: #c9a46a"></i><i style="background: #f1ebe1"></i></span>
+        </a>
+      </div>
+
+      <section class="bloque">
+        <h2>Qué mirar</h2>
+        <ol>
+          <li>
+            Cada dirección enseña lo mismo (biblioteca, ficha de un libro y la exportación de «tu año») con los mismos libros, para
+            comparar solo el estilo. Dentro de los teléfonos se puede hacer scroll.
+          </li>
+          <li>
+            Cada una lleva una puntuación distinta para verlas en contexto, pero son intercambiables: en
+            <a href="puntuacion.html">Puntuación</a> están las seis, interactivas y en una lista.
+          </li>
+          <li>Mezclar vale: «la tipografía de A con las tarjetas de C y la exportación de B» es una respuesta perfecta.</li>
+        </ol>
+      </section>
+
+      <section class="bloque">
+        <h2>Notas</h2>
+        <p>
+          Las portadas son ediciones en español de Open Library y se cargan de su servidor: hace falta conexión. Los libros sin
+          portada (como <em>Los asquerosos</em>) llevan una portada tipográfica propia de cada dirección. Los textos y la
+          biblioteca son de ejemplo.
+        </p>
+        <p>Se abren con doble clic en <code>index.html</code>. No necesitan servidor ni instalar nada.</p>
+      </section>
+    </main>
+
+    <script src="comun/datos.js"></script>
+    <script>
+      document.getElementById('cab').outerHTML = INCIPIT.cabecera(
+        'index.html',
+        'Incipit 2.0',
+        'Bocetos de dirección visual',
+        'Cuatro direcciones para el rediseño y seis ideas para la puntuación. Elige la que más te guste, o mezcla.',
+      )
+    </script>
+  </body>
+</html>
