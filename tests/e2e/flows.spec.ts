@@ -174,8 +174,13 @@ test('buscar: ficha previa con sinopsis y páginas antes de añadir', async ({ p
   await setup(page)
   await page.goto('/buscar')
   await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('nada laforet')
-  await page.getByRole('button', { name: /^Nada/ }).click()
+  // La lista muestra la edición que devuelve el buscador…
+  const hit = page.getByRole('button', { name: /^Nada/ })
+  await expect(hit).toContainText('Nada. Edición escolar')
+  await hit.click()
   const preview = page.locator('.hit-preview')
+  // …y al abrirla, la cabecera pasa a ser la de la edición que se guardará.
+  await expect(hit.locator('b')).toHaveText('Nada')
   await expect(preview).toContainText('Andrea llega a Barcelona en 1939')
   await expect(preview).toContainText('Destino, 2020')
   await expect(preview).toContainText('312')

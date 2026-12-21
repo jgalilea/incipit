@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toEdition } from '../../catalog/edition'
+import { splitTitle } from '../../catalog/text'
 import type { MatchResult } from '../../catalog/match'
 import { descriptionOf, getWork, type OLWork } from '../../catalog/openLibrary'
 import { resolveWork, type SearchHit } from '../../catalog/search'
@@ -14,7 +15,16 @@ import { Description } from '../../ui/Description'
  * la edición principal tarda más (Open Library lista todas las ediciones).
  * Lo cargado se guarda en caché y se reutiliza al añadir.
  */
-export function HitPreview({ hit, onAdd }: { hit: SearchHit; onAdd: (status: Status, resolved: MatchResult | null) => void }) {
+export function HitPreview({
+  hit,
+  onAdd,
+  onEdition,
+}: {
+  hit: SearchHit
+  onAdd: (status: Status, resolved: MatchResult | null) => void
+  /** Avisa de la edición que se guardaría, para que la cabecera del resultado muestre la misma. */
+  onEdition?: (e: { title: string; coverId?: number }) => void
+}) {
   const [work, setWork] = useState<OLWork | null | undefined>(undefined)
   const [resolved, setResolved] = useState<MatchResult | null | undefined>(undefined)
 
@@ -32,6 +42,12 @@ export function HitPreview({ hit, onAdd }: { hit: SearchHit; onAdd: (status: Sta
   }, [hit.workId])
 
   const edition = resolved?.main ? toEdition(resolved.main.edition, hit.workId) : undefined
+
+  useEffect(() => {
+    if (edition) onEdition?.({ title: splitTitle(edition.title).title || edition.title, coverId: edition.coverId ?? hit.coverId })
+    // Solo cuando llega la edición elegida.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edition?.id])
   const text = work ? descriptionOf(work.description) : undefined
   const loadingEdition = resolved === undefined
 
@@ -44,12 +60,6 @@ export function HitPreview({ hit, onAdd }: { hit: SearchHit; onAdd: (status: Sta
           className="hit-preview-cover"
         />
         <dl className="book-data">
-          {edition && edition.title !== hit.title && (
-            <div>
-              <dt className="caps">{t.search.preview.editionTitle}</dt>
-              <dd>{edition.title}</dd>
-            </div>
-          )}
           <div>
             <dt className="caps">{t.book.author}</dt>
             <dd>{hit.authors.slice(0, 3).join(', ') || '—'}</dd>

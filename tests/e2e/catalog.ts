@@ -73,8 +73,10 @@ export const WORKS: W[] = [
     description:
       '*Nada* es la primera novela de **Carmen Laforet**. Andrea llega a Barcelona en 1939, recién terminada la guerra, para estudiar Letras. Se instala en el piso de la calle de Aribau, con su abuela y sus tíos, una casa en ruinas donde la tensión y la miseria lo impregnan todo.\n\nGanó el primer [premio Nadal](https://es.wikipedia.org/wiki/Premio_Nadal) y retrata con una voz fresca y sombría la posguerra española y el despertar de una joven a la vida adulta. ([source][1])\n\n[1]: https://www.example.org/nada\n\n----------\nContains:\n- [Nada](https://openlibrary.org/works/OL5W)',
     editions: [
+      // El buscador devuelve primero esta (como pasó con «Jurassic Park»); la principal es la de Destino.
+      ed(52, { title: 'Nada. Edición escolar', publishers: ['Austral'], publish_date: '2010', isbn_13: ['9788423342000'], number_of_pages: 295, covers: [5002] }),
       ed(51, { title: 'Nada', publishers: ['Destino'], publish_date: '2020', isbn_13: ['9788423357000'], number_of_pages: 312, covers: [5001], physical_format: 'Tapa blanda' }),
-      ed(52, { title: 'Nada', publishers: ['Austral'], publish_date: '2010', isbn_13: ['9788423342000'], number_of_pages: 295, covers: [5002] }),
+      ed(54, { title: 'Nada', publishers: ['Booket'], publish_date: '2015', isbn_13: ['9788423350001'], number_of_pages: 304, physical_format: 'Bolsillo' }),
       ed(53, { title: 'Nada', publishers: ['Modern Library'], publish_date: '2008', isbn_13: ['9780812975000'], number_of_pages: 244, covers: [5003], languages: [{ key: '/languages/eng' }] }),
     ],
   },

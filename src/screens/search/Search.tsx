@@ -18,6 +18,8 @@ export function Search({ initial }: { initial?: string }) {
   const [q, setQ] = useState(initial ?? '')
   const [state, setState] = useState<State>({ kind: 'idle' })
   const [open, setOpen] = useState<string | null>(null)
+  // Edición que se guardaría de cada resultado ya abierto: la cabecera muestra su título y portada.
+  const [chosen, setChosen] = useState<Record<string, { title: string; coverId?: number }>>({})
   const books = useBooks()
   const toast = useToast()
   const abort = useRef<AbortController>(undefined)
@@ -90,6 +92,7 @@ export function Search({ initial }: { initial?: string }) {
         <ul className="hits">
           {state.hits.map((h) => {
             const mine = inLibrary.get(h.workId)
+            const shown = { ...h, ...chosen[h.workId] }
             const expanded = open === h.workId
             return (
               <li key={h.workId} className={expanded ? 'open' : ''}>
@@ -99,9 +102,9 @@ export function Search({ initial }: { initial?: string }) {
                   aria-expanded={mine ? undefined : expanded}
                   onClick={() => (mine ? navigate({ name: 'book', id: mine.id }) : setOpen(expanded ? null : h.workId))}
                 >
-                  <Cover book={h} size="M" className="hit-cover" />
+                  <Cover key={shown.coverId} book={shown} size="M" className="hit-cover" />
                   <span>
-                    <b>{h.title}</b>
+                    <b>{shown.title}</b>
                     <small>
                       {h.authors.slice(0, 2).join(', ')}
                       {h.year ? ` · ${h.year}` : ''}
@@ -109,7 +112,13 @@ export function Search({ initial }: { initial?: string }) {
                     {mine && <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[mine.status])}</small>}
                   </span>
                 </button>
-                {expanded && <HitPreview hit={h} onAdd={(status, resolved) => add(h, status, resolved)} />}
+                {expanded && (
+                  <HitPreview
+                    hit={h}
+                    onAdd={(status, resolved) => add(h, status, resolved)}
+                    onEdition={(e) => setChosen((c) => ({ ...c, [h.workId]: e }))}
+                  />
+                )}
               </li>
             )
           })}
