@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { useSettings } from './db/hooks'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
+import { LibraryProvider, useSettings } from './db/hooks'
 import { applyAppearance } from './lib/appearance'
 import { applyUpdate, UPDATE_EVENT } from './pwa'
 import { useRoute, type Route } from './router'
@@ -9,16 +9,45 @@ import { t } from './strings'
 import { TabBar } from './ui/TabBar'
 import { ToastProvider } from './ui/Toast'
 
-// Al arrancar solo hace falta la Biblioteca: el resto se carga bajo demanda
-// (y el service worker lo tiene precargado, así que sin conexión también va).
-const BookDetail = lazy(() => import('./screens/book/BookDetail').then((m) => ({ default: m.BookDetail })))
-const Shelf = lazy(() => import('./screens/shelf/Shelf').then((m) => ({ default: m.Shelf })))
-const Search = lazy(() => import('./screens/search/Search').then((m) => ({ default: m.Search })))
-const Settings = lazy(() => import('./screens/settings/Settings').then((m) => ({ default: m.Settings })))
-const Summary = lazy(() => import('./screens/summary/Summary').then((m) => ({ default: m.Summary })))
-const Import = lazy(() => import('./screens/import/Import').then((m) => ({ default: m.Import })))
-const Review = lazy(() => import('./screens/import/Review').then((m) => ({ default: m.Review })))
-const ManualAdd = lazy(() => import('./screens/book/ManualAdd').then((m) => ({ default: m.ManualAdd })))
+// Al arrancar solo hace falta la Biblioteca: el resto se carga aparte (y el
+// service worker lo tiene precargado, así que sin conexión también va).
+/**
+ * Pantalla cargada aparte. Al precargarla se guarda el componente y desde
+ * entonces se pinta directamente: `lazy` siempre suspende la primera vez,
+ * aunque el código ya esté descargado, y React 19 retiene unos cientos de
+ * milisegundos la pantalla de espera.
+ */
+function screen<P extends object>(load: () => Promise<ComponentType<P>>) {
+  let Loaded: ComponentType<P> | null = null
+  const preload = (): Promise<{ default: ComponentType<P> }> =>
+    load().then((C) => {
+      Loaded = C
+      return { default: C }
+    })
+  const Lazy = lazy<ComponentType<P>>(preload)
+  const Component = (props: P) => (Loaded ? <Loaded {...props} /> : <Lazy {...props} />)
+  return Object.assign(Component, { preload })
+}
+
+const BookDetail = screen(() => import('./screens/book/BookDetail').then((m) => m.BookDetail))
+const Shelf = screen(() => import('./screens/shelf/Shelf').then((m) => m.Shelf))
+const Search = screen(() => import('./screens/search/Search').then((m) => m.Search))
+const Settings = screen(() => import('./screens/settings/Settings').then((m) => m.Settings))
+const Summary = screen(() => import('./screens/summary/Summary').then((m) => m.Summary))
+const Import = screen(() => import('./screens/import/Import').then((m) => m.Import))
+const Review = screen(() => import('./screens/import/Review').then((m) => m.Review))
+const ManualAdd = screen(() => import('./screens/book/ManualAdd').then((m) => m.ManualAdd))
+
+/**
+ * En cuanto la app está quieta se carga el resto de pantallas: el arranque
+ * sigue siendo ligero y, al tocar, la pantalla ya está lista.
+ */
+function preloadScreens() {
+  const all = [BookDetail, Shelf, Search, Summary, Settings, ManualAdd, Import, Review]
+  const run = () => all.forEach((s) => void s.preload().catch(() => undefined))
+  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 2000 })
+  else setTimeout(run, 1000)
+}
 
 /** Arranca la cola de emparejamiento solo si hay algo pendiente (así no se carga el catálogo sin necesidad). */
 async function resumeMatching() {
@@ -63,6 +92,14 @@ function Screen({ route }: { route: Route }) {
 }
 
 export function App() {
+  return (
+    <LibraryProvider>
+      <Shell />
+    </LibraryProvider>
+  )
+}
+
+function Shell() {
   const route = useRoute()
   const settings = useSettings()
   const [update, setUpdate] = useState(false)
@@ -77,6 +114,7 @@ export function App() {
   useEffect(() => {
     // La importación sigue donde se quedó si se cerró la app a medias.
     void resumeMatching()
+    preloadScreens()
     window.addEventListener('online', () => void resumeMatching())
     // Que el navegador no borre los datos para liberar espacio.
     void navigator.storage?.persist?.()
