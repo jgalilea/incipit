@@ -156,5 +156,9 @@ Detalles de implementación que no cambian ninguna decisión anterior. Se pueden
   publicación, número de ediciones y sinopsis) antes de los botones para añadir.
 - **Velocidad:** los datos de la biblioteca se cargan una vez y quedan en vivo, y las pantallas se precargan cuando la app
   está quieta. Cambiar de pantalla tarda 50-100 ms con la CPU de un móvil medio (antes, ~850 ms la primera vez).
+- **Portadas:** se guardan en la caché del service worker (no en IndexedDB, que es para datos), pedidas con CORS para que
+  no cuenten como respuestas opacas (~7 MB cada una en el cupo de Chrome), y se descargan por adelantado en segundo plano
+  (primero Leyendo y Leídos). Medido en producción el 21-12-2026: Open Library tarda 9-12 s por portada la primera vez y
+  la caché las sirve en ~40 ms. El proxy `/api/portada` de la fase 2 acelerará también la primera descarga.
 - **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en
   cada build en `dist/_headers`.

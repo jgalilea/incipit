@@ -33,3 +33,40 @@ test('sin conexión: la app abre y funciona entera con el service worker', async
   await page.getByRole('searchbox').fill('dune')
   await expect(page.getByText(/Sin conexión: buscar libros nuevos necesita internet/)).toBeVisible()
 })
+
+test('las portadas se descargan por adelantado y se ven sin conexión', async ({ page, context }) => {
+  await page.clock.setFixedTime(new Date('2026-12-21T10:00:00+01:00'))
+  await mockOpenLibrary(page)
+  await page.goto('/buscar')
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  for (const [q, title] of [
+    ['dune herbert', /^Dune/],
+    ['nada laforet', /^Nada/],
+  ] as const) {
+    await page.getByRole('searchbox').fill(q)
+    await page.getByRole('button', { name: title }).click()
+    await expect(page.locator('.hit-preview .book-data')).not.toContainText('Buscando…')
+    await page.locator('.hit-preview').getByRole('button', { name: 'Pendiente', exact: true }).click()
+  }
+  // Sin abrir la Biblioteca: las portadas de los libros nuevos se guardan solas.
+  await expect
+    .poll(() => page.evaluate(async () => (await (await caches.open('incipit-covers-v2')).keys()).map((r) => r.url.split('/').pop()).sort()), {
+      timeout: 15_000,
+    })
+    .toEqual(['2001-M.jpg', '5001-M.jpg'])
+  // Guardadas con su tamaño real, no como respuestas opacas.
+  expect(await page.evaluate(async () => (await (await caches.open('incipit-covers-v2')).match('https://covers.openlibrary.org/b/id/2001-M.jpg'))?.type)).not.toBe('opaque')
+
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.setOffline(true)
+  await page.goto('/estante/pendientes')
+  const covers = page.locator('img.cover')
+  await expect(covers).toHaveCount(2)
+  for (const img of await covers.all()) {
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
+  }
+})

@@ -24,8 +24,12 @@ cleanupOutdatedCaches()
 // /api/ queda fuera: es del Worker.
 registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }))
 
-const COVERS = 'incipit-covers-v1'
-const MAX_COVERS = 1500
+// v2: las portadas se piden con CORS y se guardan con su tamaño real. Las de
+// la v1 eran respuestas «opacas», que Chrome cuenta como ~7 MB cada una en el
+// cupo de almacenamiento (y con cientos, el navegador acaba vaciando la caché).
+const COVERS = 'incipit-covers-v2'
+const OLD_COVERS = ['incipit-covers-v1']
+const MAX_COVERS = 3000
 const MATCH: CacheQueryOptions = { ignoreVary: true }
 const COVER_HOSTS = new Set(['covers.openlibrary.org'])
 
@@ -43,24 +47,30 @@ async function trim(cache: Cache, max: number): Promise<void> {
 
 async function coverFirst(request: Request): Promise<Response> {
   const cache = await caches.open(COVERS)
-  const hit = await cache.match(request, MATCH)
+  const hit = await cache.match(request.url, MATCH)
   if (hit) return hit
-  const res = await fetch(request)
-  // Las <img> sin crossorigin dan respuestas opacas: también valen sin conexión.
-  if (res.ok || res.type === 'opaque') {
+  // Con CORS (Open Library y archive.org lo permiten) la respuesta no es opaca.
+  const res = await fetch(request.url, { mode: 'cors', credentials: 'omit' }).catch(() => fetch(request))
+  if (res.ok && res.type !== 'opaque') {
     // Un fallo al guardar nunca debe tumbar la respuesta que ya tenemos.
-    await cache.put(request, await cacheable(res)).catch(() => undefined)
+    await cache.put(request.url, await cacheable(res)).catch(() => undefined)
     void trim(cache, MAX_COVERS)
   }
   return res
 }
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(Promise.all(OLD_COVERS.map((name) => caches.delete(name))))
+})
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   const isCover = COVER_HOSTS.has(url.hostname) || (url.origin === self.location.origin && url.pathname.startsWith('/api/portada'))
-  if (isCover) event.respondWith(coverFirst(request).catch(() => fetch(request)))
+  // Las miniaturas con ?default=false solo sirven para comprobar si la portada
+  // vale (el resultado se guarda en IndexedDB): no se guardan aquí.
+  if (isCover && !url.searchParams.has('default')) event.respondWith(coverFirst(request).catch(() => fetch(request)))
 })
 
 // La app avisa de que hay versión nueva y el usuario decide cuándo recargar.

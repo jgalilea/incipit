@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
-import { LibraryProvider, useSettings } from './db/hooks'
+import { LibraryProvider, useBooks, useSettings } from './db/hooks'
+import { coverPriority, prefetchCovers } from './catalog/prefetch'
 import { applyAppearance } from './lib/appearance'
 import { applyUpdate, UPDATE_EVENT } from './pwa'
 import { useRoute, type Route } from './router'
@@ -102,7 +103,18 @@ export function App() {
 function Shell() {
   const route = useRoute()
   const settings = useSettings()
+  const books = useBooks()
   const [update, setUpdate] = useState(false)
+
+  // Portadas por adelantado, cuando la app está quieta (y cada vez que llegan libros nuevos).
+  useEffect(() => {
+    if (!books?.length) return
+    const run = () => void prefetchCovers(coverPriority(books))
+    // requestIdleCallback no existe en Safari: allí, un temporizador.
+    const idle = typeof requestIdleCallback === 'function'
+    const id = idle ? requestIdleCallback(run, { timeout: 3000 }) : setTimeout(run, 1500)
+    return () => (idle ? cancelIdleCallback(id as number) : clearTimeout(id))
+  }, [books])
 
   // La apariencia guardada en IndexedDB manda (puede venir de una copia importada).
   useEffect(() => applyAppearance(settings.theme, settings.accent), [settings.theme, settings.accent])
