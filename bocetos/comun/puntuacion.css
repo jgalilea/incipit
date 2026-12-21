@@ -43,6 +43,28 @@
   touch-action: pan-x;
 }
 
+.r-quitar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: 400 19px/1 system-ui, sans-serif;
+  opacity: 0.7;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.r-quitar:hover,
+.r-quitar:focus-visible {
+  opacity: 1;
+}
+
 .r-pista {
   position: relative;
   display: inline-flex;

@@ -103,11 +103,29 @@
 
     el.classList.add('r', `r-${tipo}`, `r-${el.dataset.tam || 'g'}`)
 
+    // «Quitar la puntuación», por si se puntuó sin querer. Va como hermano
+    // del control (no dentro): un slider no puede contener otro botón.
+    let quitar = null
+    if (interactivo && 'borrable' in el.dataset) {
+      quitar = document.createElement('button')
+      quitar.type = 'button'
+      quitar.className = 'r-quitar'
+      quitar.textContent = '×'
+      quitar.title = 'Quitar la puntuación'
+      quitar.setAttribute('aria-label', 'Quitar la puntuación')
+      el.after(quitar)
+    }
+
     const pinta = () => {
       el.innerHTML =
         def.pinta(v) +
         (conEtiqueta ? `<span class="r-etiqueta"><b>${v || '–'}</b><span>${ETIQUETAS[v]}</span></span>` : '')
       el.dataset.valor = v
+      if (quitar) {
+        // visibility (no display) para que no salte el maquetado
+        quitar.style.visibility = v ? 'visible' : 'hidden'
+        quitar.disabled = !v
+      }
       if (interactivo) {
         el.setAttribute('aria-valuenow', v)
         el.setAttribute('aria-valuetext', texto(v))
@@ -131,6 +149,11 @@
       el.setAttribute('role', 'img')
       return
     }
+
+    quitar?.addEventListener('click', () => {
+      fijar(0)
+      el.focus()
+    })
 
     el.tabIndex = 0
     el.setAttribute('role', 'slider')
