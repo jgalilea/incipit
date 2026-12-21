@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Puntuación — Bocetos de Incipit 2.0</title>
+    <link rel="preconnect" href="https://fonts.bunny.net" />
+    <link href="https://fonts.bunny.net/css?family=newsreader:400i,500,500i|inter:400,500,600,700" rel="stylesheet" />
+    <link rel="stylesheet" href="comun/marco.css" />
+    <link rel="stylesheet" href="comun/puntuacion.css" />
+    <style>
+      body {
+        --pagina: #efede9;
+        --pagina-tinta: #1c1b19;
+        --tarjeta: #ffffff;
+        --t2: #66625c;
+        --t3: #a19c94;
+        --sep: #ebe8e3;
+        --r-c1: #c8553d;
+        --r-c2: #2d6a4f;
+        --r-c3: #274c77;
+        --r-c4: #e0b13f;
+        --r-c5: #8d5a97;
+        --r-lleno: #c8553d;
+        --r-cinta: #c8553d;
+        --r-numeral: #a87c3a;
+        --r-serif: 'Newsreader', Georgia, serif;
+        font-family: 'Inter', system-ui, sans-serif;
+      }
+
+      body.oscuro {
+        --pagina: #121110;
+        --pagina-tinta: #efe9df;
+        --tarjeta: #1c1a18;
+        --t2: #b0a89c;
+        --t3: #766f66;
+        --sep: #2b2824;
+        --r-c1: #e07a5f;
+        --r-c2: #52b788;
+        --r-c3: #7aa6d8;
+        --r-c4: #f2cc6b;
+        --r-c5: #c08ccc;
+        --r-lleno: #d6a35c;
+        --r-cinta: #e07a5f;
+        --r-numeral: #d6a35c;
+        --r-marca: #8a6d1f;
+        --r-mezcla: normal;
+        --r-banda: rgba(0, 0, 0, 0.25);
+      }
+
+      .controles {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 18px;
+        max-width: 1380px;
+        margin: 18px auto 0;
+        padding: 0 40px;
+        font-size: 13px;
+        color: var(--t2);
+      }
+
+      .valores {
+        display: flex;
+        gap: 4px;
+      }
+
+      .valores button,
+      .tema {
+        min-width: 32px;
+        height: 32px;
+        padding: 0 10px;
+        border: 1px solid var(--sep);
+        border-radius: 9px;
+        background: var(--tarjeta);
+        color: var(--pagina-tinta);
+        font: 600 13px inherit;
+        font-family: inherit;
+        cursor: pointer;
+      }
+
+      .valores button[aria-pressed='true'] {
+        background: var(--pagina-tinta);
+        color: var(--pagina);
+        border-color: transparent;
+      }
+
+      .tema {
+        margin-left: auto;
+      }
+
+      .rejilla {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+        gap: 20px;
+        max-width: 1380px;
+        margin: 0 auto;
+        padding: 22px 40px 40px;
+      }
+
+      .metafora {
+        display: flex;
+        flex-direction: column;
+        padding: 24px 26px 20px;
+        border-radius: 22px;
+        background: var(--tarjeta);
+        color: var(--pagina-tinta);
+      }
+
+      .metafora header {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+
+      .metafora header span {
+        font: 500 13px 'Inter';
+        color: var(--t3);
+      }
+
+      .metafora h2 {
+        margin: 0;
+        font: 600 20px/1.2 'Inter';
+        letter-spacing: -0.01em;
+      }
+
+      .metafora .idea {
+        margin: 6px 0 0;
+        font: italic 16px/1.4 'Newsreader', Georgia, serif;
+        color: var(--t2);
+      }
+
+      .escenario {
+        display: grid;
+        place-items: center;
+        min-height: 150px;
+        margin: 18px 0 6px;
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--pagina) 55%, var(--tarjeta));
+      }
+
+      .escenario .r-g {
+        --u: 18px;
+      }
+
+      .escenario .r-g .r-etiqueta {
+        font-size: 18px;
+      }
+
+      .pista-ayuda {
+        margin: 0;
+        text-align: center;
+        font-size: 11.5px;
+        color: var(--t3);
+      }
+
+      .en-lista {
+        margin-top: 16px;
+        border-top: 1px solid var(--sep);
+      }
+
+      .en-lista h3,
+      .pros h3 {
+        margin: 14px 0 6px;
+        font: 600 10.5px 'Inter';
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--t3);
+      }
+
+      .fila {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--sep);
+        font-size: 14px;
+      }
+
+      .fila:last-child {
+        border-bottom: 0;
+      }
+
+      .fila .portada {
+        width: 26px;
+        height: 39px;
+        border-radius: 3px;
+        object-fit: cover;
+        background: var(--sep);
+      }
+
+      .fila .sin-portada {
+        display: grid;
+        place-items: center;
+        font-size: 0;
+      }
+
+      .fila .t {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+
+      .fila .t small {
+        display: block;
+        color: var(--t3);
+        font-size: 12px;
+      }
+
+      .pros {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin-top: auto;
+        padding-top: 12px;
+        border-top: 1px solid var(--sep);
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--t2);
+      }
+
+      .pros p {
+        margin: 0;
+      }
+
+      .escala {
+        max-width: 1380px;
+        margin: 0 auto;
+        padding: 0 40px 70px;
+      }
+
+      .escala h2 {
+        font: 600 18px 'Inter';
+        margin: 10px 0 4px;
+      }
+
+      .escala p {
+        margin: 0 0 14px;
+        color: var(--t2);
+        font-size: 14px;
+        max-width: 80ch;
+      }
+
+      .escala ol {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+        gap: 8px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .escala li {
+        padding: 12px 12px 10px;
+        border-radius: 12px;
+        background: var(--tarjeta);
+        font-size: 13.5px;
+      }
+
+      .escala li b {
+        display: block;
+        font: 700 22px/1 'Inter';
+        margin-bottom: 4px;
+      }
+
+      .escala li.goodreads {
+        box-shadow: inset 0 0 0 1.5px var(--r-lleno);
+      }
+
+      @media (max-width: 480px) {
+        .rejilla,
+        .controles,
+        .escala {
+          padding-left: 14px;
+          padding-right: 14px;
+        }
+
+        .rejilla {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body class="boceto">
+    <div id="cab"></div>
+    <div class="controles">
+      <span>Mismo valor en todas:</span>
+      <div class="valores" id="valores"></div>
+      <button class="tema" id="tema">Ver en oscuro</button>
+    </div>
+    <main class="rejilla" id="rejilla"></main>
+    <section class="escala">
+      <h2>La escala, en palabras</h2>
+      <p>
+        Internamente siempre es 1-10 (0 = sin puntuar), con una palabra para cada valor. Las enmarcadas son las equivalencias
+        al importar desde Goodreads (sus estrellas ×2).
+      </p>
+      <ol id="escala"></ol>
+    </section>
+
+    <script src="comun/datos.js"></script>
+    <script src="comun/puntuacion.js"></script>
+    <script>
+      const I = INCIPIT
+
+      const METAFORAS = [
+        {
+          tipo: 'lomos',
+          nombre: 'Lomos que se llenan',
+          idea: 'Cinco libros en fila; cada punto llena medio lomo.',
+          ayuda: 'Toca la mitad izquierda o derecha de un lomo',
+          pro: 'Se entiende al instante (como 5 estrellas con medias) y es nuestra.',
+          contra: 'Hay que intuir que medio lomo es un punto.',
+        },
+        {
+          tipo: 'estante',
+          nombre: 'Estante de diez',
+          idea: 'Diez lomos de alturas distintas: cada punto coloca un libro en la balda.',
+          ayuda: 'Toca o arrastra sobre la balda',
+          pro: 'Un punto, un libro: sin medias, muy visual.',
+          contra: 'Ancho en listas estrechas.',
+        },
+        {
+          tipo: 'marcapaginas',
+          nombre: 'Marcapáginas',
+          idea: 'Una cinta que avanza sobre el canto de las páginas: hasta dónde te llevó el libro.',
+          ayuda: 'Arrastra la cinta',
+          pro: 'Elegante, una sola forma, ocupa poco.',
+          contra: 'Se confunde con una barra de progreso de lectura.',
+        },
+        {
+          tipo: 'subrayado',
+          nombre: 'Subrayado',
+          idea: 'Subrayas tu veredicto con rotulador: cuanto más largo el trazo, más te gustó.',
+          ayuda: 'Arrastra el rotulador',
+          pro: 'La palabra da significado («Excelente»); muy de lector.',
+          contra: 'En listas solo queda el trazo, sin la palabra.',
+        },
+        {
+          tipo: 'pila',
+          nombre: 'Pila de libros',
+          idea: 'Los libros se apilan: un libro de nueve es una pila de nueve.',
+          ayuda: 'Toca o arrastra hacia arriba',
+          pro: 'La más original y simpática.',
+          contra: 'Es vertical: ocupa alto en las listas.',
+        },
+        {
+          tipo: 'romanos',
+          nombre: 'Capítulos en romanos',
+          idea: 'La nota como número de capítulo, con rombos de ornamento tipográfico.',
+          ayuda: 'Toca un rombo',
+          pro: 'Elegante y compacta: en listas basta con «IX».',
+          contra: 'Los romanos se leen más despacio (VII o VIII).',
+        },
+      ]
+
+      const LISTA = [
+        ['paramo', 10],
+        ['patria', 8],
+        ['vege', 6],
+        ['asquerosos', 3],
+      ]
+
+      document.getElementById('cab').outerHTML = I.cabecera(
+        'puntuacion.html',
+        'Puntuación 1-10',
+        'Seis metáforas de libro',
+        'Todas guardan lo mismo (un número del 1 al 10) y solo cambia cómo se ve y cómo se toca. Cada una aparece en grande, interactiva, y pequeña dentro de una lista. Prueba a tocarlas o arrastrarlas; también funcionan con el teclado.',
+      )
+
+      document.getElementById('rejilla').innerHTML = METAFORAS.map(
+        (m, i) => `<article class="metafora">
+          <header><span>${i + 1}</span><h2>${m.nombre}</h2></header>
+          <p class="idea">${m.idea}</p>
+          <div class="escenario"><span data-puntuacion="${m.tipo}" data-valor="7" data-interactivo data-nombre="${m.nombre}"></span></div>
+          <p class="pista-ayuda">${m.ayuda}</p>
+          <div class="en-lista">
+            <h3>En una lista</h3>
+            ${LISTA.map(
+              ([id, v]) => `<div class="fila">${I.portada(id)}<span class="t">${I.libros[id].t}<small>${I.libros[id].a}</small></span>
+                <span data-puntuacion="${m.tipo}" data-valor="${v}" data-tam="p"></span></div>`,
+            ).join('')}
+          </div>
+          <div class="pros">
+            <div><h3>A favor</h3><p>${m.pro}</p></div>
+            <div><h3>En contra</h3><p>${m.contra}</p></div>
+          </div>
+        </article>`,
+      ).join('')
+
+      const valores = document.getElementById('valores')
+      valores.innerHTML = Array.from({ length: 10 }, (_, i) => `<button data-v="${i + 1}">${i + 1}</button>`).join('')
+
+      const grandes = () => [...document.querySelectorAll('.escenario [data-puntuacion]')]
+      const marcar = (v) =>
+        valores.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.v === v)))
+
+      I.iniciarPuntuaciones()
+      marcar(7)
+
+      // Cambiar una mueve todas, para comparar el mismo valor.
+      document.addEventListener('puntuacion', (e) => {
+        grandes().forEach((el) => el !== e.target && el._puntuacion.fijar(e.detail))
+        marcar(e.detail)
+      })
+      valores.addEventListener('click', (e) => {
+        const v = Number(e.target.dataset.v)
+        if (!v) return
+        grandes().forEach((el) => el._puntuacion.fijar(v))
+        marcar(v)
+      })
+
+      const tema = document.getElementById('tema')
+      tema.addEventListener('click', () => {
+        const oscuro = document.body.classList.toggle('oscuro')
+        tema.textContent = oscuro ? 'Ver en claro' : 'Ver en oscuro'
+      })
+
+      document.getElementById('escala').innerHTML = I.ETIQUETAS.slice(1)
+        .map((t, i) => `<li class="${(i + 1) % 2 === 0 ? 'goodreads' : ''}"><b>${i + 1}</b>${t}</li>`)
+        .join('')
+    </script>
+  </body>
+</html>

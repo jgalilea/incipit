@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from './db'
+import { addBook, deleteBook, editReadingDates, finishBook, getBook, liveReadings, restore, setProgress, setStatus, updateBook } from './repo'
+import { currentFraction } from '../lib/progress'
+
+const TODAY = '2026-12-21'
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+})
+
+const sombra = () => addBook({ title: 'La sombra del viento', authors: ['Carlos Ruiz Zafón'], pages: 576, source: 'manual' }, 'toRead', TODAY)
+
+describe('repositorio', () => {
+  it('cada registro lleva UUID, updatedAt y marca de borrado', async () => {
+    const b = await addBook({ title: 'Dune', authors: ['Frank Herbert'], source: 'manual' }, 'reading', TODAY)
+    expect(b.id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(b.updatedAt).toBeGreaterThan(0)
+    expect(b.deleted).toBe(0)
+    expect(b.status).toBe('reading')
+    const rs = await liveReadings(b.id)
+    expect(rs).toHaveLength(1)
+    expect(rs[0]).toMatchObject({ start: TODAY, end: null, deleted: 0 })
+  })
+
+  it('cambiar de estado y deshacer deja todo como estaba', async () => {
+    const b = await sombra()
+    await setStatus(b.id, 'reading', '2026-12-01')
+    const change = (await setStatus(b.id, 'toRead', TODAY))!
+    expect(change.message).toBe('Se descarta la lectura en curso')
+    expect(await liveReadings(b.id)).toHaveLength(0)
+    // La lectura descartada no se borra de verdad: se marca (para sincronizar).
+    expect((await db.readings.where('bookId').equals(b.id).toArray())[0]!.deleted).toBe(1)
+
+    await restore(change.undo)
+    expect((await getBook(b.id))!.status).toBe('reading')
+    expect(await liveReadings(b.id)).toHaveLength(1)
+  })
+
+  it('progreso y «Lo terminé»', async () => {
+    const b = await sombra()
+    await setStatus(b.id, 'reading', '2026-12-10')
+    await setProgress(b.id, 288 / 576, '2026-12-15')
+    expect(currentFraction((await liveReadings(b.id))[0])).toBe(0.5)
+    const c = (await finishBook(b.id, TODAY))!
+    expect(c.message).toBe('Terminado hoy, en 12 días')
+    const [r] = await liveReadings(b.id)
+    expect(r).toMatchObject({ end: TODAY, result: 'finished' })
+    expect(r!.progress.at(-1)).toEqual({ date: TODAY, fraction: 1 })
+    expect((await getBook(b.id))!.status).toBe('read')
+    await restore(c.undo)
+    expect((await getBook(b.id))!.status).toBe('reading')
+    expect(currentFraction((await liveReadings(b.id))[0])).toBe(0.5)
+  })
+
+  it('editar fechas valida y deduce el estado', async () => {
+    const b = await sombra()
+    await setStatus(b.id, 'reading', '2026-12-10')
+    const [r] = await liveReadings(b.id)
+    expect(await editReadingDates(b.id, r!.id, { end: '2026-12-01' }, TODAY)).toEqual({ error: 'endBeforeStart' })
+    const c = await editReadingDates(b.id, r!.id, { end: '2026-12-20' }, TODAY)
+    expect('message' in c && c.message).toBe('Fechas actualizadas')
+    expect((await getBook(b.id))!.status).toBe('read')
+  })
+
+  it('puntuación limitada a 0-10 y borrar con deshacer', async () => {
+    const b = await sombra()
+    await updateBook(b.id, { rating: 12 })
+    expect((await getBook(b.id))!.rating).toBe(10)
+    const c = await deleteBook(b.id)
+    expect(await getBook(b.id)).toBeUndefined()
+    await restore(c.undo)
+    expect((await getBook(b.id))!.title).toBe('La sombra del viento')
+  })
+})

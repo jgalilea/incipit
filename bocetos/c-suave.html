@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boceto C · Suave — Incipit 2.0</title>
+    <link rel="preconnect" href="https://fonts.bunny.net" />
+    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800" rel="stylesheet" />
+    <link rel="stylesheet" href="comun/marco.css" />
+    <link rel="stylesheet" href="comun/puntuacion.css" />
+    <style>
+      body {
+        --pagina: #e9e5f0;
+        --pagina-tinta: #1d1b22;
+        --fondo: #f5f3f0;
+        --tarjeta: #ffffff;
+        --tinta: #1d1b22;
+        --t2: #6d6975;
+        --t3: #a7a3ad;
+        --sep: #ece9e5;
+        --acento: #6355e8;
+        --leyendo: #c4561f;
+        --leyendo-bg: #ffe5d6;
+        --pendiente: #5a4fd1;
+        --pendiente-bg: #e6e3ff;
+        --leido: #1e8450;
+        --leido-bg: #d8f3e3;
+        --abandonado: #77737e;
+        --abandonado-bg: #ebe9ee;
+        --sans: 'Figtree', -apple-system, system-ui, sans-serif;
+        /* puntuación: cinco lomos en pastel */
+        --r-c1: #f4a37c;
+        --r-c2: #8f85f2;
+        --r-c3: #5cc495;
+        --r-c4: #f2c65a;
+        --r-c5: #ee8db0;
+        --r-vacio: #ebe7e2;
+      }
+
+      .pantalla {
+        font-family: var(--sans);
+      }
+
+      .portada {
+        display: block;
+        object-fit: cover;
+        border-radius: 9px;
+        background: var(--sep);
+      }
+
+      .sin-portada {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 4px;
+        padding: 12% 10%;
+        background: linear-gradient(160deg, #ffd9c7, #e4dfff);
+        color: var(--tinta);
+      }
+
+      .sp-titulo {
+        font: 800 12px/1.05 var(--sans);
+      }
+
+      .sp-autor {
+        font: 500 8px/1.1 var(--sans);
+        color: var(--t2);
+      }
+
+      .tarjeta {
+        background: var(--tarjeta);
+        border-radius: 20px;
+        box-shadow: 0 1px 2px rgba(40, 30, 60, 0.04);
+      }
+
+      .titulo-sec {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin: 26px 4px 10px;
+        font: 700 20px/1.1 var(--sans);
+        letter-spacing: -0.01em;
+      }
+
+      .titulo-sec a {
+        font: 500 15px var(--sans);
+        color: var(--acento);
+      }
+
+      /* ------------------------------------------------------ biblioteca */
+      .sv {
+        padding: 56px 18px 120px;
+      }
+
+      .sv-cab {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 4px;
+      }
+
+      .sv-cab h1 {
+        margin: 0;
+        font: 800 34px/1.1 var(--sans);
+        letter-spacing: -0.02em;
+      }
+
+      .sv-boton {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--tarjeta);
+        color: var(--tinta);
+        box-shadow: 0 1px 3px rgba(40, 30, 60, 0.08);
+      }
+
+      .sv-buscar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 14px;
+        padding: 10px 12px;
+        border-radius: 13px;
+        background: #ebe8e4;
+        color: var(--t3);
+        font-size: 16px;
+      }
+
+      .sv-carrusel {
+        display: flex;
+        gap: 12px;
+        margin: 0 -18px;
+        padding: 2px 18px 6px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+
+      .sv-ley {
+        flex: none;
+        display: grid;
+        grid-template-columns: 64px 1fr;
+        gap: 14px;
+        width: 290px;
+        padding: 14px;
+      }
+
+      .sv-ley .portada {
+        width: 64px;
+        height: 96px;
+        box-shadow: 0 8px 16px -8px rgba(40, 30, 60, 0.35);
+      }
+
+      .sv-ley h3 {
+        margin: 2px 0 2px;
+        font: 700 16.5px/1.2 var(--sans);
+      }
+
+      .sv-ley p {
+        margin: 0;
+        color: var(--t2);
+        font-size: 14px;
+      }
+
+      .sv-ley-pie {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 12px;
+        color: var(--t2);
+        font-size: 13px;
+      }
+
+      .sv-anillo {
+        --p: 0;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: conic-gradient(var(--leyendo) calc(var(--p) * 1%), var(--leyendo-bg) 0);
+        display: grid;
+        place-items: center;
+        font: 700 9.5px var(--sans);
+        color: var(--leyendo);
+      }
+
+      .sv-anillo::before {
+        content: '';
+        grid-area: 1 / 1;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--tarjeta);
+      }
+
+      .sv-anillo span {
+        grid-area: 1 / 1;
+        position: relative;
+      }
+
+      .sv-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 10px;
+        border-radius: 99px;
+        background: var(--leyendo-bg);
+        color: var(--leyendo);
+        font: 600 12.5px var(--sans);
+      }
+
+      .sv-ano {
+        position: relative;
+        overflow: hidden;
+        margin-top: 18px;
+        padding: 18px;
+        border-radius: 22px;
+        background:
+          radial-gradient(120% 140% at 0% 0%, #ffd7c2 0%, transparent 55%),
+          radial-gradient(120% 140% at 100% 100%, #d9d4ff 0%, transparent 60%),
+          #fdf0ea;
+      }
+
+      .sv-ano small {
+        font: 600 12px var(--sans);
+        color: var(--leyendo);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+
+      .sv-ano h3 {
+        margin: 6px 0 4px;
+        font: 800 22px/1.1 var(--sans);
+        letter-spacing: -0.01em;
+      }
+
+      .sv-ano p {
+        margin: 0;
+        color: var(--t2);
+        font-size: 14px;
+      }
+
+      .sv-ano .sv-mini {
+        position: absolute;
+        right: 14px;
+        top: 16px;
+        display: flex;
+      }
+
+      .sv-mini .portada {
+        width: 38px;
+        height: 57px;
+        margin-left: -16px;
+        border: 2px solid #fff;
+        border-radius: 7px;
+        box-shadow: 0 6px 12px -6px rgba(40, 30, 60, 0.4);
+      }
+
+      .sv-mini .portada:nth-child(1) {
+        transform: rotate(-9deg);
+      }
+
+      .sv-mini .portada:nth-child(3) {
+        transform: rotate(8deg);
+      }
+
+      .sv-estantes {
+        padding: 4px 0;
+      }
+
+      .sv-estante {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 14px;
+        font: 500 16.5px var(--sans);
+      }
+
+      .sv-estante + .sv-estante {
+        box-shadow: inset 52px 1px 0 -51px var(--tarjeta), inset 0 1px 0 var(--sep);
+      }
+
+      .sv-estante i {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+      }
+
+      .sv-estante b {
+        margin-left: auto;
+        font-weight: 500;
+        color: var(--t3);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .sv-estante .chev {
+        color: #cfcbd4;
+      }
+
+      .sv-portadas {
+        display: flex;
+        gap: 10px;
+        margin: 0 -18px;
+        padding: 0 18px 4px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+
+      .sv-portadas .portada {
+        flex: none;
+        width: 92px;
+        height: 138px;
+        box-shadow: 0 10px 18px -10px rgba(40, 30, 60, 0.45);
+      }
+
+      .sv-tabs {
+        position: absolute;
+        inset: auto 0 0;
+        z-index: 20;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        padding: 8px 20px 28px;
+        background: color-mix(in srgb, var(--fondo) 78%, transparent);
+        backdrop-filter: blur(18px) saturate(1.6);
+        -webkit-backdrop-filter: blur(18px) saturate(1.6);
+        border-top: 0.5px solid rgba(0, 0, 0, 0.08);
+      }
+
+      .sv-tabs span {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        font: 600 10.5px var(--sans);
+        color: var(--t3);
+      }
+
+      .sv-tabs span.activo {
+        color: var(--acento);
+      }
+
+      /* ----------------------------------------------------------- ficha */
+      .sv-ficha {
+        position: relative;
+        padding: 56px 18px 60px;
+      }
+
+      .sv-ficha::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto;
+        height: 420px;
+        z-index: -1;
+        background:
+          radial-gradient(90% 70% at 50% 30%, #e8e1d3 0%, transparent 70%),
+          linear-gradient(to bottom, #ece8e0, var(--fondo));
+      }
+
+      .sv-nav {
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .sv-ficha-portada {
+        display: flex;
+        justify-content: center;
+        margin: 6px 0 18px;
+      }
+
+      .sv-ficha-portada .portada {
+        width: 150px;
+        height: 226px;
+        border-radius: 12px;
+        box-shadow:
+          0 2px 4px rgba(40, 30, 60, 0.08),
+          0 26px 40px -18px rgba(70, 60, 40, 0.55);
+      }
+
+      .sv-titulo {
+        margin: 0;
+        text-align: center;
+        font: 800 27px/1.12 var(--sans);
+        letter-spacing: -0.02em;
+      }
+
+      .sv-autor {
+        margin: 4px 0 0;
+        text-align: center;
+        color: var(--t2);
+        font-size: 16.5px;
+      }
+
+      .sv-chips {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        margin-top: 12px;
+      }
+
+      .sv-chips span {
+        padding: 4px 10px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.7);
+        color: var(--t2);
+        font: 500 12.5px var(--sans);
+      }
+
+      .sv-segmentos {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 2px;
+        margin-top: 20px;
+        padding: 3px;
+        border-radius: 13px;
+        background: #e9e6e1;
+      }
+
+      .sv-segmentos span {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 7px 0 6px;
+        border-radius: 10px;
+        color: var(--t2);
+        font: 600 12px var(--sans);
+      }
+
+      .sv-segmentos span.activo {
+        background: var(--tarjeta);
+        color: var(--leido);
+        box-shadow: 0 2px 6px rgba(40, 30, 60, 0.1);
+      }
+
+      .sv-bloque {
+        margin-top: 12px;
+        padding: 16px;
+      }
+
+      .sv-bloque h3 {
+        display: flex;
+        justify-content: space-between;
+        margin: 0 0 12px;
+        font: 700 15px var(--sans);
+      }
+
+      .sv-bloque h3 small {
+        font: 500 13.5px var(--sans);
+        color: var(--acento);
+      }
+
+      .sv-puntua {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .sv-puntua .r-etiqueta b {
+        font-size: 22px;
+      }
+
+      .sv-puntua .r-etiqueta span {
+        font-weight: 600;
+        opacity: 1;
+        color: var(--t2);
+      }
+
+      .sv-lectura {
+        display: grid;
+        grid-template-columns: 26px 1fr auto;
+        align-items: center;
+        padding: 9px 0;
+        font-size: 15px;
+      }
+
+      .sv-lectura + .sv-lectura {
+        border-top: 1px solid var(--sep);
+      }
+
+      .sv-lectura i {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--leido);
+      }
+
+      .sv-lectura small {
+        color: var(--t3);
+        font-size: 13px;
+      }
+
+      .sv-relectura {
+        display: block;
+        margin-top: 10px;
+        padding: 10px;
+        border-radius: 12px;
+        background: var(--pendiente-bg);
+        color: var(--pendiente);
+        text-align: center;
+        font: 600 14px var(--sans);
+      }
+
+      .sv-texto {
+        margin: 0;
+        color: var(--t2);
+        font-size: 15px;
+        line-height: 1.5;
+      }
+
+      .sv-fuente {
+        margin: 10px 0 0;
+        color: var(--t3);
+        font-size: 12px;
+      }
+
+      /* ---------------------------------------------------- exportación */
+      .ex-sv {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 24px 20px 20px;
+        font-family: var(--sans);
+        color: var(--tinta);
+        background:
+          radial-gradient(70% 50% at 0% 0%, #ffcfb6 0%, transparent 70%),
+          radial-gradient(70% 55% at 100% 30%, #cfc8ff 0%, transparent 70%),
+          radial-gradient(80% 50% at 20% 100%, #bdeed3 0%, transparent 70%),
+          radial-gradient(60% 40% at 100% 100%, #ffe7a8 0%, transparent 70%),
+          #fbf4ee;
+      }
+
+      .ex-sv-pill {
+        padding: 5px 12px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.7);
+        font: 700 11px var(--sans);
+        letter-spacing: 0.04em;
+      }
+
+      .ex-sv h2 {
+        margin: 12px 0 0;
+        text-align: center;
+        font: 800 34px/1.02 var(--sans);
+        letter-spacing: -0.03em;
+      }
+
+      .ex-sv-abanico {
+        position: relative;
+        width: 100%;
+        height: 186px;
+        margin: 16px 0 10px;
+      }
+
+      .ex-sv-abanico .portada {
+        position: absolute;
+        left: 50%;
+        bottom: 6px;
+        width: 92px;
+        height: 138px;
+        margin-left: -46px;
+        border: 3px solid #fff;
+        border-radius: 12px;
+        box-shadow: 0 16px 26px -14px rgba(60, 40, 80, 0.5);
+        transform-origin: 50% 115%;
+      }
+
+      .ex-sv-abanico .fav {
+        width: 112px;
+        height: 168px;
+        margin-left: -56px;
+        z-index: 5;
+      }
+
+      .ex-sv-datos {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        width: 100%;
+        margin-top: 14px;
+      }
+
+      .ex-sv-datos div {
+        padding: 12px 14px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.72);
+      }
+
+      .ex-sv-datos b {
+        display: block;
+        font: 800 28px/1 var(--sans);
+        letter-spacing: -0.03em;
+      }
+
+      .ex-sv-datos span {
+        display: block;
+        margin-top: 4px;
+        color: var(--t2);
+        font: 600 11.5px var(--sans);
+      }
+
+      .ex-sv-fav {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        margin-top: 8px;
+        padding: 12px 14px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.72);
+      }
+
+      .ex-sv-fav small {
+        display: block;
+        color: var(--t2);
+        font: 600 11px var(--sans);
+      }
+
+      .ex-sv-fav b {
+        display: block;
+        margin-top: 2px;
+        font: 800 16px/1.1 var(--sans);
+      }
+
+      .ex-sv-fav .r {
+        margin-left: auto;
+      }
+
+      .ex-sv-marca {
+        margin-top: auto;
+        color: var(--t2);
+        font: 700 11px var(--sans);
+        letter-spacing: 0.08em;
+      }
+    </style>
+  </head>
+  <body class="boceto">
+    <div id="cab"></div>
+    <main class="telefonos"></main>
+
+    <script src="comun/datos.js"></script>
+    <script src="comun/puntuacion.js"></script>
+    <script>
+      const I = INCIPIT
+      const L = (id) => I.libro(id)
+
+      const svg = (d, w = 20, sw = 2) =>
+        `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+      const icono = {
+        buscar: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>', 18),
+        ajustes: svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', 19),
+        volver: svg('<path d="m14 6-6 6 6 6"/>', 20, 2.4),
+        mas: svg('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>', 20, 2.6),
+        chev: svg('<path d="m9 6 6 6-6 6"/>', 16, 2.4),
+        libros: svg('<path d="M4 19V5h4v14M10 19V7h4v12M16 19l-1-12 4-.5 1.5 12"/>', 24, 1.9),
+        lupa: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>', 24, 1.9),
+        resumen: svg('<path d="M5 19V11M10 19V6M15 19v-5M20 19V9"/>', 24, 1.9),
+        // estados
+        leyendo: svg('<path d="M3 6.5C5.5 5 8.5 5 12 7c3.5-2 6.5-2 9-.5V18c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"/><path d="M12 7v11.5"/>', 17),
+        pendiente: svg('<path d="M7 4h10v16l-5-4-5 4z"/>', 17),
+        leido: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 17, 2.4),
+        abandonado: svg('<path d="M7 7l10 10M17 7 7 17"/>', 17, 2.2),
+      }
+
+      const leyendo = I.leyendo
+        .map(({ id, pagina, desde }) => {
+          const l = L(id)
+          const pct = pagina ? Math.round((pagina / l.p) * 100) : null
+          const pie = pct
+            ? `<div class="sv-ley-pie"><span class="sv-anillo" style="--p:${pct}"><span>${pct}%</span></span>Página ${pagina} de ${l.p}</div>`
+            : `<div class="sv-ley-pie"><span class="sv-chip">${icono.leyendo} Desde el ${desde}</span></div>`
+          return `<article class="sv-ley tarjeta">${I.portada(id)}<div><h3>${l.t}</h3><p>${l.a}</p>${pie}</div></article>`
+        })
+        .join('')
+
+      const estantes = ['leyendo', 'pendiente', 'leido', 'abandonado']
+        .map(
+          (e) =>
+            `<div class="sv-estante"><i style="background:var(--${e}-bg);color:var(--${e})">${icono[e]}</i>${I.estadosPlural[e]}<b>${I.estantes[e]}</b><span class="chev">${icono.chev}</span></div>`,
+        )
+        .join('')
+
+      const biblioteca = `<div class="sv">
+        <div class="sv-cab"><h1>Biblioteca</h1><span class="sv-boton">${icono.ajustes}</span></div>
+        <div class="sv-buscar">${icono.buscar} Buscar o añadir un libro</div>
+
+        <h2 class="titulo-sec">Leyendo ahora</h2>
+        <div class="sv-carrusel">${leyendo}</div>
+
+        <div class="sv-ano">
+          <small>Ya disponible</small>
+          <h3>Tu 2026<br>en libros</h3>
+          <p>${I.resumen.libros} libros · ${I.resumen.paginas} páginas</p>
+          <div class="sv-mini">${['hail', 'paramo', 'nada'].map((id) => I.portada(id)).join('')}</div>
+        </div>
+
+        <h2 class="titulo-sec">Estantes</h2>
+        <div class="tarjeta sv-estantes">${estantes}</div>
+
+        <h2 class="titulo-sec">Leídos en 2026 <a>Ver todos</a></h2>
+        <div class="sv-portadas">${I.anio.map(({ id }) => I.portada(id)).join('')}</div>
+      </div>`
+
+      const tabs = `<nav class="sv-tabs">
+        <span class="activo">${icono.libros}Biblioteca</span><span>${icono.lupa}Buscar</span><span>${icono.resumen}Resumen</span>
+      </nav>`
+
+      const f = I.ficha
+      const lf = L(f.id)
+      const ficha = `<div class="sv-ficha">
+        <div class="sv-nav"><span class="sv-boton">${icono.volver}</span><span class="sv-boton">${icono.mas}</span></div>
+        <div class="sv-ficha-portada">${I.portada(f.id, { tam: 'L' })}</div>
+        <h1 class="sv-titulo">${lf.t}</h1>
+        <p class="sv-autor">${lf.a}</p>
+        <div class="sv-chips"><span>${f.editorial} · ${f.edicion}</span><span>${lf.p} págs.</span><span>Cementerio de los Libros Olvidados #${f.sagaN}</span></div>
+
+        <div class="sv-segmentos">${['leyendo', 'pendiente', 'leido', 'abandonado']
+          .map((e) => `<span class="${e === f.estado ? 'activo' : ''}">${icono[e]}${I.estados[e]}</span>`)
+          .join('')}</div>
+
+        <div class="tarjeta sv-bloque">
+          <h3>Tu puntuación <small>Toca un lomo</small></h3>
+          <div class="sv-puntua"><span data-puntuacion="lomos" data-valor="${f.nota}" data-interactivo></span></div>
+        </div>
+
+        <div class="tarjeta sv-bloque">
+          <h3>Lecturas <small>Leído 2 veces</small></h3>
+          ${f.lecturas
+            .map((l) => `<div class="sv-lectura"><i></i><span>${l.inicio} – ${l.fin}</span><small>${l.dias} días</small></div>`)
+            .join('')}
+          <span class="sv-relectura">Empezar una relectura</span>
+        </div>
+
+        <div class="tarjeta sv-bloque">
+          <h3>Notas <small>Editar</small></h3>
+          <p class="sv-texto">${f.notas}</p>
+        </div>
+
+        <div class="tarjeta sv-bloque">
+          <h3>Sinopsis</h3>
+          <p class="sv-texto">${f.sinopsis}</p>
+          <p class="sv-fuente">Google Books · en español</p>
+        </div>
+      </div>`
+
+      const r = I.resumen
+      const abanico = ['hail', 'nada', 'paramo', 'ficciones', 'renglones']
+      const giros = [-17, -8, 0, 8, 17]
+      const exportacion = `<div class="ex-sv">
+        <span class="ex-sv-pill">INCIPIT · ${r.anio}</span>
+        <h2>Tu año<br>en libros</h2>
+        <div class="ex-sv-abanico">${abanico
+          .map((id, i) =>
+            I.portada(id, { clase: id === r.favorito ? 'fav' : '' }).replace(
+              '<img ',
+              `<img style="transform:rotate(${giros[i]}deg);z-index:${5 - Math.abs(i - 2)}" `,
+            ),
+          )
+          .join('')}</div>
+        <div class="ex-sv-datos">
+          <div><b>${r.libros}</b><span>libros terminados</span></div>
+          <div><b>${r.paginas}</b><span>páginas leídas</span></div>
+          <div><b>${r.media}</b><span>nota media</span></div>
+          <div><b>Enero</b><span>tu mejor mes</span></div>
+        </div>
+        <div class="ex-sv-fav">${I.portada(r.favorito).replace('<img ', '<img style="width:34px;height:51px;border-radius:6px" ')}
+          <div><small>Tu favorito</small><b>${L(r.favorito).t}</b></div>
+          <span data-puntuacion="lomos" data-valor="10" data-tam="m" data-etiqueta="no"></span>
+        </div>
+        <span class="ex-sv-marca">INCIPIT</span>
+      </div>`
+
+      document.getElementById('cab').outerHTML = I.cabecera(
+        'c-suave.html',
+        'Dirección C',
+        'Suave y moderna',
+        'Sensación de app nativa de iPhone: tarjetas redondeadas, controles segmentados, desenfoque en la barra y colores pastel apagados por estado. Cercana y tranquila. Puntuación con «lomos que se llenan».',
+      )
+      document.querySelector('.telefonos').innerHTML =
+        I.telefono(biblioteca, {
+          titulo: 'Biblioteca',
+          nota: 'Carrusel de lo que lees, aviso del resumen anual y estantes como en Ajustes de iOS.',
+          extra: tabs,
+        }) +
+        I.telefono(ficha, { titulo: 'Ficha del libro', nota: 'Estado con control segmentado y tarjetas por bloque.' }) +
+        I.historia(exportacion, {
+          titulo: 'Exportación · Tu año',
+          nota: 'Degradado pastel, abanico de portadas y tarjetas de cristal.',
+        })
+      I.iniciarPuntuaciones()
+    </script>
+  </body>
+</html>

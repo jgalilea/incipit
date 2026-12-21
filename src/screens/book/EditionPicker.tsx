@@ -1,0 +1,112 @@
+import { useEffect, useState } from 'react'
+import { editionFields, applyMatch } from '../../catalog/apply'
+import { rankEditions, toEdition, type Candidate } from '../../catalog/edition'
+import { editionLanguage } from '../../catalog/language'
+import { getEditions } from '../../catalog/openLibrary'
+import { resolveWork } from '../../catalog/search'
+import { db } from '../../db/db'
+import { updateBook } from '../../db/repo'
+import type { Book } from '../../lib/model'
+import { t } from '../../strings'
+import { Cover } from '../../ui/Cover'
+
+const LANG_NAME: Record<string, string> = {
+  spa: 'Español',
+  eng: 'Inglés',
+  cat: 'Catalán',
+  baq: 'Euskera',
+  glg: 'Gallego',
+  fre: 'Francés',
+  ger: 'Alemán',
+  ita: 'Italiano',
+  por: 'Portugués',
+  jpn: 'Japonés',
+}
+
+/**
+ * «Cambiar edición»: todas las ediciones de la obra, las del idioma del libro
+ * primero y ordenadas con las mismas reglas que la edición principal. Elegir
+ * una la fija: la app no la vuelve a cambiar.
+ */
+export function EditionPicker({ book, onClose }: { book: Book; onClose: () => void }) {
+  const [list, setList] = useState<Candidate[] | null>(null)
+  const [shown, setShown] = useState(20)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    getEditions(book.workId!, { persist: true })
+      .then((eds) => {
+        if (!alive) return
+        const lang = book.language === 'original' ? undefined : 'spa'
+        const first = lang ? rankEditions(eds, lang) : []
+        const firstKeys = new Set(first.map((c) => c.edition.key))
+        const rest = eds
+          .filter((e) => !firstKeys.has(e.key))
+          .map((e) => ({ edition: e, score: 0, flags: [], language: editionLanguage(e) }))
+        setList([...first, ...rest])
+      })
+      .catch(() => alive && setError(true))
+    return () => {
+      alive = false
+    }
+  }, [book.workId, book.language])
+
+  const choose = async (c: Candidate) => {
+    await db.editions.put(toEdition(c.edition, book.workId!))
+    await updateBook(book.id, { ...editionFields(c, book.workId!), editionPinned: true })
+    onClose()
+  }
+
+  return (
+    <div className="edition-picker">
+      <p className="note">{t.editions.intro}</p>
+      {book.editionPinned && (
+        <button
+          type="button"
+          className="btn-small"
+          onClick={async () => {
+            await updateBook(book.id, { editionPinned: false })
+            const m = await resolveWork(book.workId!, book.language)
+            if (m) await applyMatch(book.id, m)
+            onClose()
+          }}
+        >
+          {t.editions.automatic}
+        </button>
+      )}
+      {error && <p className="error">{t.search.error}</p>}
+      {!list && !error && <p className="note">{t.editions.loading}</p>}
+      {list && list.length === 0 && <p className="note">{t.editions.none}</p>}
+      {list && (
+        <ul className="hits compact">
+          {list.slice(0, shown).map((c) => {
+            const e = toEdition(c.edition, book.workId!)
+            const current = e.id === book.editionId
+            return (
+              <li key={e.id}>
+                <button type="button" className="hit" aria-current={current || undefined} onClick={() => choose(c)}>
+                  <Cover book={{ title: e.title, authors: book.authors, coverId: e.coverId }} size="S" className="hit-cover" />
+                  <span>
+                    <b>{e.title}</b>
+                    <small>
+                      {[e.publisher, e.year, e.pages && `${e.pages} págs.`, LANG_NAME[e.language ?? ''] ?? e.language, e.format]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  </span>
+                  <span className="caps hit-tag">{current ? t.editions.current : t.editions.choose}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {list && list.length > shown && (
+        <button type="button" className="btn-small" onClick={() => setShown(shown + 40)}>
+          {t.editions.more}
+        </button>
+      )}
+    </div>
+  )
+}

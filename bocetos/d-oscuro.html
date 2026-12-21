@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boceto D · Oscuro — Incipit 2.0</title>
+    <link rel="preconnect" href="https://fonts.bunny.net" />
+    <link
+      href="https://fonts.bunny.net/css?family=cormorant-garamond:400,400i,500,500i,600|inter:400,500,600"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="comun/marco.css" />
+    <link rel="stylesheet" href="comun/puntuacion.css" />
+    <style>
+      body {
+        --pagina: #1a1816;
+        --pagina-tinta: #efe8dc;
+        --fondo: #0c0b0a;
+        --sup: #161412;
+        --sup-2: #1f1c19;
+        --tinta: #f1ebe1;
+        --t2: #b3aa9a;
+        --t3: #7b7369;
+        --sep: #28241f;
+        --oro: #c9a46a;
+        --oro-claro: #ead2a0;
+        --serif: 'Cormorant Garamond', 'Cormorant', Georgia, serif;
+        --sans: 'Inter', system-ui, sans-serif;
+        /* puntuación: capítulos en romanos */
+        --r-lleno: var(--oro);
+        --r-borde: #4a443c;
+        --r-serif: var(--serif);
+      }
+
+      .pantalla {
+        font-family: var(--sans);
+      }
+
+      .portada {
+        display: block;
+        object-fit: cover;
+        background: var(--sup-2);
+      }
+
+      .sin-portada {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 6px;
+        padding: 10%;
+        text-align: center;
+        background: radial-gradient(circle at 50% 30%, #2b2520, #14110f);
+        border: 1px solid #3a332b;
+        color: var(--oro-claro);
+      }
+
+      .sp-titulo {
+        font: italic 500 14px/1 var(--serif);
+      }
+
+      .sp-autor {
+        font: 600 6px/1.2 var(--sans);
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--t3);
+      }
+
+      .vers {
+        font: 600 10px/1 var(--sans);
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+      }
+
+      /* Portada con resplandor: una copia desenfocada detrás. */
+      .brillo {
+        position: relative;
+        isolation: isolate;
+      }
+
+      .brillo > .portada:first-child {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+        filter: blur(22px) saturate(1.7);
+        opacity: 0.6;
+        transform: translateY(10px) scale(1.04);
+      }
+
+      /* ------------------------------------------------------ biblioteca */
+      .os {
+        padding: 58px 22px 120px;
+      }
+
+      .os-cab {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--oro);
+      }
+
+      .os-cab div {
+        display: flex;
+        gap: 14px;
+        color: var(--t2);
+      }
+
+      .os-fecha {
+        margin: 26px 0 2px;
+        color: var(--t3);
+        font-size: 13px;
+      }
+
+      .os-h {
+        margin: 0;
+        font: 500 40px/1 var(--serif);
+        letter-spacing: -0.01em;
+      }
+
+      .os-hero {
+        display: grid;
+        grid-template-columns: 124px 1fr;
+        gap: 18px;
+        align-items: end;
+        margin-top: 22px;
+      }
+
+      .os-hero .brillo .portada {
+        width: 124px;
+        height: 186px;
+        border-radius: 3px;
+      }
+
+      .os-hero h3 {
+        margin: 0;
+        font: 500 26px/1.02 var(--serif);
+      }
+
+      .os-hero p {
+        margin: 6px 0 0;
+        color: var(--t2);
+        font-size: 13px;
+      }
+
+      .os-prog {
+        margin-top: 18px;
+      }
+
+      .os-prog div {
+        display: flex;
+        justify-content: space-between;
+        color: var(--t3);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .os-prog div b {
+        color: var(--oro);
+        font-weight: 500;
+      }
+
+      .os-prog i {
+        display: block;
+        position: relative;
+        height: 2px;
+        margin-top: 8px;
+        background: var(--sep);
+      }
+
+      .os-prog i i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        margin: 0;
+        background: linear-gradient(to right, #8a6d40, var(--oro-claro));
+        box-shadow: 0 0 10px rgba(234, 210, 160, 0.5);
+      }
+
+      .os-otro {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 22px;
+        padding: 12px;
+        border-radius: 12px;
+        background: var(--sup);
+      }
+
+      .os-otro .portada {
+        width: 40px;
+        height: 60px;
+        border-radius: 2px;
+      }
+
+      .os-otro b {
+        display: block;
+        font: 500 20px/1.1 var(--serif);
+      }
+
+      .os-otro span {
+        color: var(--t3);
+        font-size: 12.5px;
+      }
+
+      .os-sec {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin: 38px 0 16px;
+      }
+
+      .os-sec h2 {
+        margin: 0;
+        font: 500 30px/1 var(--serif);
+        color: var(--oro-claro);
+        letter-spacing: 0.04em;
+      }
+
+      .os-sec span {
+        color: var(--t3);
+        font-size: 12.5px;
+      }
+
+      .os-rejilla {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px 10px;
+      }
+
+      .os-rejilla .portada {
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        border-radius: 2px;
+        box-shadow:
+          0 0 0 1px rgba(255, 255, 255, 0.05),
+          0 12px 22px -10px rgba(0, 0, 0, 0.9);
+      }
+
+      .os-estantes {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .os-estantes li {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--sep);
+        font: 500 23px/1 var(--serif);
+      }
+
+      .os-estantes li b {
+        font: 500 13px var(--sans);
+        color: var(--oro);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .os-tabs {
+        position: absolute;
+        inset: auto 0 0;
+        z-index: 20;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        padding: 12px 24px 30px;
+        background: rgba(12, 11, 10, 0.72);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border-top: 1px solid var(--sep);
+      }
+
+      .os-tabs span {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        color: var(--t3);
+        font: 500 10.5px var(--sans);
+        letter-spacing: 0.04em;
+      }
+
+      .os-tabs span.activo {
+        color: var(--oro);
+      }
+
+      /* ----------------------------------------------------------- ficha */
+      .os-ficha {
+        position: relative;
+        padding: 56px 22px 64px;
+      }
+
+      .os-fondo {
+        position: absolute;
+        inset: 0 0 auto;
+        height: 470px;
+        z-index: -1;
+        overflow: hidden;
+        -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent);
+        mask-image: linear-gradient(to bottom, #000 40%, transparent);
+      }
+
+      .os-fondo .portada {
+        width: 100%;
+        height: 100%;
+        filter: blur(38px) saturate(1.4) brightness(0.45);
+        transform: scale(1.3);
+      }
+
+      .os-nav {
+        display: flex;
+        justify-content: space-between;
+        color: var(--tinta);
+      }
+
+      .os-ficha-portada {
+        display: flex;
+        justify-content: center;
+        margin: 10px 0 26px;
+      }
+
+      .os-ficha-portada .portada {
+        width: 156px;
+        height: 236px;
+        border-radius: 3px;
+      }
+
+      .os-centro {
+        text-align: center;
+      }
+
+      .os-saga {
+        margin: 0;
+        color: var(--oro);
+        font-size: 9px;
+      }
+
+      .os-titulo {
+        margin: 10px 0 0;
+        font: 500 40px/0.98 var(--serif);
+      }
+
+      .os-autor {
+        margin: 8px 0 0;
+        font: italic 400 21px var(--serif);
+        color: var(--t2);
+      }
+
+      .os-meta {
+        margin: 12px 0 0;
+        color: var(--t3);
+        font-size: 12px;
+      }
+
+      .os-estados {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        margin-top: 22px;
+      }
+
+      .os-estados span {
+        padding: 8px 10px;
+        border: 1px solid #3a342d;
+        border-radius: 99px;
+        color: var(--t2);
+        font: 500 12px var(--sans);
+      }
+
+      .os-estados span.activo {
+        border-color: var(--oro);
+        background: var(--oro);
+        color: #17130e;
+      }
+
+      .os-bloque {
+        margin-top: 30px;
+      }
+
+      .os-bloque h3 {
+        display: flex;
+        justify-content: space-between;
+        margin: 0 0 14px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--sep);
+        color: var(--t3);
+        font: 600 10px/1 var(--sans);
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+      }
+
+      .os-bloque h3 em {
+        font: italic 400 14px/1 var(--serif);
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--oro);
+      }
+
+      .os-puntua .r-etiqueta span {
+        font: italic 400 20px var(--serif);
+        opacity: 1;
+        color: var(--t2);
+      }
+
+      .os-puntua .r {
+        gap: 14px;
+      }
+
+      .os-lectura {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        padding: 9px 0;
+      }
+
+      .os-lectura b {
+        font: 500 19px var(--serif);
+      }
+
+      .os-lectura span {
+        color: var(--t3);
+        font-size: 12.5px;
+      }
+
+      .os-lectura small {
+        grid-column: 1 / -1;
+        color: var(--t2);
+        font-size: 13px;
+      }
+
+      .os-nota {
+        margin: 0;
+        padding: 16px 18px;
+        border-radius: 12px;
+        background: var(--sup);
+        font: italic 400 19px/1.4 var(--serif);
+        color: var(--tinta);
+      }
+
+      .os-texto {
+        margin: 0;
+        color: var(--t2);
+        font-size: 15px;
+        line-height: 1.62;
+      }
+
+      .os-fuente {
+        margin: 12px 0 0;
+        color: var(--t3);
+        font-size: 9px;
+      }
+
+      /* ---------------------------------------------------- exportación */
+      .ex-os {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 22px 26px 20px;
+        background:
+          radial-gradient(80% 45% at 50% 0%, #2a2219 0%, transparent 70%),
+          radial-gradient(70% 40% at 50% 100%, #1d1812 0%, transparent 70%),
+          #090807;
+        color: var(--tinta);
+        font-family: var(--sans);
+      }
+
+      .ex-os-marca {
+        color: var(--oro);
+        font-size: 9px;
+      }
+
+      .ex-os-anio {
+        margin-top: 6px;
+        font: 500 60px/1 var(--serif);
+        letter-spacing: 0.06em;
+        background: linear-gradient(180deg, #f6e5bf 10%, #b88f52 90%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .ex-os-rejilla {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px 9px;
+        width: 100%;
+        margin-top: 16px;
+      }
+
+      .ex-os-rejilla .brillo > .portada:first-child {
+        filter: blur(12px) saturate(1.8);
+        opacity: 0.5;
+        transform: translateY(5px);
+      }
+
+      .ex-os-rejilla .portada {
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        border-radius: 2px;
+      }
+
+      .ex-os h2 {
+        margin: 20px 0 0;
+        font: italic 500 40px/1 var(--serif);
+      }
+
+      .ex-os-sub {
+        margin-top: 8px;
+        color: var(--t2);
+        font-size: 8.5px;
+      }
+
+      .ex-os-pie {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        margin-top: auto;
+        padding-top: 12px;
+        border-top: 1px solid #3a332b;
+      }
+
+      .ex-os-pie small {
+        display: block;
+        color: var(--t3);
+        font-size: 7.5px;
+      }
+
+      .ex-os-pie b {
+        display: block;
+        margin-top: 3px;
+        font: 500 19px/1 var(--serif);
+      }
+
+      .ex-os-pie .r {
+        margin-left: auto;
+      }
+
+      .ex-os-pie .r-numeral {
+        min-width: 0;
+      }
+
+      .ex-os-pie b {
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body class="boceto">
+    <div id="cab"></div>
+    <main class="telefonos"></main>
+
+    <script src="comun/datos.js"></script>
+    <script src="comun/puntuacion.js"></script>
+    <script>
+      const I = INCIPIT
+      const L = (id) => I.libro(id)
+      const brillo = (id, opc) => `<div class="brillo">${I.portada(id, opc)}${I.portada(id, opc)}</div>`
+
+      const svg = (d, w = 20, sw = 1.6) =>
+        `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+      const icono = {
+        buscar: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>'),
+        ajustes: svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+        volver: svg('<path d="m14 6-6 6 6 6"/>', 24, 1.8),
+        mas: svg('<circle cx="5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="19" cy="12" r=".8"/>', 24, 2),
+        libros: svg('<path d="M4 19V5h4v14M10 19V7h4v12M16 19l-1-12 4-.5 1.5 12"/>', 23, 1.4),
+        lupa: svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>', 23, 1.4),
+        resumen: svg('<path d="M12 3l2.2 5.6L20 9l-4.5 3.8L17 19l-5-3.2L7 19l1.5-6.2L4 9l5.8-.4z"/>', 23, 1.4),
+      }
+
+      const [ley, otro] = I.leyendo
+      const lj = L(ley.id)
+      const pct = Math.round((ley.pagina / lj.p) * 100)
+      const biblioteca = `<div class="os">
+        <div class="os-cab"><span class="vers">Incipit</span><div>${icono.buscar}${icono.ajustes}</div></div>
+        <p class="os-fecha">${I.hoy}</p>
+        <h1 class="os-h">Leyendo ahora</h1>
+        <div class="os-hero">${brillo(ley.id)}
+          <div><h3>${lj.t}</h3><p>${lj.a}</p>
+            <div class="os-prog"><div><span>Página <b>${ley.pagina}</b> de ${lj.p}</span><span>${pct} %</span></div><i><i style="width:${pct}%"></i></i></div>
+          </div>
+        </div>
+        <div class="os-otro">${I.portada(otro.id)}<div><b>${L(otro.id).t}</b><span>${L(otro.id).a} · desde el ${otro.desde}</span></div></div>
+
+        <div class="os-sec"><h2>MMXXVI</h2><span>12 libros leídos</span></div>
+        <div class="os-rejilla">${I.anio.map(({ id }) => I.portada(id)).join('')}</div>
+
+        <div class="os-sec"><h2>Estantes</h2><span>196 libros</span></div>
+        <ul class="os-estantes">${['leyendo', 'pendiente', 'leido', 'abandonado']
+          .map((e) => `<li>${I.estadosPlural[e]}<b>${I.estantes[e]}</b></li>`)
+          .join('')}</ul>
+      </div>`
+
+      const tabs = `<nav class="os-tabs">
+        <span class="activo">${icono.libros}Biblioteca</span><span>${icono.lupa}Buscar</span><span>${icono.resumen}Resumen</span>
+      </nav>`
+
+      const f = I.ficha
+      const lf = L(f.id)
+      const ordinal = ['', 'Primera lectura', 'Segunda lectura', 'Tercera lectura']
+      const ficha = `<div class="os-ficha">
+        <div class="os-fondo">${I.portada(f.id)}</div>
+        <div class="os-nav">${icono.volver}${icono.mas}</div>
+        <div class="os-ficha-portada">${brillo(f.id, { tam: 'L' })}</div>
+        <div class="os-centro">
+          <p class="os-saga vers">${f.saga} · ${I.ROMANOS[f.sagaN]}</p>
+          <h1 class="os-titulo">${lf.t}</h1>
+          <p class="os-autor">${lf.a}</p>
+          <p class="os-meta">${f.editorial} · ${f.edicion} · ${lf.p} páginas</p>
+        </div>
+        <div class="os-estados">${['leyendo', 'pendiente', 'leido', 'abandonado']
+          .map((e) => `<span class="${e === f.estado ? 'activo' : ''}">${I.estados[e]}</span>`)
+          .join('')}</div>
+
+        <div class="os-bloque">
+          <h3>Tu puntuación <em>capítulo a capítulo</em></h3>
+          <div class="os-puntua"><span data-puntuacion="romanos" data-valor="${f.nota}" data-interactivo></span></div>
+        </div>
+
+        <div class="os-bloque">
+          <h3>Lecturas <em>+ relectura</em></h3>
+          ${f.lecturas
+            .map((l) => `<div class="os-lectura"><b>${ordinal[l.n]}</b><span>${l.dias} días</span><small>${l.inicio} — ${l.fin}</small></div>`)
+            .join('')}
+        </div>
+
+        <div class="os-bloque">
+          <h3>Notas <em>privadas</em></h3>
+          <p class="os-nota">${f.notas}</p>
+        </div>
+
+        <div class="os-bloque">
+          <h3>Sinopsis</h3>
+          <p class="os-texto">${f.sinopsis}</p>
+          <p class="os-fuente vers">Google Books · Español</p>
+        </div>
+      </div>`
+
+      const r = I.resumen
+      const exportacion = `<div class="ex-os">
+        <span class="ex-os-marca vers">Incipit · Tu año en libros</span>
+        <div class="ex-os-anio">MMXXVI</div>
+        <div class="ex-os-rejilla">${I.anio.map(({ id }) => brillo(id)).join('')}</div>
+        <h2>Doce libros.</h2>
+        <span class="ex-os-sub vers">${r.paginas} páginas · ${r.paises} países · media ${r.media}</span>
+        <div class="ex-os-pie">
+          ${I.portada(r.favorito).replace('<img ', '<img style="width:32px;height:48px;border-radius:2px" ')}
+          <div><small class="vers">Libro del año</small><b>${L(r.favorito).t}</b></div>
+          <span data-puntuacion="romanos" data-valor="10" data-tam="m" data-etiqueta="no"></span>
+        </div>
+      </div>`
+
+      document.getElementById('cab').outerHTML = I.cabecera(
+        'd-oscuro.html',
+        'Dirección D',
+        'Oscura y elegante',
+        'Oscuro por defecto, como una sala de lectura de noche: las portadas brillan con su propio color, serif clásica de alto contraste y detalles en latón. Puntuación con «capítulos en romanos».',
+      )
+      document.querySelector('.telefonos').innerHTML =
+        I.telefono(biblioteca, {
+          titulo: 'Biblioteca',
+          nota: 'Lo que lees, con resplandor; tu año en romanos y los estantes.',
+          extra: tabs,
+        }) +
+        I.telefono(ficha, { titulo: 'Ficha del libro', nota: 'Fondo tomado de la propia portada, desenfocado.' }) +
+        I.historia(exportacion, {
+          titulo: 'Exportación · Tu año',
+          nota: 'Negro, oro y portadas encendidas.',
+        })
+      I.iniciarPuntuaciones()
+    </script>
+  </body>
+</html>

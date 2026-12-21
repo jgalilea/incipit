@@ -1,0 +1,286 @@
+/* Marco común de los bocetos: la página que enseña los teléfonos, no la app. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body.boceto {
+  min-height: 100vh;
+  background: var(--pagina, #e9e7e4);
+  color: var(--pagina-tinta, #1b1a19);
+  font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.boceto-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 32px;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 32px 40px 4px;
+}
+
+.boceto-cab .boceto-letra {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  margin: 0 0 4px;
+}
+
+.boceto-cab h1 {
+  margin: 0;
+  font: 600 26px/1.15 system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.boceto-cab p {
+  margin: 6px 0 0;
+  max-width: 68ch;
+  opacity: 0.72;
+  font-size: 14px;
+}
+
+.boceto-cab nav {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.boceto-cab nav a {
+  color: inherit;
+  text-decoration: none;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.boceto-cab nav a[aria-current='page'] {
+  background: var(--pagina-tinta, #1b1a19);
+  color: var(--pagina, #e9e7e4);
+  border-color: transparent;
+}
+
+.telefonos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 44px;
+  padding: 28px 24px 72px;
+}
+
+.telefonos figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.telefonos figcaption {
+  font-size: 13px;
+  opacity: 0.65;
+  text-align: center;
+  max-width: 360px;
+}
+
+.telefonos figcaption b {
+  display: block;
+  font-weight: 600;
+  opacity: 1;
+  font-size: 14px;
+}
+
+/* ---------------------------------------------------------------- teléfono */
+.telefono {
+  width: 414px;
+  height: 868px;
+  padding: 12px;
+  border-radius: 60px;
+  background: #0b0b0c;
+  box-shadow:
+    inset 0 0 0 2px #2c2c2e,
+    0 40px 90px -40px rgba(0, 0, 0, 0.55);
+  flex: none;
+}
+
+.pantalla {
+  position: relative;
+  width: 390px;
+  height: 844px;
+  border-radius: 48px;
+  overflow: hidden;
+  background: var(--fondo);
+  color: var(--tinta);
+  isolation: isolate;
+}
+
+.barra-estado {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 30;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 34px 0 44px;
+  font: 600 16px/1 -apple-system, 'Inter', system-ui, sans-serif;
+  color: var(--barra-tinta, var(--tinta));
+  pointer-events: none;
+}
+
+.barra-estado::before {
+  /* la isla */
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 11px;
+  width: 122px;
+  height: 35px;
+  margin-left: -61px;
+  border-radius: 20px;
+  background: #000;
+}
+
+.barra-estado .iconos {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.barra-estado .iconos i {
+  display: block;
+  background: currentColor;
+  border-radius: 2px;
+}
+
+.barra-estado .iconos i:nth-child(1) {
+  width: 17px;
+  height: 11px;
+  clip-path: polygon(0 100%, 22% 100%, 22% 70%, 0 70%, 0 100%, 26% 100%, 26% 50%, 48% 50%, 48% 100%, 52% 100%, 52% 28%, 74% 28%, 74% 100%, 78% 100%, 78% 0, 100% 0, 100% 100%);
+}
+
+.barra-estado .iconos i:nth-child(2) {
+  width: 25px;
+  height: 12px;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  position: relative;
+}
+
+.barra-estado .iconos i:nth-child(2)::after {
+  content: '';
+  position: absolute;
+  inset: 2.5px 6px 2.5px 2.5px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.contenido {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.contenido::-webkit-scrollbar {
+  display: none;
+}
+
+.indicador-inicio {
+  position: absolute;
+  z-index: 40;
+  left: 50%;
+  bottom: 8px;
+  width: 136px;
+  height: 5px;
+  margin-left: -68px;
+  border-radius: 3px;
+  background: var(--barra-tinta, var(--tinta));
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------- portada tipográfica */
+/* El texto escala con el ancho de la portada (como en una portada de verdad)
+ * y nunca ensancha la columna de una cuadrícula. Cada dirección pone colores
+ * y tipografías; aquí solo el tamaño relativo. */
+.sin-portada {
+  container-type: inline-size;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+}
+
+.sin-portada .sp-titulo {
+  font-size: 18cqi;
+  overflow-wrap: break-word;
+}
+
+.sin-portada .sp-autor {
+  font-size: 7.5cqi;
+}
+
+/* ------------------------------------------------------------ exportación */
+.historia {
+  position: relative;
+  width: 360px;
+  height: 640px;
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: 0 40px 90px -40px rgba(0, 0, 0, 0.55);
+  flex: none;
+  isolation: isolate;
+}
+
+.formatos {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.formatos span {
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  opacity: 0.75;
+}
+
+.formatos span:first-child {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+@media (max-width: 480px) {
+  .boceto-cab {
+    padding: 20px 16px 0;
+  }
+
+  .boceto-cab nav {
+    margin-left: 0;
+  }
+
+  .telefonos {
+    gap: 28px;
+    padding: 20px 0 48px;
+  }
+
+  .telefono {
+    transform: scale(0.88);
+    transform-origin: top center;
+    margin-bottom: -100px;
+  }
+}

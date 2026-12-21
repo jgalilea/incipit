@@ -1,0 +1,334 @@
+/*
+ * Estilo base de las seis metáforas de puntuación. Cada dirección visual
+ * redefine las variables:
+ *   --r-lleno         color principal de lo puntuado
+ *   --r-c1…--r-c5     paleta de lomos/libros (si no, --r-lleno)
+ *   --r-vacio         relleno de lo no puntuado
+ *   --r-borde         contorno de lo no puntuado
+ *   --r-marca         color del rotulador (subrayado)
+ *   --r-mezcla        modo de fusión del rotulador (multiply en claro)
+ *   --r-papel/--r-linea  canto de las páginas (marcapáginas)
+ *   --r-serif         tipografía para numerales y palabra subrayada
+ */
+.r {
+  --u: 14px;
+  --_vacio: var(--r-vacio, color-mix(in srgb, currentColor 11%, transparent));
+  --_borde: var(--r-borde, color-mix(in srgb, currentColor 28%, transparent));
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.9);
+  vertical-align: middle;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.r-m {
+  --u: 9px;
+}
+
+.r-p {
+  --u: 4.6px;
+  gap: 7px;
+}
+
+.r[role='slider'] {
+  cursor: pointer;
+  touch-action: pan-y;
+  border-radius: 8px;
+  outline-offset: 6px;
+}
+
+.r-pila[role='slider'] {
+  touch-action: pan-x;
+}
+
+.r-quitar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: 400 19px/1 system-ui, sans-serif;
+  opacity: 0.7;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.r-quitar:hover,
+.r-quitar:focus-visible {
+  opacity: 1;
+}
+
+.r-pista {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+}
+
+.r-etiqueta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45em;
+  white-space: nowrap;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.r-etiqueta b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 1.1em;
+}
+
+.r-etiqueta span {
+  opacity: 0.68;
+}
+
+.r-m .r-etiqueta {
+  font-size: 14px;
+}
+
+.r-p .r-etiqueta {
+  font-size: 12px;
+}
+
+.r-p .r-etiqueta span {
+  display: none;
+}
+
+/* ------------------------------------------------------- 1 · lomos (5) */
+.r-lomos .r-pista {
+  gap: calc(var(--u) * 0.3);
+  height: calc(var(--u) * 3);
+}
+
+.r-lomos .r-lomo {
+  position: relative;
+  width: calc(var(--u) * 1.05 * var(--w));
+  height: calc(var(--u) * 3 * var(--h));
+  border-radius: calc(var(--u) * 0.24) calc(var(--u) * 0.24) calc(var(--u) * 0.12) calc(var(--u) * 0.12);
+  background: linear-gradient(to top, var(--c) calc(var(--f) * 100%), var(--_vacio) calc(var(--f) * 100%));
+}
+
+.r-lomos .r-lomo::before,
+.r-lomos .r-lomo::after {
+  content: '';
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  height: max(1px, calc(var(--u) * 0.1));
+  top: 15%;
+  background: var(--r-banda, rgba(255, 255, 255, 0.5));
+  opacity: calc(var(--f) * 2 - 1);
+}
+
+.r-lomos .r-lomo::after {
+  top: auto;
+  bottom: 15%;
+  opacity: calc(var(--f) * 2);
+}
+
+/* ---------------------------------------------------- 2 · estante (10) */
+.r-estante .r-pista {
+  gap: calc(var(--u) * 0.16);
+  height: calc(var(--u) * 2.9);
+  padding: 0 calc(var(--u) * 0.35);
+  border-bottom: max(1.5px, calc(var(--u) * 0.15)) solid var(--r-estante, currentColor);
+}
+
+.r-estante .r-lomo {
+  width: calc(var(--u) * 0.9 * var(--w));
+  height: calc(var(--u) * 2.75 * var(--h));
+  border-radius: calc(var(--u) * 0.14) calc(var(--u) * 0.14) 0 0;
+  box-shadow: inset 0 0 0 max(1px, calc(var(--u) * 0.09)) var(--_borde);
+}
+
+.r-estante .r-lomo.lleno {
+  background: var(--c);
+  box-shadow: none;
+}
+
+/* -------------------------------------------------- 3 · marcapáginas */
+.r-marcapaginas .r-pista {
+  width: calc(var(--u) * 13);
+  height: calc(var(--u) * 1.7);
+}
+
+.r-canto {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--u) * 0.18);
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--r-papel, color-mix(in srgb, currentColor 5%, transparent)) 0 2px,
+    var(--r-linea, color-mix(in srgb, currentColor 16%, transparent)) 2px 3px
+  );
+  box-shadow: inset 0 0 0 1px var(--_borde);
+}
+
+.r-p .r-canto {
+  background: var(--_vacio);
+  box-shadow: none;
+}
+
+.r-cinta {
+  position: absolute;
+  left: 0;
+  top: 18%;
+  height: 64%;
+  width: calc(var(--v) * 10%);
+  background: var(--r-cinta, var(--r-lleno));
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--u) * 0.75) 50%, 100% 100%, 0 100%);
+  transition: width 0.12s ease-out;
+}
+
+.r-g.r-marcapaginas .r-pista::after {
+  content: '';
+  position: absolute;
+  left: -0.5px;
+  right: -0.5px;
+  bottom: calc(var(--u) * -0.8);
+  height: calc(var(--u) * 0.45);
+  background: repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px 10%);
+  opacity: 0.28;
+}
+
+/* ------------------------------------------------------ 4 · subrayado */
+.r-subrayado .r-pista {
+  display: inline-block;
+  width: calc(var(--u) * 12.5);
+  height: calc(var(--u) * 2.4);
+}
+
+.r-subrayado .r-pista::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12%;
+  border-bottom: 1px dashed var(--_borde);
+}
+
+.r-marca {
+  position: absolute;
+  left: calc(var(--u) * -0.25);
+  top: 20%;
+  height: 64%;
+  width: calc(var(--v) * 10% + var(--u) * 0.25);
+  border-radius: var(
+    --r-marca-radio,
+    calc(var(--u) * 0.2) calc(var(--u) * 0.7) calc(var(--u) * 0.35) calc(var(--u) * 0.6)
+  );
+  background: var(--r-marca, #ffdf5e);
+  box-shadow: var(--r-marca-borde, none);
+  mix-blend-mode: var(--r-mezcla, multiply);
+  /* Por defecto, trazo de rotulador a mano; una dirección geométrica puede
+   * dejarlo recto con --r-marca-forma: none. */
+  transform: var(--r-marca-forma, skewX(-14deg) rotate(-1.2deg));
+  transition: width 0.12s ease-out;
+}
+
+.r-palabra {
+  position: relative;
+  display: block;
+  padding-left: calc(var(--u) * 0.25);
+  font: italic 500 calc(var(--u) * 1.55) / calc(var(--u) * 2.4) var(--r-serif, Georgia, serif);
+  white-space: nowrap;
+}
+
+.r-subrayado .r-etiqueta span {
+  display: none;
+}
+
+.r-p.r-subrayado .r-pista {
+  width: calc(var(--u) * 9);
+  height: calc(var(--u) * 2.2);
+}
+
+.r-p .r-palabra {
+  visibility: hidden;
+}
+
+/* ----------------------------------------------------------- 5 · pila */
+.r-pila .r-pista {
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: calc(var(--u) * 0.18);
+  width: calc(var(--u) * 6.5);
+}
+
+.r-pila .r-libro {
+  height: calc(var(--u) * 0.72);
+  width: calc(100% * var(--w));
+  margin-left: calc(100% * var(--x));
+  border-radius: calc(var(--u) * 0.14);
+  box-shadow: inset 0 0 0 max(1px, calc(var(--u) * 0.08)) var(--_borde);
+  opacity: 0.55;
+}
+
+.r-pila .r-libro.lleno {
+  opacity: 1;
+  box-shadow: none;
+  background:
+    linear-gradient(to right, transparent 10%, rgba(255, 255, 255, 0.35) 10% 12%, transparent 12% 88%, rgba(255, 255, 255, 0.35) 88% 90%, transparent 90%),
+    var(--c);
+}
+
+.r-p.r-pila {
+  --u: 3.4px;
+}
+
+.r-p .r-libro:not(.lleno) {
+  visibility: hidden;
+}
+
+/* -------------------------------------------------------- 6 · romanos */
+.r-romanos {
+  gap: calc(var(--u) * 0.85);
+}
+
+.r-numeral {
+  min-width: 2.7em;
+  text-align: right;
+  font: 500 calc(var(--u) * 2.5) / 1 var(--r-serif, Georgia, serif);
+  letter-spacing: 0.03em;
+  color: var(--r-numeral, var(--r-lleno, currentColor));
+}
+
+.r-romanos .r-pista {
+  align-items: center;
+  gap: calc(var(--u) * 0.5);
+  height: calc(var(--u) * 1.6);
+}
+
+.r-rombo {
+  width: calc(var(--u) * 0.55);
+  height: calc(var(--u) * 0.55);
+  transform: rotate(45deg);
+  box-shadow: inset 0 0 0 max(1px, calc(var(--u) * 0.08)) var(--_borde);
+}
+
+.r-rombo.lleno {
+  background: var(--r-lleno, currentColor);
+  box-shadow: none;
+}
+
+.r-romanos .r-etiqueta b {
+  display: none;
+}
+
+.r-p.r-romanos .r-pista {
+  display: none;
+}
+
+.r-p .r-numeral {
+  min-width: 0;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+}

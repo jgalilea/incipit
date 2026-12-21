@@ -1,0 +1,130 @@
+/*
+ * Variables de diseño de Incipit 2.0 (referencia: bocetos/e-propuesta.html).
+ *
+ * Tema: cada color se define con light-dark(claro, oscuro) y lo resuelve
+ * `color-scheme`. Sin atributo, sigue al sistema (Auto, el valor por defecto);
+ * con data-theme="light" o "dark" en <html> queda fijo. index.html pone el
+ * atributo antes de pintar, así que no hay parpadeo.
+ *
+ * Acento: 8 colores fijos, cada uno con tres variantes en claro y en oscuro:
+ *   --accent       el relleno;
+ *   --on-accent    el texto que va encima del relleno;
+ *   --accent-text  el acento usado como texto sobre el fondo (el amarillo,
+ *                  por ejemplo, no se leería sobre blanco).
+ * Tienen que coincidir con ACCENTS en src/lib/appearance.ts (la exportación
+ * de imágenes usa siempre la versión clara).
+ */
+
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../assets/fonts/inter-tight-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../assets/fonts/inter-tight-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#ffffff, #0e0e0e);
+  --ink: light-dark(#0b0b0b, #f2f2f2);
+  --ink-2: light-dark(#5c5c5c, #a8a8a8);
+  /* Texto terciario: el del boceto (#9b9b9b) no llegaba a 4,5:1 sobre blanco. */
+  --ink-3: light-dark(#767676, #8a8a8a);
+  --rule: light-dark(#0b0b0b, #f2f2f2);
+  --rule-soft: light-dark(#e6e6e6, #272727);
+  --surface: light-dark(#f0f0f0, #1e1e1e);
+  --danger: light-dark(#c62828, #ff6b5e);
+  --cover-empty: light-dark(#0b0b0b, #262626);
+  --cover-empty-ink: #f2f2f2;
+  --cover-empty-ink-2: #9b9b9b;
+  --rating-border: light-dark(#d4d4d4, #3a3a3a);
+
+  /* Azul, el acento por defecto */
+  --accent: #2347ff;
+  --on-accent: #ffffff;
+  --accent-text: light-dark(#2347ff, #8c9cff);
+
+  --sans: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;
+  --tabs-h: 64px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* color-mix no admite light-dark() como porcentaje: se fija por tema. */
+:root {
+  --rating-mark: color-mix(in srgb, var(--accent) 28%, var(--bg));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --rating-mark: color-mix(in srgb, var(--accent) 45%, var(--bg));
+  }
+}
+
+:root[data-theme='dark'] {
+  --rating-mark: color-mix(in srgb, var(--accent) 45%, var(--bg));
+}
+
+:root[data-accent='red'] {
+  --accent: #e3260f;
+  --on-accent: #ffffff;
+  --accent-text: light-dark(#d0200a, #ff7a63);
+}
+
+:root[data-accent='orange'] {
+  --accent: #ff6b1a;
+  --on-accent: #0b0b0b;
+  --accent-text: light-dark(#c2410c, #ff9157);
+}
+
+:root[data-accent='yellow'] {
+  --accent: #ffd400;
+  --on-accent: #0b0b0b;
+  --accent-text: light-dark(#0b0b0b, #ffd400);
+}
+
+:root[data-accent='green'] {
+  --accent: #00875a;
+  --on-accent: #ffffff;
+  --accent-text: light-dark(#00754e, #3dd09a);
+}
+
+:root[data-accent='violet'] {
+  --accent: #6b3cf5;
+  --on-accent: #ffffff;
+  --accent-text: light-dark(#6b3cf5, #ab95ff);
+}
+
+:root[data-accent='pink'] {
+  --accent: #ff4f9a;
+  --on-accent: #0b0b0b;
+  --accent-text: light-dark(#d6246e, #ff8cbf);
+}
+
+/* «Negro» pasa a blanco en oscuro: un acento negro sobre fondo negro no se vería. */
+:root[data-accent='black'] {
+  --accent: light-dark(#111111, #f2f2f2);
+  --on-accent: light-dark(#ffffff, #0b0b0b);
+  --accent-text: light-dark(#111111, #f2f2f2);
+}

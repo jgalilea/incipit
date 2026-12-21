@@ -1,0 +1,126 @@
+# Incipit 2.0 — Requisitos y registro de respuestas
+
+Lo que se pidió y lo que se respondió en cada ronda (20 y 21 de diciembre de 2026). Las decisiones que salen de aquí están
+ordenadas por tema en [decisiones.md](decisiones.md); este archivo es la fuente original, por si hay que volver a ella.
+
+## Petición original
+
+> Quiero construir la alternativa a Goodreads en español.
+>
+> **Problemas de Goodreads**
+> - Se ve feo y antiguo.
+> - Es lento y no muy ágil de usar.
+> - Es de Amazon.
+>
+> **Problemas de las alternativas**
+> - El soporte para español es muy pobre o casi nulo.
+> - Todas tienen sistema social.
+>
+> **Lo que quiero**
+> - Una PWA alojada en GitHub o Cloudflare (para poder usar bases de datos). Todo gratuito, al menos hasta que haya muchos usuarios.
+> - Sin sistema social: ni comentarios ni puntuaciones públicas.
+> - Puntuación y notas personales.
+> - Un *wrapped* del año, o desde el momento en que se pida.
+> - Exportar las lecturas a redes sociales con distintas opciones (año, mes, verano…). Las exportaciones tienen que ser llamativas.
+> - El idioma predominante tiene que ser el español, salvo que no se encuentre.
+> - Uso de APIs externas.
+> - Seguimiento de libros: leídos, leyendo, pendientes y cancelados.
+> - Muy minimalista y enfocado al seguimiento personal de libros.
+> - Estética minimalista, enfocada al seguimiento de libros y a la gestión de la biblioteca.
+> - Una app optimizada, rápida, fluida y segura.
+>
+> Tengo una app en GitHub que se llama Incipit, pero no ha alcanzado lo que pido. Estoy pensando en sacar Incipit 1.0 o 2.0 con
+> todo esto. Antes de hacer nada, haz un análisis de lo que pido y de cómo se puede conseguir: qué tecnologías y decisiones hay
+> que tomar. Pregúntame todo lo que consideres.
+
+## Ronda 1 — Arquitectura y producto
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Cómo se guardan los datos? | Primero en local, con sincronización opcional |
+| Métodos de inicio de sesión | Passkeys, clave anónima con QR y email con enlace mágico |
+| Dominio | Gratis en workers.dev |
+| ¿Hay más usuarios de la v1? | Solo yo, o casi nadie |
+| Sinopsis que solo existen en inglés | Mostrarlas en inglés con opción de traducirlas |
+| Detalle del seguimiento | Relecturas y progreso. **El progreso es opcional y no debe añadir fricción si no lo quieres usar** |
+| Escala de puntuación | «Algo similar pero más innovador: libros en vez de estrellas o algo así, con la escala interna del 1 al 10 aunque visualmente se represente de otra manera» |
+| «Gestión de la biblioteca» | Estados, filtros y orden |
+| Formatos del *wrapped* | Imágenes estáticas |
+| Identidad visual | Rediseño completo |
+| Idioma de la interfaz | Solo español |
+| ¿Qué va primero tras la base? | El *wrapped*, antes que la sincronización |
+| Código | El mismo repositorio, reutilizando la v1 |
+
+## Ronda 2 — Ajustes tras el análisis
+
+| Pregunta | Respuesta |
+|---|---|
+| El email gratis exige un dominio propio | Sin email por ahora |
+| ¿Tienes cuenta de Cloudflare? | Sí (**falta decir el subdominio de workers.dev**) |
+| Direcciones visuales | «Muéstrame un ejemplo de cada una para decidir» |
+| Referencias | Letterboxd, Things y las apps de Apple, Spotify Wrapped |
+| Metáfora de la puntuación | «Había pensado en los lomos que se llenan, pero el marcapáginas también me gusta. Dame alguna idea más relacionada con los libros. Si me lo muestras visualmente, mejor» |
+| Siguiente paso | Bocetos HTML primero |
+
+## Ronda 3 — Opinión sobre los bocetos A-D
+
+- Me gusta la estética de **B (suizo)**.
+- De **C (suave)**, los estantes y el aviso de «*wrapped* disponible».
+- Puntuación: «el subrayado, creo».
+- En el *wrapped* deben salir: número de libros, número de páginas, nota media, mejor mes, libro favorito, número de países y relecturas. **El nombre de la app y el año no deben tener demasiado protagonismo.**
+- Me gusta la línea de meses de B, pero no sé cómo se calcula.
+
+## Ronda 4 — Opinión sobre la propuesta E
+
+- Las páginas leídas por mes se reparten a partes iguales entre los días que tardas en leer el libro.
+- **El % de lectura tiene que ser sencillo de editar sin entrar al libro, para que sea algo rápido.**
+- El aviso de «*wrapped* disponible» solo debe aparecer a final de año.
+- En el *wrapped* tienen que verse todas las portadas, no solo la del libro mejor puntuado.
+- Para aprovechar el hueco junto al número total de libros se puede mostrar el favorito. El mes más leído no hace falta abajo, porque ya está la línea de meses.
+
+## Ronda 5 — Más opinión sobre la propuesta E
+
+- Por defecto, el progreso irá en %.
+- Una vez puntuado un libro, la puntuación se tiene que poder quitar, por si se puso sin querer.
+- Tiene que haber (en Ajustes, seguramente) una opción para cambiar el color de acento por otro de una lista fija.
+- No se ven las opciones de 4:5 y 1:1 del *wrapped*.
+- Cuando hay muchos libros, las portadas del *wrapped* se ven pequeñas: tienen que tener buena calidad para verse al hacer zoom.
+- ¿Cómo funcionan las lecturas en la ficha del libro?
+
+## Ronda 6 — Puntuación, colores, tema e importación
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Una puntuación por libro o una por lectura? | **Una puntuación que se pueda actualizar** |
+| ¿Valen los 8 colores? | Sí |
+| ¿Modo oscuro? | Claro, oscuro y automático. **Por defecto, automático** |
+
+Además:
+
+> Hay que trabajar en la importación de Goodreads. Hay que traer los datos que nos importan. A veces se importan mal porque es
+> otra edición, un ebook o algo así. Siempre hay que buscar la edición «principal», salvo que el usuario marque una edición en
+> concreto. ¿Ahora qué se usa? ¿Open Library?
+
+## Ronda 7 — Importación de Goodreads
+
+| Pregunta | Respuesta |
+|---|---|
+| Libros que en Goodreads están en otro idioma | Respetar el idioma en que se leyó (**cambiada en la ronda 8**) |
+| País de las ediciones en español | España |
+| Reseñas y notas privadas de Goodreads | Las dos, a las notas privadas de Incipit |
+| RSS de Goodreads | Fuera. Solo CSV |
+| ¿Probamos con tu biblioteca real? | Sí (CSV en `datos/goodreads_library_export.csv`, fuera de git) |
+
+## Ronda 8 — Tras probar con la biblioteca real
+
+| Pregunta | Respuesta |
+|---|---|
+| Idioma (la edición de Goodreads no indica en qué idioma se leyó) | **Español si existe**. Si no, el original. Interruptor por saga en la revisión |
+| ¿Google Books para lo que falta? | «El manga y el cómic no son lo principal; para eso ya uso otras apps. **Aquí se da importancia a los libros.** El resto se puede dejar para el futuro, si me apetece» |
+
+## Ronda 9 — Cierre de la sesión
+
+| Pregunta | Respuesta |
+|---|---|
+| Cómics y manga al importar | **No importarlos por defecto.** Se muestran en una lista desmarcada para elegir |
+| ¿Empezamos la fase 1? | «Voy a abrir el chat desde el directorio de Incipit. Crea los planes, las fases y todas las decisiones que hemos tomado en ese directorio. No quiero perder ningún dato ni información, así que muévelo todo ahí para poder retomarlo desde allí» |

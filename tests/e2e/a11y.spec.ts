@@ -1,0 +1,62 @@
+/**
+ * Accesibilidad automática (axe, WCAG 2.2 A y AA) de las pantallas
+ * principales, en claro y en oscuro, con el acento por defecto y con el
+ * amarillo (el más delicado para el contraste).
+ */
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
+import { mockOpenLibrary } from './catalog'
+
+const CSV = fileURLToPath(new URL('./fixtures/goodreads.csv', import.meta.url))
+
+async function check(page: Page, where: string) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  const problems = r.violations.map((v) => `${where}: ${v.id} (${v.impact}) ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
+  expect(problems).toEqual([])
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  for (const accent of ['blue', 'yellow'] as const) {
+    test(`pantallas principales en ${scheme} con acento ${accent}`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date('2026-12-21T10:00:00+01:00'))
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+      await mockOpenLibrary(page)
+      await page.goto('/importar')
+      await page.getByLabel('Elegir el CSV de Goodreads').setInputFiles(CSV)
+      await check(page, 'importar (plan)')
+      await page.getByRole('button', { name: /Importar/ }).click()
+      await expect(page.getByRole('heading', { name: /Importación/ })).toBeVisible({ timeout: 15_000 })
+
+      await page.goto('/ajustes')
+      await page.getByRole('radio', { name: accent === 'blue' ? 'Azul' : 'Amarillo' }).click()
+      await check(page, 'ajustes')
+
+      await page.goto('/')
+      await expect(page.locator('.now-row')).toBeVisible()
+      await check(page, 'biblioteca')
+      await page.getByRole('button', { name: /Anotar|Actualizar/ }).click()
+      await check(page, 'biblioteca con el editor de progreso')
+
+      await page.goto('/estante/leidos')
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await check(page, 'estante')
+      await page.getByRole('link', { name: /La sombra del viento/ }).click()
+      await expect(page.getByText(/Barcelona, 1945/)).toBeVisible()
+      await page.locator('.reading-row').first().click()
+      await check(page, 'ficha')
+
+      await page.goto('/buscar')
+      await page.getByRole('searchbox').fill('pedro paramo')
+      await page.getByRole('button', { name: /Pedro Páramo/ }).click()
+      await check(page, 'buscar')
+
+      await page.goto('/revisar')
+      await expect(page.getByRole('heading', { level: 1, name: 'Revisar' })).toBeVisible()
+      await check(page, 'revisar')
+      await page.goto('/resumen')
+      await expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible()
+      await check(page, 'resumen')
+    })
+  }
+}

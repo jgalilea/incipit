@@ -1,0 +1,2050 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boceto E · Propuesta — Incipit 2.0</title>
+    <link rel="preconnect" href="https://fonts.bunny.net" />
+    <link href="https://fonts.bunny.net/css?family=inter-tight:400,500,600,700,800" rel="stylesheet" />
+    <link rel="stylesheet" href="comun/marco.css" />
+    <link rel="stylesheet" href="comun/puntuacion.css" />
+    <style>
+      body {
+        --pagina: #dcdcdc;
+        --pagina-tinta: #0b0b0b;
+        --fondo: #ffffff;
+        --tinta: #0b0b0b;
+        --t2: #5c5c5c;
+        --t3: #9b9b9b;
+        --hilo: #0b0b0b;
+        --hilo-suave: #e6e6e6;
+        --peligro: #c62828;
+        /* Color de acento: lo cambia Ajustes. --sobre-acento es el texto
+         * encima del acento; --acento-texto, el acento usado como texto
+         * sobre blanco (el amarillo, por ejemplo, no se leería). */
+        --acento: #2347ff;
+        --sobre-acento: #ffffff;
+        --acento-texto: #2347ff;
+        --superficie: #f0f0f0;
+        --portada-vacia: #0b0b0b;
+        --portada-vacia-tinta: #ffffff;
+        /* La exportación no depende del tema de la app: siempre usa la
+         * versión clara del acento (lo pone aplicaAcento). */
+        --exp-acento: #2347ff;
+        --exp-sobre: #ffffff;
+        --sans: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;
+        /* puntuación: subrayado geométrico, del color de acento */
+        --r-marca: color-mix(in srgb, var(--acento) 28%, var(--fondo));
+        --r-marca-radio: 0;
+        --r-marca-forma: none;
+        --r-marca-borde: inset 0 -3px 0 var(--acento);
+        --r-borde: #d4d4d4;
+      }
+
+      /* Tema oscuro: la misma rejilla suiza en negativo. Los filetes pasan a
+       * blanco y las superficies a grises muy oscuros. */
+      body[data-oscuro='true'] {
+        --fondo: #0e0e0e;
+        --tinta: #f2f2f2;
+        --t2: #a8a8a8;
+        --t3: #6f6f6f;
+        --hilo: #f2f2f2;
+        --hilo-suave: #272727;
+        --superficie: #1e1e1e;
+        --peligro: #ff6b5e;
+        --portada-vacia: #262626;
+        --portada-vacia-tinta: #f2f2f2;
+        --r-marca: color-mix(in srgb, var(--acento) 45%, var(--fondo));
+        --r-mezcla: normal;
+        --r-borde: #3a3a3a;
+      }
+
+      .pantalla {
+        font-family: var(--sans);
+        letter-spacing: -0.01em;
+        color-scheme: light;
+      }
+
+      body[data-oscuro='true'] .pantalla {
+        color-scheme: dark;
+      }
+
+      /* Al hacer scroll, el contenido no pasa por debajo de la hora. */
+      .pantalla .barra-estado {
+        background: var(--fondo);
+      }
+
+      .pantalla button {
+        font-family: var(--sans);
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .pantalla .r-subrayado .r-palabra {
+        font: 700 calc(var(--u) * 1.4) / calc(var(--u) * 2.4) var(--sans);
+        letter-spacing: -0.03em;
+        padding-left: calc(var(--u) * 0.4);
+      }
+
+      .pantalla .r-quitar {
+        border-radius: 0;
+        border: 1.5px solid var(--hilo-suave);
+        color: var(--t2);
+        opacity: 1;
+      }
+
+      .portada {
+        display: block;
+        object-fit: cover;
+        background: var(--hilo-suave);
+      }
+
+      .sin-portada {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 9%;
+        background: var(--portada-vacia);
+        color: var(--portada-vacia-tinta);
+      }
+
+      .sp-titulo {
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: -0.02em;
+      }
+
+      .sp-autor {
+        font-weight: 500;
+        color: #9b9b9b;
+      }
+
+      .mayus {
+        font: 600 10.5px/1 var(--sans);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ------------------------------------------------------ biblioteca */
+      .sz {
+        padding: 58px 20px 120px;
+      }
+
+      .sz-cab {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .sz-cab h1 {
+        margin: 0;
+        font: 800 30px/1 var(--sans);
+        letter-spacing: -0.045em;
+      }
+
+      .sz-cab .sz-fecha {
+        margin-left: auto;
+        color: var(--t3);
+      }
+
+      .sz-icono {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--tinta);
+        cursor: pointer;
+      }
+
+      .sz-sec {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin: 28px 0 14px;
+        padding-top: 8px;
+        border-top: 1px solid var(--hilo);
+      }
+
+      .sz-cab + .sz-sec,
+      .sz-titulo + .sz-sec {
+        margin-top: 18px;
+        border-top-width: 2px;
+      }
+
+      .sz-sec span:first-child {
+        color: var(--t3);
+      }
+
+      .sz-sec em {
+        margin-left: auto;
+        font-style: normal;
+        color: var(--t3);
+      }
+
+      .sz-ley {
+        position: relative;
+        display: grid;
+        grid-template-columns: 58px 1fr auto;
+        gap: 14px;
+        align-items: start;
+        padding-bottom: 16px;
+        margin-bottom: 16px;
+      }
+
+      .sz-ley .portada {
+        width: 58px;
+        height: 87px;
+      }
+
+      .sz-ley h3 {
+        margin: 0;
+        font: 700 18px/1.08 var(--sans);
+        letter-spacing: -0.03em;
+      }
+
+      .sz-ley p {
+        margin: 4px 0 0;
+        color: var(--t2);
+        font-size: 14px;
+      }
+
+      .sz-ley .sz-pag {
+        margin-top: 18px;
+        color: var(--t3);
+      }
+
+      .sz-pct {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        font: 700 30px/0.9 var(--sans) !important;
+        letter-spacing: -0.05em;
+        text-align: right;
+      }
+
+      .sz-pct small {
+        font-size: 15px;
+        letter-spacing: 0;
+      }
+
+      .sz-ley.editando .sz-pct {
+        color: var(--acento-texto);
+      }
+
+      .e-anotar {
+        width: 36px;
+        height: 36px;
+        border: 1.5px solid var(--hilo);
+        background: var(--fondo);
+        color: var(--tinta);
+        font: 500 22px/1 var(--sans) !important;
+        cursor: pointer;
+      }
+
+      .sz-barra {
+        position: absolute;
+        left: 72px;
+        right: 0;
+        bottom: 0;
+        height: 3px;
+        background: var(--hilo-suave);
+        cursor: pointer;
+      }
+
+      .sz-barra::before {
+        content: '';
+        position: absolute;
+        inset: -14px 0 -8px;
+      }
+
+      .sz-barra i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: var(--acento);
+      }
+
+      .sz-barra b {
+        position: absolute;
+        top: -4px;
+        width: 3px;
+        height: 11px;
+        margin-left: -1.5px;
+        background: var(--tinta);
+      }
+
+      /* Editor rápido de progreso, dentro de la propia fila */
+      .e-editor {
+        grid-column: 1 / -1;
+        padding-top: 12px;
+        border-top: 2px solid var(--hilo);
+      }
+
+      .e-pista {
+        position: relative;
+        height: 36px;
+        background: var(--hilo-suave);
+        cursor: ew-resize;
+        touch-action: none;
+        outline-offset: 3px;
+      }
+
+      .e-pista i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: var(--acento);
+      }
+
+      .e-pista b {
+        position: absolute;
+        top: -5px;
+        bottom: -5px;
+        width: 4px;
+        margin-left: -2px;
+        background: var(--tinta);
+      }
+
+      .e-editor-fila {
+        display: grid;
+        grid-template-columns: 56px 1fr 56px;
+        gap: 8px;
+        align-items: center;
+        margin-top: 10px;
+      }
+
+      .e-editor-fila button,
+      .e-editor-pie button,
+      .e-hecho,
+      .f-editor-pie button {
+        height: 40px;
+        border: 1.5px solid var(--hilo);
+        border-radius: 0;
+        background: var(--fondo);
+        color: var(--tinta);
+        font: 700 14px var(--sans);
+        cursor: pointer;
+      }
+
+      .e-editor-fila label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        color: var(--t2);
+      }
+
+      .e-editor-fila input {
+        width: 66px;
+        height: 40px;
+        border: 1.5px solid var(--hilo);
+        border-radius: 0;
+        text-align: center;
+        font: 700 19px var(--sans);
+        color: var(--tinta);
+        -moz-appearance: textfield;
+      }
+
+      .e-editor-fila input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+      }
+
+      .e-editor-pie {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .e-editor-pie button,
+      .e-hecho,
+      .f-editor-pie button {
+        height: 34px;
+        padding: 0 12px;
+        font: 600 10.5px/1 var(--sans);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .e-unidad {
+        display: flex;
+      }
+
+      .e-unidad button {
+        min-width: 44px;
+        height: 34px;
+        border: 1.5px solid var(--hilo);
+        background: var(--fondo);
+        color: var(--tinta);
+        font: 600 10.5px/1 var(--sans);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+
+      .e-unidad button + button {
+        border-left: 0;
+      }
+
+      .e-unidad button[aria-pressed='true'] {
+        background: var(--tinta);
+        color: var(--fondo);
+      }
+
+      .e-editor-pie .e-terminar {
+        margin-left: auto;
+      }
+
+      .e-editor-pie .e-terminar.sugerido {
+        background: var(--acento);
+        border-color: var(--acento);
+        color: var(--sobre-acento);
+      }
+
+      .e-listo,
+      .e-hecho {
+        background: var(--tinta) !important;
+        color: var(--fondo) !important;
+      }
+
+      .e-fin h3 {
+        color: var(--acento-texto);
+      }
+
+      .e-fin-nota {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .e-vacio {
+        margin: 0 0 8px;
+        color: var(--t3);
+        font-size: 14px;
+      }
+
+      /* Aviso del resumen anual: solo a final de año */
+      .e-wrapped {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px;
+        margin: 2px 0 4px;
+        padding: 16px 16px 14px;
+        background: var(--acento);
+        color: var(--sobre-acento);
+      }
+
+      .e-wrapped small {
+        display: block;
+        opacity: 0.85;
+      }
+
+      .e-wrapped b {
+        display: block;
+        margin-top: 10px;
+        font: 800 27px/0.94 var(--sans);
+        letter-spacing: -0.045em;
+      }
+
+      .e-wrapped p {
+        margin: 12px 0 0;
+        font: 500 13.5px/1.25 var(--sans);
+      }
+
+      .e-wrapped p + p {
+        margin-top: 4px;
+        opacity: 0.75;
+        font-size: 12px;
+      }
+
+      .e-wr-portadas {
+        display: flex;
+        gap: 3px;
+        align-items: flex-start;
+      }
+
+      .e-wr-portadas .portada {
+        width: 34px;
+        height: 51px;
+      }
+
+      .e-wr-flecha {
+        position: absolute;
+        right: 14px;
+        bottom: 10px;
+        font: 700 22px/1 var(--sans);
+      }
+
+      /* Estantes */
+      .e-estante {
+        display: grid;
+        grid-template-columns: 30px 1fr auto 14px;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--hilo-suave);
+        font: 600 16.5px/1 var(--sans);
+        letter-spacing: -0.02em;
+      }
+
+      .e-estante:first-child {
+        padding-top: 2px;
+      }
+
+      .e-estante i {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        background: var(--superficie);
+      }
+
+      .e-estante.activo i {
+        background: var(--acento);
+        color: var(--sobre-acento);
+      }
+
+      .e-estante b {
+        font: 600 15px var(--sans);
+        color: var(--t2);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .e-estante .chev,
+      .aj-fila .chev {
+        color: var(--t3);
+      }
+
+      .sz-rejilla {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+
+      .sz-rejilla .portada {
+        width: 100%;
+        aspect-ratio: 2 / 3;
+      }
+
+      .sz-tabs {
+        position: absolute;
+        inset: auto 0 0;
+        z-index: 20;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        padding: 0 20px 30px;
+        background: var(--fondo);
+        border-top: 2px solid var(--hilo);
+      }
+
+      .sz-tabs span {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 14px 0 0;
+        color: var(--t3);
+      }
+
+      .sz-tabs span::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        background: var(--hilo-suave);
+      }
+
+      .sz-tabs span.activo {
+        color: var(--tinta);
+      }
+
+      .sz-tabs span.activo::before {
+        background: var(--acento);
+      }
+
+      /* ----------------------------------------------------------- ficha */
+      .sz-ficha {
+        padding: 56px 20px 90px;
+      }
+
+      .sz-nav {
+        display: flex;
+        justify-content: space-between;
+        color: var(--t2);
+      }
+
+      .sz-titulo {
+        margin: 26px 0 18px;
+        font: 800 44px/0.92 var(--sans);
+        letter-spacing: -0.055em;
+      }
+
+      .sz-fi-grid {
+        display: grid;
+        grid-template-columns: 128px 1fr;
+        gap: 16px;
+      }
+
+      .sz-fi-grid .portada {
+        width: 128px;
+        height: 194px;
+      }
+
+      .sz-datos {
+        margin: 0;
+        border-top: 2px solid var(--hilo);
+      }
+
+      .sz-datos div {
+        padding: 7px 0;
+        border-bottom: 1px solid var(--hilo-suave);
+      }
+
+      .sz-datos dt {
+        color: var(--t3);
+        font-size: 9px;
+      }
+
+      .sz-datos dd {
+        margin: 3px 0 0;
+        font: 600 13.5px/1.15 var(--sans);
+      }
+
+      .sz-estados {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border: 2px solid var(--hilo);
+      }
+
+      .sz-estados button {
+        padding: 12px 2px;
+        border: 0;
+        border-left: 1px solid var(--hilo);
+        background: var(--fondo);
+        color: var(--tinta);
+        font: 600 12.5px/1 var(--sans);
+        cursor: pointer;
+      }
+
+      .sz-estados button:first-child {
+        border-left: 0;
+      }
+
+      .sz-estados button[aria-pressed='true'] {
+        background: var(--tinta);
+        color: var(--fondo);
+      }
+
+      .sz-puntua {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .sz-puntua .r {
+        --u: 14px;
+      }
+
+      .sz-puntua .r-quitar {
+        margin-left: auto;
+      }
+
+      .sz-nota {
+        font: 800 76px/0.76 var(--sans);
+        letter-spacing: -0.06em;
+        min-width: 64px;
+      }
+
+      .f-lectura {
+        border-bottom: 1px solid var(--hilo-suave);
+      }
+
+      .f-lect-fila {
+        display: grid;
+        grid-template-columns: 30px 1fr auto;
+        align-items: baseline;
+        gap: 4px;
+        width: 100%;
+        padding: 10px 0;
+        border: 0;
+        background: none;
+        color: var(--tinta);
+        text-align: left;
+        font: 400 14px/1.3 var(--sans);
+        cursor: pointer;
+      }
+
+      .f-lectura.editando .f-lect-fila {
+        color: var(--acento-texto);
+      }
+
+      .f-n {
+        color: var(--t3);
+        font-weight: 600;
+      }
+
+      .f-dias {
+        color: var(--t3);
+      }
+
+      .f-tag {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 3px 5px 2px;
+        border: 1px solid var(--t3);
+        color: var(--t2);
+        font: 600 9px/1 var(--sans);
+        font-style: normal;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        vertical-align: 1px;
+      }
+
+      .f-tag.en-curso {
+        background: var(--acento);
+        border-color: var(--acento);
+        color: var(--sobre-acento);
+      }
+
+      .f-editor {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding: 2px 0 12px;
+      }
+
+      .f-editor label {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        color: var(--t3);
+      }
+
+      .f-editor input {
+        height: 40px;
+        padding: 0 8px;
+        border: 1.5px solid var(--hilo);
+        border-radius: 0;
+        background: var(--fondo);
+        color: var(--tinta);
+        font: 600 14px var(--sans);
+      }
+
+      .f-editor-pie {
+        grid-column: 1 / -1;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .f-editor-pie [data-f='borrar'] {
+        border-color: var(--peligro);
+        color: var(--peligro);
+      }
+
+      .sz-mas {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--acento-texto);
+        cursor: pointer;
+      }
+
+      .sz-texto {
+        margin: 0;
+        font: 400 15.5px/1.5 var(--sans);
+        letter-spacing: -0.005em;
+      }
+
+      .sz-fuente {
+        margin: 12px 0 0;
+        color: var(--t3);
+        font-size: 9px;
+      }
+
+      .e-toast {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        bottom: 30px;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        background: var(--tinta);
+        color: var(--fondo);
+        font: 500 13.5px/1.3 var(--sans);
+      }
+
+      .e-toast[hidden] {
+        display: none;
+      }
+
+      .e-toast button {
+        margin-left: auto;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--fondo);
+        font: 700 11px/1 var(--sans);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+
+      /* --------------------------------------------------------- ajustes */
+      .aj-etq {
+        margin: 0 0 10px;
+        font: 600 15px var(--sans);
+      }
+
+      .aj-colores {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px 8px;
+        margin-bottom: 14px;
+      }
+
+      .aj-colores button {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--t2);
+        font: 600 10px/1 var(--sans);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .aj-colores i {
+        display: grid;
+        place-items: center;
+        height: 44px;
+        background: var(--c);
+        color: var(--s);
+        font: 700 18px/1 var(--sans);
+        font-style: normal;
+      }
+
+      .aj-colores [aria-checked='true'] {
+        color: var(--tinta);
+      }
+
+      .aj-colores [aria-checked='true'] i {
+        outline: 2px solid var(--tinta);
+        outline-offset: 2px;
+      }
+
+      .aj-colores [aria-checked='true'] i::after {
+        content: '✓';
+      }
+
+      .aj-fila {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 48px;
+        border-bottom: 1px solid var(--hilo-suave);
+        font: 600 15.5px/1.2 var(--sans);
+        letter-spacing: -0.02em;
+      }
+
+      .aj-fila b {
+        margin-left: auto;
+        color: var(--t3);
+        font-weight: 500;
+        font-size: 14px;
+      }
+
+      .aj-fila .e-unidad {
+        margin-left: auto;
+      }
+
+      .aj-nota {
+        margin: 8px 0 0;
+        color: var(--t3);
+        font-size: 13px;
+        line-height: 1.4;
+      }
+
+      /* ---------------------------------------------------- exportación */
+      .historia.f-45 {
+        height: 450px;
+      }
+
+      .historia.f-11 {
+        height: 360px;
+      }
+
+      .ex-e {
+        --linea: color-mix(in srgb, var(--sobre-acento) 45%, transparent);
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 18px 20px 14px;
+        /* variables del acento redefinidas aquí con la versión «de exportación» */
+        --acento: var(--exp-acento);
+        --sobre-acento: var(--exp-sobre);
+        background: var(--acento);
+        color: var(--sobre-acento);
+        font-family: var(--sans);
+      }
+
+      .ex-e .mayus {
+        font-size: 8.5px;
+      }
+
+      .ex-e-top {
+        display: flex;
+        justify-content: space-between;
+        padding-bottom: 7px;
+        border-bottom: 1px solid var(--linea);
+        opacity: 0.8;
+      }
+
+      .ex-e-heroe {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 14px;
+        align-items: end;
+        margin-top: 10px;
+      }
+
+      .ex-e-total b {
+        display: block;
+        margin-left: -0.05em;
+        padding-right: 0.08em;
+        font: 800 172px/0.78 var(--sans);
+        letter-spacing: -0.075em;
+      }
+
+      .ex-e-total span {
+        display: block;
+        margin-top: 9px;
+      }
+
+      .ex-e-fav {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        min-width: 0;
+        padding: 0 0 0 12px;
+        border: 0;
+        border-left: 1px solid var(--linea);
+        background: none;
+        color: inherit;
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .ex-e-fav .portada {
+        width: 52px;
+        height: 78px;
+      }
+
+      .ex-e-fav b {
+        font: 700 15px/1.05 var(--sans);
+        letter-spacing: -0.03em;
+      }
+
+      .ex-e-fav span:last-child {
+        line-height: 1.3 !important;
+        opacity: 0.85;
+      }
+
+      .ex-e-rejilla {
+        display: grid;
+        margin-top: 14px;
+      }
+
+      .ex-e-rejilla .portada {
+        width: 100%;
+        aspect-ratio: 2 / 3;
+      }
+
+      .ex-e-meses-cab {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 14px;
+        opacity: 0.85;
+      }
+
+      .ex-e-meses {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 4px;
+        height: 62px;
+        margin-top: 6px;
+      }
+
+      .ex-e-meses div {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 4px;
+      }
+
+      .ex-e-meses i {
+        display: block;
+        background: color-mix(in srgb, var(--sobre-acento) 50%, transparent);
+      }
+
+      .ex-e-meses .mejor i {
+        background: var(--sobre-acento);
+      }
+
+      .ex-e-meses em,
+      .ex-e-meses span {
+        font: 700 8px/1 var(--sans);
+        font-style: normal;
+        text-align: center;
+      }
+
+      .ex-e-meses em {
+        white-space: nowrap;
+        margin: 0 -6px;
+      }
+
+      .ex-e-datos {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        /* fijo: el espacio sobrante lo reparte el mosaico (ver pintaExportacion) */
+        margin-top: 12px;
+        border-top: 2px solid var(--sobre-acento);
+      }
+
+      .ex-e-datos div {
+        padding: 7px 0 8px;
+        border-bottom: 1px solid var(--linea);
+      }
+
+      .ex-e-datos div:nth-child(even) {
+        padding-left: 12px;
+        border-left: 1px solid var(--linea);
+      }
+
+      .ex-e-datos b {
+        display: block;
+        font: 700 24px/1 var(--sans);
+        letter-spacing: -0.045em;
+      }
+
+      .ex-e-datos span {
+        display: block;
+        margin-top: 4px;
+      }
+
+      .ex-e-pie {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-top: 8px;
+        opacity: 0.75;
+      }
+
+      .ex-e-pie b {
+        font: 800 11px/1 var(--sans);
+        letter-spacing: -0.04em;
+      }
+
+      /* 4:5 y 1:1: lo mismo, más compacto. Los datos van en una fila. */
+      .f-45 .ex-e,
+      .f-11 .ex-e {
+        padding: 16px 18px 12px;
+      }
+
+      .f-45 .ex-e-datos,
+      .f-11 .ex-e-datos {
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .f-45 .ex-e-datos div,
+      .f-11 .ex-e-datos div {
+        padding: 6px 0 6px 10px;
+        border-bottom: 0;
+        border-left: 1px solid var(--linea);
+      }
+
+      .f-45 .ex-e-datos div:first-child,
+      .f-11 .ex-e-datos div:first-child {
+        padding-left: 0;
+        border-left: 0;
+      }
+
+      .f-45 .ex-e-datos b,
+      .f-11 .ex-e-datos b {
+        font-size: 19px;
+      }
+
+      .f-45 .ex-e-rejilla,
+      .f-11 .ex-e-rejilla,
+      .f-45 .ex-e-meses-cab,
+      .f-11 .ex-e-meses-cab {
+        margin-top: 10px;
+      }
+
+      .f-45 .ex-e-meses {
+        height: 44px;
+      }
+
+      .f-11 .ex-e-meses {
+        height: 30px;
+      }
+
+      .f-45 .ex-e-total span,
+      .f-11 .ex-e-total span {
+        margin-top: 7px;
+      }
+
+      .f-45 .ex-e-fav .portada {
+        width: 40px;
+        height: 60px;
+      }
+
+      .f-45 .ex-e-fav b {
+        font-size: 13.5px;
+      }
+
+      .f-11 .ex-e-fav {
+        gap: 4px;
+      }
+
+      .f-11 .ex-e-fav .portada {
+        width: 30px;
+        height: 45px;
+      }
+
+      .f-11 .ex-e-fav b {
+        font-size: 12.5px;
+      }
+
+      .formatos button {
+        padding: 5px 10px;
+        border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+        border-radius: 99px;
+        background: transparent;
+        color: inherit;
+        font: 500 12px system-ui, sans-serif;
+        cursor: pointer;
+      }
+
+      .formatos button[aria-pressed='true'] {
+        background: #0b0b0b;
+        border-color: #0b0b0b;
+        color: #fff;
+      }
+
+      /* ------------------------------------- tarjetas de prueba (fuera) */
+      .calculo {
+        width: 360px;
+        padding: 16px 18px 18px;
+        border-radius: 14px;
+        background: #fff;
+        font-size: 13.5px;
+        line-height: 1.5;
+        color: #333;
+      }
+
+      .calculo h3 {
+        margin: 0 0 4px;
+        font: 600 14px/1.2 system-ui, sans-serif;
+        color: #0b0b0b;
+      }
+
+      .calculo p,
+      .calculo ul {
+        margin: 8px 0 0;
+      }
+
+      .calculo ul {
+        padding-left: 18px;
+      }
+
+      .calculo li + li {
+        margin-top: 4px;
+      }
+
+      .seg {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        margin-top: 12px;
+        border: 1.5px solid #0b0b0b;
+      }
+
+      .seg button {
+        padding: 8px 6px;
+        border: 0;
+        background: #fff;
+        font: 600 12.5px system-ui, sans-serif;
+        color: #0b0b0b;
+        cursor: pointer;
+      }
+
+      .seg button + button {
+        border-left: 1.5px solid #0b0b0b;
+      }
+
+      .seg button[aria-pressed='true'] {
+        background: #0b0b0b;
+        color: #fff;
+      }
+
+      .seg small {
+        display: block;
+        margin-top: 2px;
+        font-weight: 500;
+        font-size: 10.5px;
+        opacity: 0.7;
+      }
+
+      .destello {
+        animation: destello 1.2s ease;
+      }
+
+      @keyframes destello {
+        30% {
+          box-shadow:
+            0 0 0 6px var(--acento),
+            0 40px 90px -40px rgba(0, 0, 0, 0.55);
+        }
+      }
+    </style>
+  </head>
+  <body class="boceto">
+    <div id="cab"></div>
+    <main class="telefonos"></main>
+
+    <script src="comun/datos.js"></script>
+    <script src="comun/puntuacion.js"></script>
+    <script>
+      const I = INCIPIT
+      const L = (id) => I.libro(id)
+      const dos = (n) => String(n).padStart(2, '0')
+      const may = (s) => s[0].toUpperCase() + s.slice(1)
+      const limita = (v, min, max) => Math.min(max, Math.max(min, v))
+      const r = I.resumen
+      const HOY = '2026-12-21'
+
+      const fecha = (iso) =>
+        new Date(`${iso}T12:00`)
+          .toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+          .replace(/\./g, '')
+      /** Días de lectura, contando el primero y el último (empezar y acabar el mismo día = 1). */
+      const diasEntre = (a, b) => Math.round((new Date(`${b}T12:00`) - new Date(`${a}T12:00`)) / 864e5) + 1
+
+      const svg = (d, w = 18, sw = 2) =>
+        `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="square" stroke-linejoin="miter">${d}</svg>`
+      const icono = {
+        buscar: svg('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>', 22),
+        ajustes: svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', 22),
+        chev: svg('<path d="m9 6 6 6-6 6"/>', 14, 2.4),
+        leyendo: svg('<path d="M3 6.5C5.5 5 8.5 5 12 7c3.5-2 6.5-2 9-.5V18c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"/><path d="M12 7v11.5"/>', 17, 1.8),
+        pendiente: svg('<path d="M7 4h10v16l-5-4-5 4z"/>', 17, 1.8),
+        leido: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 17, 2.2),
+        abandonado: svg('<path d="M7 7l10 10M17 7 7 17"/>', 17, 2),
+      }
+
+      /* =========================================================== acento */
+      /* Cada acento: relleno (c), texto encima (sobre) y versión para usarlo
+       * como texto sobre el fondo (texto), en claro y en oscuro. En oscuro
+       * los textos se aclaran para que se lean sobre negro, y «negro» pasa a
+       * blanco (un acento negro sobre fondo negro no se vería). */
+      const ACENTOS = [
+        { id: 'azul', nombre: 'Azul', claro: ['#2347ff', '#ffffff', '#2347ff'], oscuro: ['#2347ff', '#ffffff', '#8c9cff'] },
+        { id: 'rojo', nombre: 'Rojo', claro: ['#e3260f', '#ffffff', '#d0200a'], oscuro: ['#e3260f', '#ffffff', '#ff7a63'] },
+        { id: 'naranja', nombre: 'Naranja', claro: ['#ff6b1a', '#0b0b0b', '#c2410c'], oscuro: ['#ff6b1a', '#0b0b0b', '#ff9157'] },
+        { id: 'amarillo', nombre: 'Amarillo', claro: ['#ffd400', '#0b0b0b', '#0b0b0b'], oscuro: ['#ffd400', '#0b0b0b', '#ffd400'] },
+        { id: 'verde', nombre: 'Verde', claro: ['#00875a', '#ffffff', '#00754e'], oscuro: ['#00875a', '#ffffff', '#3dd09a'] },
+        { id: 'violeta', nombre: 'Violeta', claro: ['#6b3cf5', '#ffffff', '#6b3cf5'], oscuro: ['#6b3cf5', '#ffffff', '#ab95ff'] },
+        { id: 'rosa', nombre: 'Rosa', claro: ['#ff4f9a', '#0b0b0b', '#d6246e'], oscuro: ['#ff4f9a', '#0b0b0b', '#ff8cbf'] },
+        { id: 'negro', nombre: 'Negro', nombreOscuro: 'Blanco', claro: ['#111111', '#ffffff', '#111111'], oscuro: ['#f2f2f2', '#0b0b0b', '#f2f2f2'] },
+      ]
+
+      /* Tema: 'auto' (por defecto) sigue al sistema; 'claro' y 'oscuro' lo fijan. */
+      const sistemaOscuro = matchMedia('(prefers-color-scheme: dark)')
+      let tema = 'auto'
+      let acento = 'azul'
+      const esOscuro = () => tema === 'oscuro' || (tema === 'auto' && sistemaOscuro.matches)
+
+      function aplicaAspecto() {
+        const oscuro = esOscuro()
+        document.body.dataset.oscuro = String(oscuro)
+        const a = ACENTOS.find((x) => x.id === acento) ?? ACENTOS[0]
+        const [c, sobre, texto] = oscuro ? a.oscuro : a.claro
+        const s = document.body.style
+        s.setProperty('--acento', c)
+        s.setProperty('--sobre-acento', sobre)
+        s.setProperty('--acento-texto', texto)
+        // La imagen exportada no cambia con el tema de la app.
+        s.setProperty('--exp-acento', a.claro[0])
+        s.setProperty('--exp-sobre', a.claro[1])
+        document.querySelectorAll('[data-acento]').forEach((b) => {
+          const x = ACENTOS.find((y) => y.id === b.dataset.acento)
+          const [cx, sx] = oscuro ? x.oscuro : x.claro
+          b.style.setProperty('--c', cx)
+          b.style.setProperty('--s', sx)
+          b.querySelector('span').textContent = (oscuro && x.nombreOscuro) || x.nombre
+          b.setAttribute('aria-checked', String(x.id === acento))
+        })
+        document
+          .querySelectorAll('#aj-tema button')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tema === tema)))
+        document.getElementById('aj-tema-nota').textContent =
+          tema === 'auto' ? `Sigue al sistema (ahora: ${oscuro ? 'oscuro' : 'claro'}).` : ''
+        try {
+          localStorage.setItem('incipit-boceto-acento', acento)
+          localStorage.setItem('incipit-boceto-tema', tema)
+        } catch {}
+      }
+      sistemaOscuro.addEventListener('change', () => tema === 'auto' && aplicaAspecto())
+
+      /* =================================================== estado de la demo */
+      const estado = {
+        fecha: HOY,
+        unidadDefecto: 'pct',
+        // `unidad` null = la de Ajustes. Cada libro puede fijar la suya.
+        leyendo: I.leyendo.map((x) => ({ id: x.id, pagina: x.pagina ?? 0, unidad: null })),
+        editando: null,
+        terminado: null,
+        estantes: { ...I.estantes },
+      }
+      const item = (id) => estado.leyendo.find((x) => x.id === id)
+      const uni = (x) => x.unidad ?? estado.unidadDefecto
+      const pctDe = (x) => Math.round((x.pagina / L(x.id).p) * 100)
+
+      /* ============================================ biblioteca: leyendo */
+      const derecha = (x) =>
+        x.pagina > 0
+          ? `<button class="sz-pct num" data-accion="editar" aria-label="Actualizar por dónde vas (${pctDe(x)} %)">${pctDe(x)}<small>%</small></button>`
+          : `<button class="e-anotar" data-accion="editar" aria-label="Anotar por dónde vas">+</button>`
+
+      const textoPagina = (x) => (x.pagina > 0 ? `Pág. ${x.pagina} de ${L(x.id).p}` : 'Desde 03.12')
+
+      function editor(x) {
+        const l = L(x.id)
+        const pct = pctDe(x)
+        const enPct = uni(x) === 'pct'
+        return `<div class="e-editor">
+          <div class="e-pista" data-pista role="slider" tabindex="0" aria-label="Por dónde vas"
+               aria-valuemin="0" aria-valuemax="${l.p}" aria-valuenow="${x.pagina}" aria-valuetext="${pct} %, página ${x.pagina} de ${l.p}">
+            <i style="width:${pct}%"></i><b style="left:${pct}%"></b>
+          </div>
+          <div class="e-editor-fila">
+            <button data-accion="menos" aria-label="Retroceder">−${enPct ? '5%' : '10'}</button>
+            <label class="mayus">${enPct ? '' : 'Pág.'}
+              <input data-campo type="number" inputmode="numeric" min="0" max="${enPct ? 100 : l.p}" value="${enPct ? pct : x.pagina}" aria-label="${enPct ? 'Porcentaje' : 'Página'}">
+              ${enPct ? '%' : `de ${l.p}`}</label>
+            <button data-accion="mas" aria-label="Avanzar">+${enPct ? '5%' : '10'}</button>
+          </div>
+          <div class="e-editor-pie">
+            <div class="e-unidad" role="group" aria-label="Unidad">
+              <button data-unidad="pct" aria-pressed="${enPct}">%</button><button data-unidad="pag" aria-pressed="${!enPct}">Pág.</button>
+            </div>
+            <button class="e-terminar${x.pagina >= l.p ? ' sugerido' : ''}" data-accion="terminar">Lo terminé</button>
+            <button class="e-listo" data-accion="listo">Listo</button>
+          </div>
+        </div>`
+      }
+
+      function fila(x) {
+        const l = L(x.id)
+        if (estado.terminado === x.id) {
+          return `<article class="sz-ley e-fin" data-id="${x.id}">${I.portada(x.id)}
+            <div><h3>Terminado</h3><p>Ya está en Leídos. ¿Qué te ha parecido?</p>
+              <div class="e-fin-nota"><span data-puntuacion="subrayado" data-valor="0" data-tam="m" data-interactivo data-etiqueta="no" data-borrable data-nombre="Puntuación de ${l.t}"></span></div>
+            </div>
+            <button class="e-hecho" data-accion="hecho">Hecho</button>
+          </article>`
+        }
+        const pct = pctDe(x)
+        const ed = estado.editando === x.id
+        const barra =
+          x.pagina > 0
+            ? `<i class="sz-barra" data-accion="editar"><i style="width:${pct}%"></i><b style="left:${pct}%"></b></i>`
+            : ''
+        return `<article class="sz-ley${ed ? ' editando' : ''}" data-id="${x.id}">${I.portada(x.id)}
+          <div><h3>${l.t}</h3><p>${l.a}</p><p class="sz-pag mayus num">${textoPagina(x)}</p></div>
+          ${derecha(x)}
+          ${ed ? editor(x) : barra}
+        </article>`
+      }
+
+      function pintaLeyendo() {
+        const cont = document.getElementById('e-leyendo')
+        cont.innerHTML = estado.leyendo.length
+          ? estado.leyendo.map(fila).join('')
+          : '<p class="e-vacio">No estás leyendo nada ahora mismo.</p>'
+        I.iniciarPuntuaciones(cont)
+      }
+
+      /** Actualiza solo lo que cambia: así el arrastre no pierde el puntero. */
+      function refresca(x) {
+        const filaEl = document.querySelector(`#e-leyendo [data-id="${x.id}"]`)
+        const l = L(x.id)
+        const pct = pctDe(x)
+        filaEl.querySelector('.sz-pct, .e-anotar').outerHTML = derecha(x)
+        filaEl.querySelector('.sz-pag').textContent = textoPagina(x)
+        const pista = filaEl.querySelector('.e-pista')
+        if (pista) {
+          pista.querySelector('i').style.width = `${pct}%`
+          pista.querySelector('b').style.left = `${pct}%`
+          pista.setAttribute('aria-valuenow', x.pagina)
+          pista.setAttribute('aria-valuetext', `${pct} %, página ${x.pagina} de ${l.p}`)
+        }
+        const campo = filaEl.querySelector('[data-campo]')
+        if (campo && document.activeElement !== campo) campo.value = uni(x) === 'pct' ? pct : x.pagina
+        filaEl.querySelector('.e-terminar')?.classList.toggle('sugerido', x.pagina >= l.p)
+      }
+
+      function fijaPagina(x, pagina) {
+        x.pagina = limita(Math.round(pagina), 0, L(x.id).p)
+        refresca(x)
+      }
+
+      /* ================================== biblioteca: aviso y estantes */
+      function pintaAviso() {
+        const d = new Date(`${estado.fecha}T12:00`)
+        const mes = d.getMonth()
+        const enero = mes === 0
+        // Del 1 de diciembre al 15 de enero. El resto del año el resumen
+        // sigue en la pestaña Resumen, pero sin aviso.
+        const visible = mes === 11 || (enero && d.getDate() <= 15)
+        document.getElementById('e-fecha').textContent = `${dos(d.getDate())}.${dos(mes + 1)}.${String(d.getFullYear()).slice(2)}`
+        document.getElementById('e-aviso').innerHTML = visible
+          ? `<a class="e-wrapped">
+              <div><small class="mayus">${enero ? 'Tu año, completo' : 'Ya disponible'} · ${r.anio}</small><b>Tu año<br>en libros</b>
+                <p class="num">${r.libros} libros · ${r.paginas} páginas</p>
+                ${enero ? '' : '<p>Se completa el 31 de diciembre</p>'}</div>
+              <div class="e-wr-portadas">${['hail', 'paramo', 'nada'].map((id) => I.portada(id)).join('')}</div>
+              <span class="e-wr-flecha">→</span>
+            </a>`
+          : ''
+      }
+
+      function pintaEstantes() {
+        document.getElementById('e-estantes').innerHTML = ['leyendo', 'pendiente', 'leido', 'abandonado']
+          .map(
+            (e, i) =>
+              `<div class="e-estante${i === 0 ? ' activo' : ''}"><i>${icono[e]}</i><span>${I.estadosPlural[e]}</span><b>${estado.estantes[e]}</b><span class="chev">${icono.chev}</span></div>`,
+          )
+          .join('')
+      }
+
+      const biblioteca = `<div class="sz" id="e-bib">
+        <header class="sz-cab"><h1>Incipit</h1><span class="sz-fecha mayus num" id="e-fecha"></span>
+          <span class="sz-icono">${icono.buscar}</span>
+          <button class="sz-icono" id="e-ir-ajustes" aria-label="Ajustes">${icono.ajustes}</button></header>
+
+        <h2 class="sz-sec mayus"><span>01</span><span>Leyendo ahora</span></h2>
+        <div id="e-leyendo"></div>
+        <div id="e-aviso"></div>
+
+        <h2 class="sz-sec mayus"><span>02</span><span>Estantes</span><em class="num">196</em></h2>
+        <div id="e-estantes"></div>
+
+        <h2 class="sz-sec mayus"><span>03</span><span>Leídos en 2026</span><em class="num">12</em></h2>
+        <div class="sz-rejilla">${I.anio.map(({ id }) => I.portada(id)).join('')}</div>
+      </div>`
+
+      const tabs = `<nav class="sz-tabs mayus"><span class="activo">Biblioteca</span><span>Buscar</span><span>Resumen</span></nav>`
+
+      const pruebaBiblioteca = `<div class="calculo">
+        <h3>Pruébalo</h3>
+        <p><b>Progreso sin abrir el libro:</b> toca el 62 % o la barra. Arrastra, usa ±5 % o escribe la cifra; se guarda solo. Va en % por defecto (se cambia en Ajustes, y cada libro puede pasarse a páginas). En <i>Dune</i>, el <b>+</b> lo empieza. «Lo terminé» lo pasa a Leídos y pide la puntuación ahí mismo.</p>
+        <p><b>Aviso del resumen:</b> solo del 1 de diciembre al 15 de enero.</p>
+        <div class="seg" id="e-sim">
+          <button data-fecha="2026-12-21" aria-pressed="true">21 dic<small>hoy</small></button>
+          <button data-fecha="2026-06-15" aria-pressed="false">15 jun<small>sin aviso</small></button>
+          <button data-fecha="2027-01-10" aria-pressed="false">10 ene<small>año completo</small></button>
+        </div>
+      </div>`
+
+      /* ========================================================= ficha */
+      const f = I.ficha
+      const lf = L(f.id)
+      // Fechas reales para que las lecturas se puedan editar.
+      const ficha = {
+        estado: 'leido',
+        lecturas: [
+          { inicio: '2015-03-12', fin: '2015-04-09', resultado: 'terminada' },
+          { inicio: '2026-01-02', fin: '2026-01-14', resultado: 'terminada' },
+        ],
+        editando: null,
+      }
+      const abierta = () => ficha.lecturas.find((l) => !l.fin)
+      const ultima = () => ficha.lecturas[ficha.lecturas.length - 1]
+
+      function filaLectura(l, i) {
+        const ed = ficha.editando === i
+        const dias = l.inicio ? diasEntre(l.inicio, l.fin ?? HOY) : null
+        const tag = !l.fin
+          ? '<em class="f-tag en-curso">En curso</em>'
+          : l.resultado === 'abandonada'
+            ? '<em class="f-tag">Abandonada</em>'
+            : ''
+        return `<div class="f-lectura${ed ? ' editando' : ''}" data-i="${i}">
+          <button class="f-lect-fila" data-f="editar" aria-expanded="${ed}">
+            <span class="f-n num">${dos(i + 1)}</span>
+            <span class="num">${l.inicio ? fecha(l.inicio) : '¿?'} → ${l.fin ? fecha(l.fin) : 'hoy'}${tag}</span>
+            <span class="f-dias num">${dias ? `${dias} d` : '—'}</span>
+          </button>
+          ${
+            ed
+              ? `<div class="f-editor">
+                  <label><span class="mayus">Inicio</span><input type="date" data-campo-f="inicio" value="${l.inicio ?? ''}" max="${l.fin ?? HOY}"></label>
+                  <label><span class="mayus">Fin${l.fin ? '' : ' (vacío = en curso)'}</span><input type="date" data-campo-f="fin" value="${l.fin ?? ''}" min="${l.inicio ?? ''}" max="${HOY}"></label>
+                  <div class="f-editor-pie"><button data-f="borrar">Eliminar lectura</button><button class="e-listo" data-f="listo">Listo</button></div>
+                </div>`
+              : ''
+          }
+        </div>`
+      }
+
+      function pintaFicha() {
+        document.querySelectorAll('#f-estados button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.estado === ficha.estado)))
+        const hayTerminada = ficha.lecturas.some((l) => l.resultado === 'terminada')
+        document.getElementById('f-lecturas').innerHTML =
+          (ficha.lecturas.map(filaLectura).join('') || '<p class="e-vacio">Aún no lo has leído.</p>') +
+          (abierta() ? '' : `<button class="sz-mas mayus" data-f="nueva">+ ${hayTerminada ? 'Releer' : 'Empezar a leer'}</button>`)
+        document.getElementById('f-num').textContent = ficha.lecturas.length
+      }
+
+      /* Deshacer: una foto del estado antes de cada cambio. */
+      let fotoPrevia = null
+      let temporizador = null
+      function avisa(texto) {
+        const t = document.getElementById('f-toast')
+        document.getElementById('f-toast-txt').textContent = texto
+        t.hidden = false
+        clearTimeout(temporizador)
+        temporizador = setTimeout(() => (t.hidden = true), 6000)
+      }
+      const foto = () => JSON.stringify({ estado: ficha.estado, lecturas: ficha.lecturas })
+      function cambia(fn) {
+        fotoPrevia = foto()
+        const texto = fn()
+        ficha.lecturas.sort((a, b) => (a.inicio ?? a.fin ?? HOY).localeCompare(b.inicio ?? b.fin ?? HOY))
+        pintaFicha()
+        if (texto) avisa(texto)
+      }
+
+      /** Reglas al cambiar de estado (ver tarjeta «Cómo funcionan las lecturas»). */
+      function cambiaEstado(nuevo) {
+        if (nuevo === ficha.estado) return
+        cambia(() => {
+          const ab = abierta()
+          const ult = ultima()
+          const previo = ficha.estado
+          ficha.estado = nuevo
+          ficha.editando = null
+          if (nuevo === 'leyendo') {
+            if (previo === 'abandonado' && ult) {
+              ult.fin = null
+              ult.resultado = 'en curso'
+              return 'Retomas la lectura que habías dejado'
+            }
+            const relectura = ficha.lecturas.some((l) => l.resultado === 'terminada')
+            ficha.lecturas.push({ inicio: HOY, fin: null, resultado: 'en curso' })
+            return relectura ? 'Relectura empezada hoy' : 'Lectura empezada hoy'
+          }
+          if (nuevo === 'leido' || nuevo === 'abandonado') {
+            const resultado = nuevo === 'leido' ? 'terminada' : 'abandonada'
+            if (ab) {
+              ab.fin = HOY
+              ab.resultado = resultado
+              const n = diasEntre(ab.inicio, HOY)
+              return nuevo === 'leido' ? `Terminado hoy, en ${n} ${n === 1 ? 'día' : 'días'}` : 'Lectura abandonada hoy'
+            }
+            if (ult) {
+              ult.resultado = resultado
+              return `La última lectura queda como ${resultado}`
+            }
+            ficha.lecturas.push({ inicio: null, fin: HOY, resultado })
+            return 'Anotado con fecha de hoy. Toca la lectura si sabes cuándo empezaste'
+          }
+          if (nuevo === 'pendiente') {
+            if (ab) {
+              ficha.lecturas.splice(ficha.lecturas.indexOf(ab), 1)
+              return 'Se descarta la lectura en curso'
+            }
+            return 'Pendiente de nuevo. El historial se conserva'
+          }
+        })
+      }
+
+      /** Tras editar o borrar lecturas a mano, el estado se deduce de ellas. */
+      function deduceEstado() {
+        const ult = ultima()
+        if (abierta()) ficha.estado = 'leyendo'
+        else if (!ult) ficha.estado = 'pendiente'
+        else if (ficha.estado !== 'pendiente') ficha.estado = ult.resultado === 'abandonada' ? 'abandonado' : 'leido'
+      }
+
+      const fichaHTML = `<div class="sz-ficha" id="f-ficha">
+        <div class="sz-nav mayus"><span>← Biblioteca</span><span>Editar</span></div>
+        <h1 class="sz-titulo">La sombra<br>del viento</h1>
+        <div class="sz-fi-grid">
+          ${I.portada(f.id, { tam: 'L' })}
+          <dl class="sz-datos">
+            <div><dt class="mayus">Autor</dt><dd>${lf.a}</dd></div>
+            <div><dt class="mayus">Saga</dt><dd>${f.saga}, ${f.sagaN}</dd></div>
+            <div><dt class="mayus">Edición</dt><dd>${f.editorial}, ${f.edicion}</dd></div>
+            <div><dt class="mayus">Páginas</dt><dd class="num">${lf.p}</dd></div>
+          </dl>
+        </div>
+
+        <h3 class="sz-sec mayus"><span>01</span><span>Estado</span></h3>
+        <div class="sz-estados" id="f-estados">${['leyendo', 'pendiente', 'leido', 'abandonado']
+          .map((e) => `<button data-estado="${e}" aria-pressed="false">${I.estados[e]}</button>`)
+          .join('')}</div>
+
+        <h3 class="sz-sec mayus"><span>02</span><span>Puntuación</span><em>arrastra · × para quitarla</em></h3>
+        <div class="sz-puntua">
+          <b class="sz-nota num" id="e-nota">${f.nota}</b>
+          <span data-puntuacion="subrayado" data-valor="${f.nota}" data-interactivo data-etiqueta="no" data-borrable></span>
+        </div>
+
+        <h3 class="sz-sec mayus"><span>03</span><span>Lecturas</span><em class="num" id="f-num"></em></h3>
+        <div id="f-lecturas"></div>
+
+        <h3 class="sz-sec mayus"><span>04</span><span>Notas</span><em>privadas</em></h3>
+        <p class="sz-texto">${f.notas}</p>
+
+        <h3 class="sz-sec mayus"><span>05</span><span>Sinopsis</span></h3>
+        <p class="sz-texto">${f.sinopsis}</p>
+        <p class="sz-fuente mayus">Fuente: Google Books · ES</p>
+      </div>`
+
+      const toast = `<div class="e-toast" id="f-toast" role="status" hidden><span id="f-toast-txt"></span><button id="f-toast-btn">Deshacer</button></div>`
+
+      const pruebaFicha = `<div class="calculo">
+        <h3>Cómo funcionan las lecturas</h3>
+        <ul>
+          <li>Una <b>lectura</b> es cada vez que lees el libro, de una fecha a otra. El historial las guarda todas.</li>
+          <li><b>Leyendo</b> abre una lectura con fecha de hoy. Si ya lo habías terminado, es una relectura (también con «+ Releer»). Si lo habías abandonado, la retoma.</li>
+          <li><b>Leído</b> y <b>Abandonado</b> cierran la lectura abierta con fecha de hoy. <b>Pendiente</b> descarta la que esté en curso.</li>
+          <li>Toca una lectura para corregir sus fechas o eliminarla. Todo se puede deshacer.</li>
+          <li>El progreso (%) es de la lectura en curso. La puntuación y las notas son del libro: una sola.</li>
+          <li>En el resumen, cada lectura cuenta en el año en que termina, y sus páginas se reparten entre sus días.</li>
+        </ul>
+        <p>Prueba: pulsa <b>Leyendo</b> (relectura), luego <b>Leído</b>, y toca la lectura 03.</p>
+      </div>`
+
+      /* ======================================================== ajustes */
+      const ajustes = `<div class="sz-ficha" id="e-ajustes">
+        <div class="sz-nav mayus"><span>← Biblioteca</span><span></span></div>
+        <h1 class="sz-titulo">Ajustes</h1>
+
+        <h3 class="sz-sec mayus"><span>01</span><span>Apariencia</span></h3>
+        <p class="aj-etq">Color de acento</p>
+        <div class="aj-colores" role="radiogroup" aria-label="Color de acento">${ACENTOS.map(
+          (a) => `<button role="radio" aria-checked="false" data-acento="${a.id}"><i></i><span>${a.nombre}</span></button>`,
+        ).join('')}</div>
+        <div class="aj-fila"><span>Tema</span>
+          <div class="e-unidad" id="aj-tema" role="group" aria-label="Tema">
+            <button data-tema="auto" aria-pressed="true">Auto</button><button data-tema="claro" aria-pressed="false">Claro</button><button data-tema="oscuro" aria-pressed="false">Oscuro</button>
+          </div></div>
+        <p class="aj-nota" id="aj-tema-nota"></p>
+
+        <h3 class="sz-sec mayus"><span>02</span><span>Lectura</span></h3>
+        <div class="aj-fila"><span>Progreso por defecto</span>
+          <div class="e-unidad" id="aj-unidad" role="group" aria-label="Progreso por defecto">
+            <button data-def="pct" aria-pressed="true">%</button><button data-def="pag" aria-pressed="false">Pág.</button>
+          </div></div>
+        <p class="aj-nota">Cada libro puede cambiarlo desde su propio editor de progreso.</p>
+
+        <h3 class="sz-sec mayus"><span>03</span><span>Tus datos</span></h3>
+        <div class="aj-fila"><span>Importar de Goodreads</span><b></b><span class="chev">${icono.chev}</span></div>
+        <div class="aj-fila"><span>Exportar copia</span><b>JSON · CSV</b><span class="chev">${icono.chev}</span></div>
+        <div class="aj-fila"><span>Sincronizar dispositivos</span><b>Sin cuenta</b><span class="chev">${icono.chev}</span></div>
+
+        <h3 class="sz-sec mayus"><span>04</span><span>Incipit</span></h3>
+        <div class="aj-fila"><span>Sugerencias y errores</span><b></b><span class="chev">${icono.chev}</span></div>
+        <p class="aj-nota">Incipit 2.0 · Sin anuncios y sin red social.</p>
+      </div>`
+
+      /* =================================================== exportación */
+      const exp = { n: r.libros, fav: r.favorito, formato: '916' }
+      const FORMATOS = {
+        916: { nombre: 'Historia 9:16', px: '2160×3840', heroe: [172, 116], barras: 40, cifra: true },
+        45: { nombre: 'Publicación 4:5', px: '2160×2700', heroe: [126, 86], barras: 26, cifra: true },
+        11: { nombre: 'Cuadrado 1:1', px: '2160×2160', heroe: [98, 66], barras: 14, cifra: false },
+      }
+      // Se exporta al doble de lo que piden las redes (1080 de ancho): 6 px
+      // reales por cada px del boceto (360 de ancho).
+      const ESCALA = 6
+      const notaMax = Math.max(...I.anio.map((x) => x.nota))
+      const empatados = I.anio.filter((x) => x.nota === notaMax).map((x) => x.id)
+      const RESERVA = Object.keys(I.libros)
+
+      /** Columnas y hueco para que quepan TODAS las portadas en la caja:
+       *  las menos columnas posibles = las portadas más grandes posibles. */
+      function mosaico(n, ancho, alto) {
+        const hueco = n <= 24 ? 4 : n <= 60 ? 3 : 2
+        for (let c = 1; c <= n; c++) {
+          const w = (ancho - (c - 1) * hueco) / c
+          const filas = Math.ceil(n / c)
+          if (filas * w * 1.5 + (filas - 1) * hueco <= alto) return { c, hueco, w, filas }
+        }
+        return { c: n, hueco, w: (ancho - (n - 1) * hueco) / n, filas: 1 }
+      }
+
+      function pintaMeses(F) {
+        const v = I.porMes('paginas')
+        const max = Math.max(...v)
+        const mejor = v.indexOf(max)
+        document.getElementById('e-meses').innerHTML = v
+          .map(
+            (n, i) => `<div class="${i === mejor ? 'mejor' : ''}">
+              ${i === mejor && F.cifra ? `<em class="num">${I.num(n)}</em>` : ''}
+              <i style="height:${n ? Math.max(2, (n / max) * F.barras) : 2}px"></i>
+              <span>${'EFMAMJJASOND'[i]}</span></div>`,
+          )
+          .join('')
+        document.getElementById('e-mejor').textContent = `Mejor mes · ${may(I.MESES[mejor])}`
+      }
+
+      function pintaExportacion() {
+        const F = FORMATOS[exp.formato]
+        const hist = document.getElementById('e-historia')
+        hist.className = `historia f-${exp.formato}`
+        const ex = hist.querySelector('.ex-e')
+
+        const total = document.getElementById('e-total')
+        total.textContent = exp.n
+        total.style.fontSize = `${F.heroe[String(exp.n).length > 2 ? 1 : 0]}px`
+
+        const l = L(exp.fav)
+        document.getElementById('e-fav').innerHTML = `<span class="mayus">Favorito</span>${I.portada(exp.fav, { tam: 'L' })}
+          <b>${l.t}</b><span class="mayus">${l.a} · ${notaMax}/10</span>`
+        pintaMeses(F)
+
+        // Se mide el hueco libre con el mosaico vacío y se llena con todas
+        // las portadas, al mayor tamaño que quepa.
+        const rejilla = document.getElementById('e-rejilla')
+        rejilla.innerHTML = ''
+        rejilla.style.margin = ''
+        const libre =
+          ex.getBoundingClientRect().bottom -
+          parseFloat(getComputedStyle(ex).paddingBottom) -
+          ex.querySelector('.ex-e-pie').getBoundingClientRect().bottom
+
+        const ids =
+          exp.n === I.anio.length
+            ? I.anio.map((x) => x.id)
+            : Array.from({ length: exp.n }, (_, i) => RESERVA[i % RESERVA.length])
+        const { c, hueco, w, filas } = mosaico(ids.length, 360 - 2 * parseFloat(getComputedStyle(ex).paddingLeft), libre - 1)
+        rejilla.style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`
+        rejilla.style.gap = `${hueco}px`
+        // Si las portadas no llenan el hueco, lo que sobra se reparte arriba
+        // y abajo del mosaico (centrado) en vez de quedar como un agujero.
+        const sobra = Math.max(0, libre - 1 - (filas * w * 1.5 + (filas - 1) * hueco))
+        rejilla.style.marginTop = `${parseFloat(getComputedStyle(rejilla).marginTop) + sobra / 2}px`
+        rejilla.style.marginBottom = `${sobra / 2}px`
+        // Portada M (180 px) si basta para el tamaño real exportado; si no, L.
+        const tam = w * ESCALA > 180 ? 'L' : 'M'
+        rejilla.innerHTML = ids.map((id) => I.portada(id, { tam })).join('')
+
+        document
+          .querySelectorAll('#e-formatos button')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.formato === exp.formato)))
+        document.getElementById('e-px').textContent = `${F.nombre} · se exporta a ${F.px} px`
+      }
+
+      const exportacion = `<div class="ex-e">
+        <div class="ex-e-top mayus"><span>Mi año en libros</span><span class="num">${r.anio}</span></div>
+        <div class="ex-e-heroe">
+          <div class="ex-e-total"><b class="num" id="e-total"></b><span class="mayus">Libros leídos</span></div>
+          <button class="ex-e-fav" id="e-fav" aria-label="Cambiar el libro favorito"></button>
+        </div>
+        <div class="ex-e-rejilla" id="e-rejilla"></div>
+        <div class="ex-e-meses-cab mayus"><span>Páginas por mes</span><span id="e-mejor"></span></div>
+        <div class="ex-e-meses" id="e-meses"></div>
+        <div class="ex-e-datos">
+          <div><b class="num">${r.paginas}</b><span class="mayus">Páginas</span></div>
+          <div><b class="num">${r.media}</b><span class="mayus">Nota media</span></div>
+          <div><b class="num">${r.paises}</b><span class="mayus">Países</span></div>
+          <div><b class="num">${r.relecturas}</b><span class="mayus">Relecturas</span></div>
+        </div>
+        <div class="ex-e-pie"><span class="mayus num">01.01 — 21.12.${r.anio}</span><b>incipit</b></div>
+      </div>`
+
+      const pruebaExportacion = `<div class="calculo">
+        <h3>Cómo funciona</h3>
+        <p id="e-px"></p>
+        <p><b>Calidad:</b> se genera al doble de la resolución que usan las redes, con la portada más grande disponible para el tamaño real de cada una, para que aguante el zoom. En <code>bocetos/muestras/</code> tienes imágenes reales para comprobarlo.</p>
+        <p><b>Favorito:</b> el de nota más alta. Si empatan (aquí, <i>Pedro Páramo</i> y <i>Ficciones</i>), tócalo para elegir.</p>
+        <p><b>Portadas:</b> salen todas, a color, al mayor tamaño que quepa. Prueba con más libros (solo cambian la cifra y el mosaico):</p>
+        <div class="seg" id="e-n">
+          <button data-n="12" aria-pressed="true">12<small>tu año</small></button>
+          <button data-n="45" aria-pressed="false">45<small>prueba</small></button>
+          <button data-n="120" aria-pressed="false">120<small>prueba</small></button>
+        </div>
+      </div>`
+
+      /* ======================================================== montaje */
+      document.getElementById('cab').outerHTML = I.cabecera(
+        'e-propuesta.html',
+        'Dirección E · Propuesta',
+        'Suiza, con lo mejor de C',
+        'La estética de B con el aviso del resumen y los estantes de C. Progreso en % editable desde la lista, puntuación con subrayado que se puede quitar, lecturas con historial y color de acento a elegir en Ajustes.',
+      )
+      document.querySelector('.telefonos').innerHTML =
+        I.telefono(biblioteca, { titulo: 'Biblioteca', nota: 'Toca el 62 % para anotar por dónde vas.', extra: tabs }).replace(
+          /<\/figure>\s*$/,
+          `${pruebaBiblioteca}</figure>`,
+        ) +
+        I.telefono(fichaHTML, { titulo: 'Ficha del libro', nota: 'Estado y lecturas funcionan de verdad.', extra: toast }).replace(
+          /<\/figure>\s*$/,
+          `${pruebaFicha}</figure>`,
+        ) +
+        I.telefono(ajustes, { titulo: 'Ajustes', nota: 'Elige un color: cambia toda la app y la exportación.' }).replace(
+          '<figure>',
+          '<figure id="fig-ajustes">',
+        ) +
+        `<figure>
+          <div class="historia f-916" id="e-historia">${exportacion}</div>
+          <div class="formatos" id="e-formatos" role="group" aria-label="Formato">${Object.entries(FORMATOS)
+            .map(([k, F]) => `<button data-formato="${k}" aria-pressed="false">${F.nombre}</button>`)
+            .join('')}</div>
+          ${pruebaExportacion}
+        </figure>`
+
+      try {
+        acento = localStorage.getItem('incipit-boceto-acento') || 'azul'
+        tema = localStorage.getItem('incipit-boceto-tema') || 'auto'
+      } catch {}
+      aplicaAspecto()
+      pintaLeyendo()
+      pintaAviso()
+      pintaEstantes()
+      pintaFicha()
+      pintaExportacion()
+      I.iniciarPuntuaciones()
+      // Al cargar las fuentes cambian algo las medidas: se recalcula el mosaico.
+      document.fonts?.ready.then(pintaExportacion)
+
+      /* ================================================ eventos: biblioteca */
+      const bib = document.getElementById('e-bib')
+
+      bib.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-accion], [data-unidad]')
+        if (!b) return
+        const x = item(b.closest('[data-id]')?.dataset.id)
+        if (!x) return
+        if (b.dataset.unidad) {
+          x.unidad = b.dataset.unidad
+          return pintaLeyendo()
+        }
+        const paso = uni(x) === 'pct' ? L(x.id).p * 0.05 : 10
+        switch (b.dataset.accion) {
+          case 'editar':
+            estado.editando = estado.editando === x.id ? null : x.id
+            return pintaLeyendo()
+          case 'listo':
+            estado.editando = null
+            return pintaLeyendo()
+          case 'menos':
+            return fijaPagina(x, x.pagina - paso)
+          case 'mas':
+            return fijaPagina(x, x.pagina + paso)
+          case 'terminar':
+            x.pagina = L(x.id).p
+            estado.editando = null
+            estado.terminado = x.id
+            estado.estantes.leyendo--
+            estado.estantes.leido++
+            pintaEstantes()
+            return pintaLeyendo()
+          case 'hecho':
+            estado.leyendo = estado.leyendo.filter((y) => y !== x)
+            estado.terminado = null
+            return pintaLeyendo()
+        }
+      })
+
+      bib.addEventListener('input', (e) => {
+        if (!e.target.matches('[data-campo]')) return
+        const x = item(e.target.closest('[data-id]').dataset.id)
+        const v = Number(e.target.value) || 0
+        fijaPagina(x, uni(x) === 'pct' ? (v / 100) * L(x.id).p : v)
+      })
+
+      bib.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && estado.editando) {
+          estado.editando = null
+          return pintaLeyendo()
+        }
+        const pista = e.target.closest('[data-pista]')
+        if (!pista) return
+        const x = item(pista.closest('[data-id]').dataset.id)
+        const u = uni(x) === 'pct' ? L(x.id).p / 100 : 1
+        const d = { ArrowRight: u, ArrowUp: u, ArrowLeft: -u, ArrowDown: -u, PageUp: 10 * u, PageDown: -10 * u }[e.key]
+        if (d) {
+          e.preventDefault()
+          fijaPagina(x, x.pagina + d)
+        }
+      })
+
+      let arrastre = null
+      const mueve = (e) => {
+        const caja = arrastre.getBoundingClientRect()
+        const x = item(arrastre.closest('[data-id]').dataset.id)
+        fijaPagina(x, limita((e.clientX - caja.left) / caja.width, 0, 1) * L(x.id).p)
+      }
+      bib.addEventListener('pointerdown', (e) => {
+        const pista = e.target.closest('[data-pista]')
+        if (!pista) return
+        arrastre = pista
+        pista.setPointerCapture(e.pointerId)
+        mueve(e)
+      })
+      bib.addEventListener('pointermove', (e) => arrastre && mueve(e))
+      bib.addEventListener('pointerup', () => (arrastre = null))
+      bib.addEventListener('pointercancel', () => (arrastre = null))
+
+      document.getElementById('e-ir-ajustes').addEventListener('click', () => {
+        const fig = document.getElementById('fig-ajustes')
+        fig.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        const tel = fig.querySelector('.telefono')
+        tel.classList.remove('destello')
+        void tel.offsetWidth
+        tel.classList.add('destello')
+      })
+
+      /* ===================================================== eventos: ficha */
+      document.getElementById('f-estados').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-estado]')
+        if (b) cambiaEstado(b.dataset.estado)
+      })
+
+      const fichaEl = document.getElementById('f-ficha')
+      fichaEl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-f]')
+        if (!b) return
+        const i = Number(b.closest('[data-i]')?.dataset.i)
+        switch (b.dataset.f) {
+          case 'nueva':
+            return cambiaEstado('leyendo')
+          case 'editar':
+            ficha.editando = ficha.editando === i ? null : i
+            return pintaFicha()
+          case 'listo':
+            ficha.editando = null
+            return pintaFicha()
+          case 'borrar':
+            return cambia(() => {
+              ficha.lecturas.splice(i, 1)
+              ficha.editando = null
+              deduceEstado()
+              return `Lectura ${dos(i + 1)} eliminada`
+            })
+        }
+      })
+
+      fichaEl.addEventListener('change', (e) => {
+        const campo = e.target.dataset.campoF
+        if (!campo) return
+        const i = Number(e.target.closest('[data-i]').dataset.i)
+        cambia(() => {
+          const l = ficha.lecturas[i]
+          const v = e.target.value || null
+          if (campo === 'inicio') l.inicio = v
+          if (campo === 'fin') {
+            // Solo puede haber una lectura abierta a la vez.
+            if (!v && abierta() && abierta() !== l) return 'Ya hay otra lectura en curso'
+            l.fin = v
+            l.resultado = v ? (l.resultado === 'en curso' ? 'terminada' : l.resultado) : 'en curso'
+          }
+          deduceEstado()
+          ficha.editando = null
+          return 'Fechas actualizadas'
+        })
+      })
+
+      document.getElementById('f-toast-btn').addEventListener('click', () => {
+        if (!fotoPrevia) return
+        Object.assign(ficha, JSON.parse(fotoPrevia), { editando: null })
+        fotoPrevia = null
+        pintaFicha()
+        document.getElementById('f-toast').hidden = true
+      })
+
+      // Solo la puntuación de la ficha mueve el número grande de la ficha.
+      document.addEventListener('puntuacion', (e) => {
+        if (e.target.closest('.sz-puntua')) document.getElementById('e-nota').textContent = e.detail || '–'
+      })
+
+      /* =================================================== eventos: ajustes */
+      document.querySelector('.aj-colores').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-acento]')
+        if (!b) return
+        acento = b.dataset.acento
+        aplicaAspecto()
+      })
+
+      document.getElementById('aj-tema').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tema]')
+        if (!b) return
+        tema = b.dataset.tema
+        aplicaAspecto()
+      })
+
+      document.getElementById('aj-unidad').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-def]')
+        if (!b) return
+        estado.unidadDefecto = b.dataset.def
+        marca(e.currentTarget, b)
+        pintaLeyendo()
+      })
+
+      /* ============================================ eventos: tarjetas */
+      const marca = (grupo, boton) =>
+        grupo.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === boton)))
+
+      document.getElementById('e-sim').addEventListener('click', (e) => {
+        const b = e.target.closest('button')
+        if (!b) return
+        estado.fecha = b.dataset.fecha
+        marca(e.currentTarget, b)
+        pintaAviso()
+      })
+
+      document.getElementById('e-n').addEventListener('click', (e) => {
+        const b = e.target.closest('button')
+        if (!b) return
+        exp.n = Number(b.dataset.n)
+        marca(e.currentTarget, b)
+        pintaExportacion()
+      })
+
+      document.getElementById('e-formatos').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-formato]')
+        if (!b) return
+        exp.formato = b.dataset.formato
+        pintaExportacion()
+      })
+
+      document.getElementById('e-fav').addEventListener('click', () => {
+        exp.fav = empatados[(empatados.indexOf(exp.fav) + 1) % empatados.length]
+        pintaExportacion()
+      })
+    </script>
+  </body>
+</html>

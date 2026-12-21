@@ -1,0 +1,189 @@
+# Incipit 2.0 — Análisis
+
+Análisis de partida y lo que se comprobó durante la definición (20 y 21 de diciembre de 2026). Explica el **porqué** de las
+decisiones de [decisiones.md](decisiones.md).
+
+## 1. Punto de partida: Incipit v1
+
+La v1 está en `main`, etiquetada `v1.0.0` y publicada en <https://jagalile.github.io/incipit/> (GitHub Pages). La forman 56
+commits y unas 5.800 líneas en React 18, Vite y TypeScript.
+
+**Lo que se aprovecha:**
+- Los 4 estados, la puntuación y las notas (`src/types.ts`).
+- La búsqueda en Open Library que prefiere ediciones en español (`src/lib/openLibrary.ts`).
+- El analizador del CSV de Goodreads (`src/lib/goodreads.ts`).
+- El service worker hecho a mano (`public/sw.js`), con dos lecciones que no hay que perder:
+  - todos los `cache.match` usan `ignoreVary` (los servidores mandan `Vary: Accept-Encoding` y sin eso nunca hay acierto);
+  - las respuestas redirigidas se reescriben antes de guardarlas (`Cache.put` las rechaza, y las portadas de Open Library siempre redirigen a archive.org).
+- El parseo de fechas de Goodreads anclado a mediodía UTC, para que no se desplacen un día.
+
+**Lo que impedía llegar a lo pedido:**
+
+| Limitación | Consecuencia |
+|---|---|
+| Todo en `localStorage` (unos 5 MB, síncrono) | No hay sincronización; si se borra el navegador, se pierde todo |
+| Google Books exige una clave propia por usuario | Casi todo el mundo usa Open Library, con sinopsis en inglés |
+| RSS de Goodreads a través de proxies CORS públicos | Un tercero ve los datos y puede alterarlos, y los proxies fallan |
+| Sin relecturas, géneros normalizados ni estadísticas | No hay base para un resumen anual |
+| GitHub Pages no ejecuta código de servidor | No hay dónde poner una base de datos ni esconder claves |
+
+**Cómo importaba de Goodreads la v1, y por qué fallaba:**
+- Usaba Open Library por defecto; Google Books solo con clave propia.
+- Traía título, autor, ISBN, nota, estante, fecha de lectura, fecha de alta, páginas y año. **No traía** el número de relecturas, las notas, la reseña ni el formato.
+- «Buscar portadas y fichas» buscaba por ISBN o por título y autor, y **se quedaba con el primer resultado sin comprobar nada**.
+- **La portada era la de la obra (a menudo en inglés)**, no la de la edición española.
+- Las ediciones Kindle no tienen ISBN, así que se buscaban a ciegas.
+
+## 2. Arquitectura: primero local, todo en Cloudflare
+
+```
+ Navegador (PWA)                          Cloudflare (un solo Worker)
+ ┌──────────────────────────┐             ┌──────────────────────────────┐
+ │ Interfaz (React)         │             │ PWA (archivos estáticos)     │
+ │ IndexedDB (Dexie)  ◄─────┼── sync ────►│ /api/sync     → D1 (SQLite)  │
+ │ = copia principal        │             │ /api/libros   → catálogo +   │
+ │ Emparejar, estadísticas, │             │                 caché        │
+ │ exportar imágenes        │             │ /api/portada  → proxy+caché  │
+ │ (aquí, no en el servidor)│             │ /api/auth     → passkeys…    │
+ └──────────────────────────┘             └──────────────────────────────┘
+```
+
+- **Velocidad:** la interfaz lee siempre de IndexedDB y no espera a la red.
+- **Sin conexión:** funciona entera, salvo buscar libros nuevos.
+- **Coste:** el servidor solo se usa para catálogo, portadas y sincronización.
+- **Un solo origen:** sin CORS y con cookies `HttpOnly` sencillas. Además, las portadas pasan por nuestro proxy, y **eso es imprescindible para dibujarlas en las imágenes exportadas**: un canvas con imágenes de otro dominio sin CORS no se puede exportar.
+
+### Plan gratuito de Cloudflare (comprobado el 20-12-2026 en la documentación oficial)
+
+| Recurso | Gratis | Qué implica |
+|---|---|---|
+| Peticiones al Worker | 100.000 al día | Los archivos estáticos no cuentan |
+| CPU del Worker | **10 ms por petición** | No se pueden generar imágenes ni hacer cálculos pesados en el servidor. El Worker solo reenvía y guarda en caché |
+| Subpeticiones | 50 por petición | Hay que agrupar las consultas al catálogo |
+| D1, lecturas | 5 M de filas al día | De sobra con índices |
+| D1, escrituras | 100.000 filas al día | El límite real; con sincronización por lotes da para miles de usuarios activos |
+| D1, almacenamiento | 5 GB | Una biblioteca de 1.000 libros ocupa menos de 1 MB |
+| Envío de email | **Solo a direcciones verificadas** | Los enlaces mágicos no son gratis. Con el plan de pago (5 $/mes) son 3.000 al mes. Resend también exige dominio verificado |
+
+Cuando haga falta: Workers Paid, 5 $/mes.
+
+## 3. Fuentes de datos de libros
+
+| Fuente | Aporta | Problema |
+|---|---|---|
+| **Open Library** | Abierta, con CORS, sin clave; obras con sus ediciones; portadas | Muchas ediciones españolas sin idioma marcado; obras partidas en varias; poco manga y cómic en español; lenta (unos 1,7 s por libro con 4 en paralelo) |
+| **Google Books** | La mejor cobertura de ediciones españolas, sinopsis en español | **Sin clave responde 429** (cuota diaria a cero; comprobado el 20-12-2026). Con clave, 1.000 consultas al día por defecto. Pide atribución |
+| Wikipedia ES | Resúmenes en español de obras conocidas | Solo obras notables |
+| Wikidata | Título en español, saga y orden, **país del autor** (para el resumen), género | Pobre en novedades |
+| BNE (datos.bne.es) | Catálogo oficial español | Fiabilidad y velocidad sin comprobar |
+
+**Tamaños de las portadas de Open Library** (comprobado): S = 36 px de ancho, **M = 180 px**, **L ≈ 300 px**.
+
+`incipit.pages.dev` ya está ocupado.
+
+## 4. Prueba de Open Library con 8 obras conocidas (20-12-2026)
+
+Con títulos como los que exporta Goodreads (con la saga entre paréntesis, alguno en inglés), Open Library **identifica bien la
+obra en los 8 casos**, y todas tienen ediciones en español con portada. El problema es **elegir** la edición. Una ordenación
+sencilla fallaba así:
+
+- *Sapiens* → «Una historia gráfica» (la adaptación en cómic).
+- *El problema de los tres cuerpos* → «Edición ilustrada / The Three-Body Problem».
+- *Cien años de soledad* y *Harry Potter* → ediciones de EE. UU. y México en vez de la española.
+
+Además, la búsqueda directa de la v1 devolvía *Cien años de soledad* con portada en alemán o en inglés, y *El nombre del viento*
+con una imagen que no era una portada. De ahí salen las reglas de la edición principal (en [decisiones.md](decisiones.md)).
+
+## 5. Prueba con una biblioteca real de Goodreads (21-12-2026)
+
+Exportación real de 310 libros (196 leídos, 113 pendientes, 1 leyendo). Los datos personales y los resultados libro a libro
+están en `datos/importacion-goodreads/`, fuera de git. Las herramientas, en `herramientas/importacion-goodreads/`.
+
+**Cómo es una exportación real:**
+- 42 libros sin ISBN, y no solo Kindle: también 21 en papel.
+- **El 55 % de las ediciones están en otro idioma** (inglés, francés, alemán, indonesio), aunque se leyeran en español. Es la edición que Goodreads asigna por defecto.
+- 155 títulos llevan la saga entre paréntesis.
+- Solo 25 libros tienen nota.
+- 149 de 196 leídos no tienen fecha.
+- No hay reseñas ni notas.
+- Goodreads **no exporta la fecha de inicio**.
+
+**Resultados del emparejador:**
+
+| | Primera pasada | Con correcciones | Solo libros (sin 89 cómics/manga) |
+|---|---|---|---|
+| Con edición española | 182 de 310 (59 %) | 238 de 310 (77 %) | **187 de 221 (85 %)** |
+| …con portada | — | 215 (90 %) | 176 (94 %) |
+| …de España | — | 194 (82 %) | 179 (96 %) |
+| Sin edición española en Open Library | 97 | 44 | 22 |
+| Sin encontrar | 28 | 28 | 12 |
+
+**Correcciones que más mejoraron el resultado** (todas en las reglas de [decisiones.md](decisiones.md)):
+1. Deducir el idioma de la edición por el ISBN cuando Open Library no lo marca. Es la que más ganó.
+2. Comprobar el autor también por sus nombres alternativos.
+3. Comparar con los títulos de las ediciones españolas y no solo con el de la obra.
+4. Pedir las ediciones paginadas, porque Dune daba error con más de 1.000.
+5. Unificar la editorial de cada saga sin empeorar ningún tomo.
+
+**Lo que falta:**
+- **Libros sin traducir o sin publicar:** lo correcto es quedarse en el idioma original.
+- **Ediciones españolas que Open Library no tiene:** Google Books, en el futuro.
+- **Autoediciones y obras de fans:** revisión manual.
+- **Cómics y manga en español,** muy mal cubiertos por Open Library. Quedan fuera del foco.
+
+**Problemas detectados que hay que resolver al construir:**
+- **Las ediciones en catalán, euskera y gallego también tienen ISBN 978-84.** Se eligió una edición en catalán para *Inferno* (Columna) y para *Origen* (labutxaca).
+- **Las ediciones «Spanish Edition» de CreateSpace** (autoedición en Amazon de dudosa legalidad) se colaban como principales, como en *Casino Royale*.
+- **Títulos bilingües** («La espada rota / The Broken Sword»).
+- **La detección de cómics solo por los temas de Open Library da falsos positivos** (*El gran Gatsby*, *1984*, *El hobbit*), porque mezcla los temas de las adaptaciones.
+
+## 6. Seguridad y privacidad
+
+- CSP estricta, ningún script de terceros, sin analítica invasiva (Cloudflare Web Analytics sin cookies, o nada).
+- Sesiones en cookie `HttpOnly; Secure; SameSite=Lax`. Toda consulta a D1 filtra por usuario con sentencias preparadas.
+- Límite de peticiones en el Worker y Turnstile al crear cuenta.
+- Las claves de las APIs solo como secretos del Worker. Sin proxies públicos.
+- La clave anónima es aleatoria y larga: basta con SHA-256 para comprobarla, que cabe en los 10 ms de CPU.
+- RGPD: exportar todo, borrar la cuenta de verdad, política de privacidad breve. Sin email casi no hay datos personales.
+- **En el repositorio no entra ningún dato personal** (está en `datos/`, ignorado por git).
+
+## 7. Riesgos
+
+- **Cambiar de dominio hace perder los datos locales** (van ligados al origen), y las passkeys quedan atadas a `*.workers.dev`. Si algún día se compra un dominio, se pasará con la sincronización y registrando passkeys nuevas.
+- **iOS borra el almacenamiento** de las webs no instaladas tras 7 días sin uso: hay que animar a instalar la PWA y a activar la sincronización.
+- **La cuota de Google Books** (1.000 consultas al día) se agotaría con importaciones grandes si se usa como fuente principal: solo como respaldo y con caché.
+- **Open Library es lenta:** importar 300 libros lleva varios minutos la primera vez.
+
+## 8. La fase 1 con la biblioteca real (21-12-2026)
+
+El emparejador de la app (`src/catalog/`, portado del prototipo) con la misma exportación de 310 libros, solo libros
+(221, sin cómics ni manga). Se ejecuta con `REAL_MATCH=1 npx vitest run src/catalog/real-match.test.ts`; el detalle libro
+a libro queda en `datos/importacion-goodreads/resultado-3-app.json` (fuera de git).
+
+| | Prototipo | App |
+|---|---|---|
+| Misma obra que el prototipo | — | 209 de 209 encontradas |
+| Sin encontrar | 12 | 12 |
+| Con edición española | 187 | 187 |
+| …con portada | 176 | 175 |
+| …de España | 179 | 178 |
+| En catalán (error) | 1 | **0** |
+| Autoediciones de Amazon | 2 | 4 (ver abajo) |
+| En el idioma original (sin traducción) | — | 23 |
+| Confianza alta / media / baja | — | 168 / 30 / 11 |
+
+- **Autoediciones:** en los 4 casos no hay alternativa. En uno, las 7 ediciones españolas son de CreateSpace; en otro, la
+  única. Los otros dos son obras autoeditadas en su idioma original, que antes se quedaban sin edición.
+- **Cómics y manga** detectados solo con el CSV: 74 de los 89 del prototipo, sin falsos positivos (ver
+  [decisiones.md](decisiones.md)).
+- **Las dos diferencias restantes** no son fallos. En una, el prototipo cambió la edición al unificar la editorial de la
+  saga, un paso que la app también hace (en la cola), pero esta prueba no. En la otra, el prototipo eligió una edición
+  «especial» porque tenía portada; la app se queda con la edición normal, que va antes en el orden de las reglas.
+- La primera pasada marcó como gallega *Entre dos fuegos* por la palabra «dos», que también es castellana. Se quitaron del
+  léxico gallego y vasco las palabras que existen en castellano (do, dos, das, da) y se añadieron pruebas.
+
+**Calidad de la build** (21-12-2026, local):
+- Lighthouse en móvil: rendimiento 99, accesibilidad 100, buenas prácticas 100, SEO 100.
+- axe (WCAG 2.2 AA) sin errores en las pantallas principales, en claro y oscuro, con el acento azul y el amarillo.
+- JavaScript al arrancar: 112 KB gzip (React 19 ~62 KB, Dexie ~30 KB, la app ~20 KB). El resto se carga bajo demanda y el
+  service worker lo precarga para que funcione sin conexión.

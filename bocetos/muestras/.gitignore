@@ -1,0 +1,4 @@
+# Imágenes de prueba de la exportación: llevan portadas de libros con
+# derechos de autor, así que no se suben al repositorio.
+*
+!.gitignore

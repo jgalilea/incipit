@@ -1,0 +1,153 @@
+# Incipit 2.0 — Decisiones
+
+Lo decidido hasta ahora, ordenado por tema. Las respuestas originales, ronda a ronda, están en [requisitos.md](requisitos.md);
+el porqué de cada decisión, en [analisis.md](analisis.md); las tareas, en [plan.md](plan.md).
+Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propuesta.html`).
+
+> Antes de cambiar una decisión de este archivo, pregúntaselo al usuario.
+
+## Producto
+
+- Diario de lecturas personal en español. **Sin sistema social**: ni comentarios ni puntuaciones públicas.
+- Interfaz **solo en español**, con los textos centralizados por si algún día se traduce.
+- Gratis mientras se pueda (Cloudflare en el plan gratuito).
+
+## Arquitectura
+
+- **Primero local, sincronización opcional.** IndexedDB (Dexie) es la copia principal y la interfaz nunca espera a la red.
+- **Todo en Cloudflare:** un Worker sirve la PWA y la API (`/api/sync`, `/api/libros`, `/api/portada`, `/api/auth`). D1 para los datos de las cuentas.
+- **Dirección:** **https://incipit.jgalilea.workers.dev** (sin dominio propio por ahora). Se despliega con el CLI `cf`.
+- **Cuentas:** clave anónima con QR (también sirve de recuperación) y passkeys. Sin email hasta que haya dominio propio, porque enviar correo gratis lo exige.
+- **El Worker solo reenvía las peticiones y guarda las respuestas en caché**, porque el plan gratuito da 10 ms de CPU por petición. Emparejamientos, estadísticas e imágenes exportadas se calculan en el navegador.
+- La clave de Google Books vive como secreto del Worker. No hay proxies públicos.
+- Interfaz con React + TypeScript + Vite (se reaprovecha la v1).
+- **Código:** los identificadores (variables, funciones, tipos, archivos) en **inglés**, como en la v1; los comentarios, la
+  interfaz y los commits, en español. Los nombres del dominio se traducen: obra → `work`, edición → `edition`,
+  lectura → `reading` (decidido el 21-12-2026).
+- **La app 2.0 sustituye a `src/` en la rama `v2`:** estructura nueva desde cero, portando a mano lo útil de la v1 (que sigue
+  intacta en `main` y en `v1.0.0`).
+- **Orden de trabajo:** base local → resumen anual y exportaciones → cuentas y sincronización.
+- **Repositorio:** el mismo. **`main` es la 2.0**, unida con un merge explícito («Incipit 2.0: sustituye a la v1») para
+  que el historial muestre el cambio completo. La v1 queda archivada en la etiqueta `v1.0.0` y en la rama `v1`; GitHub
+  Pages deja de actualizarse y sigue sirviendo la última v1. Para pasar los datos de la v1: exportar el JSON e importarlo
+  (decidido el 21-12-2026).
+- **Despliegue:** Workers Builds conectado al repositorio. Cada push a `main` ejecuta `npm run build` y `npx cf deploy ./dist`.
+
+## Diseño
+
+- **Estética suiza** (boceto B): blanco y negro, rejilla, Inter Tight y un solo color de acento.
+- De C se toman los **estantes en lista** y el **aviso del resumen anual**.
+- **Tema:** claro, oscuro y automático. Por defecto, automático.
+- **Color de acento** a elegir en Ajustes entre 8 fijos: azul (por defecto), rojo, naranja, amarillo, verde, violeta, rosa y negro (que en oscuro pasa a blanco). Cada uno define el texto que va encima y su versión legible como texto, en claro y en oscuro.
+- **Libros sin portada:** portada tipográfica propia.
+
+## Seguimiento
+
+- **Estados:** Leyendo, Pendiente, Leído y Abandonado.
+- **Puntuación:** una por libro, actualizable, en escala interna de 1 a 10 (0 = sin puntuar).
+  - Se ve como un **subrayado** geométrico del color de acento, con una palabra para cada valor (de «Un suplicio» a «Imprescindible»).
+  - **Se puede quitar** con un botón aparte del control.
+- **Lecturas:** cada vez que se lee un libro, con inicio, fin y resultado (terminada, abandonada o en curso).
+  - **Leyendo** abre una lectura con fecha de hoy. Si el libro ya estaba leído es una relectura; si estaba abandonado, se retoma.
+  - **Leído** y **Abandonado** cierran la lectura abierta con fecha de hoy.
+  - **Pendiente** descarta la lectura en curso.
+  - Las lecturas se pueden editar y eliminar, y todo cambio se puede **deshacer**.
+  - Solo puede haber una lectura abierta a la vez.
+- **Progreso:** opcional y sin fricción. Va en **%** por defecto (configurable en Ajustes y por libro).
+  - Se edita desde «Leyendo ahora» sin abrir el libro: arrastrar, ±5 % o escribir la cifra.
+  - «Lo terminé» pasa el libro a Leídos y pide la puntuación en la misma fila.
+- **Días de lectura:** se cuentan el primero y el último (empezar y acabar el mismo día = 1 día).
+
+## Resumen anual (y exportaciones)
+
+- **Datos:** libros (en grande), favorito al lado, todas las portadas a color, páginas por mes, páginas, nota media, países y relecturas. El nombre de la app y el año quedan en segundo plano.
+- **Páginas por mes:** las páginas de cada lectura se reparten a partes iguales entre sus días. Si hay progreso registrado, se usa ese ritmo. Si falta la fecha de inicio, todas las páginas van al mes en que se terminó. El **mejor mes** sale de esta línea.
+- Cada lectura cuenta en el año en que **termina**.
+- **Favorito:** el de nota más alta. Si hay empate, lo elige el usuario.
+- **Mosaico:** todas las portadas, al mayor tamaño que quepa. Si sobra espacio, se reparte arriba y abajo.
+- **Formatos:** 9:16, 4:5 y 1:1. Se generan al **doble de la resolución de las redes** (2160 px de ancho) y con la portada en el tamaño adecuado para que aguanten el zoom. La imagen no depende del tema de la app.
+- **Aviso en Biblioteca:** solo del 1 de diciembre al 15 de enero. El resto del año, el resumen sigue en la pestaña Resumen.
+
+## Catálogo y ediciones
+
+- Fuentes: Open Library, Google Books (con nuestra clave), Wikipedia ES y Wikidata. Se cruzan por ISBN y se guardan en caché.
+- **Cada libro apunta a una obra y muestra su edición principal**, elegida automáticamente. Las reglas, por orden:
+  1. En el idioma en que se leyó (por defecto, español).
+  2. De España (ISBN 978-84), configurable en Ajustes.
+  3. En papel, no ebook ni audio.
+  4. La edición normal: se penalizan las ilustradas, gráficas, bilingües, estuches y packs.
+  5. Con portada válida.
+  6. Con ISBN-13 y número de páginas.
+- Si el usuario **fija una edición**, la app nunca la vuelve a cambiar.
+- Si una sinopsis solo existe en inglés, se muestra en inglés con un botón «Traducir»: el traductor del navegador si lo hay y, si no, Workers AI con caché.
+
+## Importación desde Goodreads
+
+- **Solo el CSV oficial.** El RSS desaparece.
+- **Se trae:**
+  - la nota (×2);
+  - el estado (los estantes tipo «abandonados» o «dnf» pasan a Abandonado);
+  - la fecha de lectura y la de alta;
+  - el número de relecturas, que se convierte en lecturas;
+  - el año original;
+  - el formato, que sirve para saber si la edición de Goodreads es un ebook y buscar la de papel;
+  - **la reseña y las notas privadas**, a las notas de Incipit, separadas y marcadas como importadas.
+- **Idioma: español si existe.** La edición de Goodreads **no** sirve para saber en qué idioma se leyó, porque suele ser la que Goodreads pone por defecto al añadir el libro. En la biblioteca real de prueba, el 55 % estaba en inglés, francés, alemán o indonesio (Slam Dunk en tres idiomas, por ejemplo). Se usa la edición española si existe; si no, la original. En la revisión hay un interruptor por saga para pasarla al idioma original.
+- **El foco son los libros, no los cómics ni el manga** (el usuario los sigue en otras apps). Al importar se detectan y **no se importan por defecto**: aparecen en una lista desmarcada para marcar los que se quieran traer. Para detectar uno hacen falta **dos indicios**: los temas de Open Library por sí solos dan falsos positivos, porque *El gran Gatsby* o *1984* tienen adaptaciones en cómic.
+- **Goodreads no exporta la fecha de inicio:** las lecturas importadas solo tienen fecha de fin. Los leídos sin fecha (149 de 196 en la biblioteca de prueba) no cuentan en ningún resumen anual.
+- **Catálogo para la importación:** de momento, solo Open Library. Google Books queda para más adelante, para cubrir las ediciones españolas que faltan, las portadas y los cómics si algún día interesan. Lo que no se encuentra queda con los datos de Goodreads y portada tipográfica, en la lista de revisar.
+
+### Reglas del emparejador (probadas con 310 libros reales)
+
+Resultado del prototipo, solo libros: **85 % con edición española, el 94 % de ellas con portada y el 96 % de España**. Tarda unos 8,6 minutos con la caché vacía (Open Library va lenta), así que se hace en segundo plano.
+
+1. **Obra:**
+   - Primero por ISBN (`/isbn/{isbn}.json` → obra).
+   - Si no, por búsqueda de título y autor con `lang=es`, comparando con el título de la obra **y** con los de sus ediciones en español (*El imperio final* frente a *The Final Empire*).
+   - Se usa el año original para desempatar.
+2. **Autor:**
+   - Se compara por apellido, también con los **nombres alternativos** del autor en Open Library (Достоевский, 刘慈欣…).
+   - Si la obra no tiene autor enlazado y se llegó por ISBN, el ISBN basta.
+3. **Idioma de cada edición:**
+   - El que marque Open Library; si no lo marca (muy habitual), se deduce del ISBN (978-84 España; 978-950/987/607… América) y del título.
+   - **Ojo con el catalán, el euskera y el gallego, que también usan 978-84.** Hay que detectar sus sellos (Columna, labutxaca, Edicions 62, Empúries, Proa…) y su léxico.
+4. **Ediciones:** se piden **paginadas** (algunas obras tienen más de 1.000). Las especiales (ilustradas, gráficas, bilingües, estuches, packs) penalizan, y también **CreateSpace e «Independently published»** (ediciones «Spanish Edition» de Amazon de dudosa legalidad).
+5. **Títulos:** se limpian los bilingües («La espada rota / The Broken Sword») y los «(Spanish Edition)».
+6. **Sagas:** todos los tomos con la misma editorial, eligiendo la que más tomos cubre, pero **solo entre ediciones casi tan buenas** como la elegida (sin perder país, portada ni formato). Si el nombre lleva el sello entre paréntesis, manda el sello («Penguin Random House (Nova)» → Nova).
+7. **Confianza:**
+   - **Alta:** por ISBN o con título exacto, y el autor coincide.
+   - **Media:** título parecido.
+   - **Baja:** el autor no coincide.
+
+   Las de confianza media y baja, y las no encontradas, van a «Revisar».
+- **Proceso:**
+  1. La biblioteca aparece al momento con los datos de Goodreads.
+  2. El emparejamiento sigue en segundo plano, con progreso.
+  3. Cada emparejamiento recibe un grado de confianza.
+  4. Resumen final: bien, para revisar y sin encontrar.
+  5. Pantalla para revisar los dudosos.
+- Dos entradas de Goodreads de la misma obra se funden en un libro con las dos lecturas.
+- Reimportar no duplica nada.
+
+## Decidido al construir la fase 1 (21-12-2026, revisable)
+
+Detalles de implementación que no cambian ninguna decisión anterior. Se pueden revisar.
+
+- **Cómics y manga:** los dos indicios salen del CSV, antes de buscar nada: editorial de cómic o manga, formato, estante
+  del usuario y título con «Vol. n» (salvo sagas de novela). Con la biblioteca real detecta 74 de los 89 del prototipo sin
+  ningún falso positivo; los 15 restantes los marcaba el prototipo solo por los temas de Open Library, que es justo el
+  error que había que evitar.
+- **Lecturas importadas:** la lectura en curso se reconoce por su resultado, no por no tener fecha de fin, porque las
+  relecturas de Goodreads son lecturas terminadas sin ninguna fecha.
+- **Sin edición española:** se muestra la del idioma original y el libro queda con idioma «original» (23 libros de la
+  biblioteca real).
+- **Revisar:** «Está bien» / «No es este» para los dudosos y «Dejarlo así» / «Buscarlo» para los no encontrados.
+- **Icono de la app:** la «I» de Inter Tight en blanco sobre el azul del acento, con el subrayado de la puntuación
+  (`herramientas/iconos/generar.mjs`).
+- **Texto terciario:** #767676 en claro y #8a8a8a en oscuro, en vez de los grises del boceto (#9b9b9b y #6f6f6f), que no
+  llegaban al contraste AA.
+- **Estantes:** la puntuación se muestra con la cifra subrayada en el color de acento (el subrayado en miniatura no se
+  entendía).
+- **Presupuesto de JS al arrancar: 120 KB gzip** (decidido con el usuario; el plan decía 100). La build falla si se pasa.
+- **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en
+  cada build en `dist/_headers`.

@@ -1,0 +1,158 @@
+import { useEffect, useState } from 'react'
+import { BackupError, backupToCsv, buildBackup, download, importBackup } from '../../backup/backup'
+import { useSettings } from '../../db/hooks'
+import { saveSettings } from '../../db/settings'
+import { startMatchQueue } from '../../import/queue'
+import { useImportStats } from '../../import/stats'
+import { ACCENTS, systemIsDark } from '../../lib/appearance'
+import { today } from '../../lib/dates'
+import type { Theme } from '../../lib/model'
+import { back, navigate } from '../../router'
+import { t } from '../../strings'
+import { Icon } from '../../ui/Icon'
+import { Section } from '../../ui/Section'
+import { Segmented } from '../../ui/Segmented'
+import { useToast } from '../../ui/Toast'
+
+const VERSION = '2.0'
+
+export function Settings() {
+  const settings = useSettings()
+  const stats = useImportStats()
+  const toast = useToast()
+  const [dark, setDark] = useState(systemIsDark())
+  const isDark = settings.theme === 'dark' || (settings.theme === 'auto' && dark)
+
+  useEffect(() => {
+    const mq = matchMedia('(prefers-color-scheme: dark)')
+    const on = () => setDark(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+
+  const exportAs = async (kind: 'json' | 'csv') => {
+    const b = await buildBackup()
+    const date = today()
+    if (kind === 'json') download(`incipit-${date}.json`, JSON.stringify(b, null, 1), 'application/json')
+    else download(`incipit-${date}.csv`, backupToCsv(b), 'text/csv;charset=utf-8')
+  }
+
+  const importFile = async (file: File) => {
+    try {
+      const r = await importBackup(await file.text(), today())
+      const parts = [`${r.added} libros nuevos`]
+      if (r.updated) parts.push(`${r.updated} actualizados`)
+      if (r.skipped) parts.push(`${r.skipped} ya estaban`)
+      toast({ message: `Copia importada: ${parts.join(', ')}.` })
+      if (r.toMatch) void startMatchQueue()
+    } catch (e) {
+      toast({ message: e instanceof BackupError ? e.message : 'No se ha podido leer la copia.' })
+    }
+  }
+
+  const toReview = (stats?.review ?? 0) + (stats?.notFound ?? 0)
+
+  return (
+    <main className="screen settings">
+      <nav className="subnav caps">
+        <button type="button" className="link" onClick={() => back({ name: 'library' })}>
+          ← {t.tabs.library}
+        </button>
+      </nav>
+      <h1 className="page-title">{t.settings.title}</h1>
+
+      <Section n={1} title={t.settings.appearance} />
+      <p className="label" id="accent-label">
+        {t.settings.accent}
+      </p>
+      <div className="accents" role="radiogroup" aria-labelledby="accent-label">
+        {ACCENTS.map((a) => {
+          const c = isDark ? a.dark : a.light
+          const checked = a.id === settings.accent
+          return (
+            <button
+              key={a.id}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              style={{ '--c': c.fill, '--s': c.on } as React.CSSProperties}
+              onClick={() => saveSettings({ accent: a.id })}
+            >
+              <i aria-hidden="true">{checked ? '✓' : ''}</i>
+              <span>{(isDark && a.darkName) || a.name}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="setting-row">
+        <span>{t.settings.theme}</span>
+        <Segmented<Theme>
+          label={t.settings.theme}
+          value={settings.theme}
+          onChange={(theme) => saveSettings({ theme })}
+          options={(['auto', 'light', 'dark'] as const).map((v) => ({ value: v, label: t.settings.themes[v] }))}
+        />
+      </div>
+      {settings.theme === 'auto' && <p className="note">{t.settings.followsSystem(dark)}</p>}
+
+      <Section n={2} title={t.settings.reading} />
+      <div className="setting-row">
+        <span>{t.settings.defaultUnit}</span>
+        <Segmented
+          label={t.settings.defaultUnit}
+          value={settings.defaultUnit}
+          onChange={(defaultUnit) => saveSettings({ defaultUnit })}
+          options={[
+            { value: 'percent', label: '%' },
+            { value: 'pages', label: 'Pág.' },
+          ]}
+        />
+      </div>
+      <p className="note">{t.settings.unitHint}</p>
+      <div className="setting-row">
+        <span>{t.settings.country}</span>
+        <b>{t.settings.countryValue}</b>
+      </div>
+      <p className="note">{t.settings.countryHint}</p>
+
+      <Section n={3} title={t.settings.data} />
+      <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'import' })}>
+        <span>{t.settings.importGoodreads}</span>
+        <b>{stats?.pending ? `${stats.total - stats.pending} / ${stats.total}` : ''}</b>
+        <Icon name="chevron" size={14} />
+      </button>
+      {toReview > 0 && (
+        <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'review' })}>
+          <span>{t.settings.review}</span>
+          <b className="num">{toReview}</b>
+          <Icon name="chevron" size={14} />
+        </button>
+      )}
+      <label className="setting-row link-row file-row">
+        <span>{t.settings.importBackup}</span>
+        <b>{t.settings.importBackupHint}</b>
+        <Icon name="chevron" size={14} />
+        <input type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
+      </label>
+      <button type="button" className="setting-row link-row" onClick={() => exportAs('json')}>
+        <span>{t.settings.exportBackup}</span>
+        <b>JSON</b>
+        <Icon name="chevron" size={14} />
+      </button>
+      <button type="button" className="setting-row link-row" onClick={() => exportAs('csv')}>
+        <span>{t.settings.exportCsv}</span>
+        <b>CSV</b>
+        <Icon name="chevron" size={14} />
+      </button>
+      <p className="note">{t.settings.privacy}</p>
+
+      <Section n={4} title={t.settings.about} />
+      <a className="setting-row link-row" href="https://github.com/jagalile/incipit/issues" target="_blank" rel="noopener noreferrer">
+        <span>{t.settings.feedback}</span>
+        <b>GitHub</b>
+        <Icon name="chevron" size={14} />
+      </a>
+      <p className="note">{t.settings.version(VERSION)}</p>
+    </main>
+  )
+}

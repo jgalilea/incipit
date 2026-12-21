@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boceto A · Editorial — Incipit 2.0</title>
+    <link rel="preconnect" href="https://fonts.bunny.net" />
+    <link href="https://fonts.bunny.net/css?family=newsreader:400,400i,500,500i,600|inter:400,500,600" rel="stylesheet" />
+    <link rel="stylesheet" href="comun/marco.css" />
+    <link rel="stylesheet" href="comun/puntuacion.css" />
+    <style>
+      body {
+        --pagina: #e7e2d9;
+        --pagina-tinta: #1b1a19;
+        --fondo: #fbfaf7;
+        --tinta: #141312;
+        --t2: #57524b;
+        --t3: #938d84;
+        --hilo: #1a1918;
+        --hilo-suave: #e4dfd6;
+        --acento: #d23b20;
+        --serif: 'Newsreader', Georgia, serif;
+        --sans: 'Inter', system-ui, sans-serif;
+        /* puntuación: subrayado con rotulador */
+        --r-marca: #ffd84a;
+        --r-serif: var(--serif);
+        --r-lleno: var(--acento);
+      }
+
+      .pantalla {
+        font-family: var(--sans);
+      }
+
+      .portada {
+        display: block;
+        object-fit: cover;
+        background: var(--hilo-suave);
+      }
+
+      .sin-portada {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 10% 9%;
+        background: #f1ece3;
+        border: 1px solid var(--hilo);
+        color: var(--tinta);
+      }
+
+      .sp-titulo {
+        font: italic 500 13px/1.05 var(--serif);
+      }
+
+      .sp-autor {
+        font: 600 6.5px/1.2 var(--sans);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--acento);
+      }
+
+      .versalita {
+        font: 600 11px/1 var(--sans);
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      /* ------------------------------------------------------ biblioteca */
+      .ed {
+        padding: 60px 22px 120px;
+      }
+
+      .ed-fecha {
+        margin: 0 0 4px;
+        color: var(--t3);
+      }
+
+      .ed-mancheta {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+
+      .ed-mancheta h1 {
+        margin: 0;
+        font: italic 500 50px/0.95 var(--serif);
+        letter-spacing: -0.025em;
+      }
+
+      .ed-iconos {
+        display: flex;
+        gap: 2px;
+        margin-bottom: 4px;
+      }
+
+      .ed-icono {
+        width: 36px;
+        height: 36px;
+        display: grid;
+        place-items: center;
+        color: var(--tinta);
+      }
+
+      .ed-regla {
+        height: 5px;
+        margin-top: 12px;
+        border-top: 2px solid var(--hilo);
+        border-bottom: 1px solid var(--hilo);
+      }
+
+      .ed-sec {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin: 28px 0 16px;
+        padding-bottom: 9px;
+        border-bottom: 1px solid var(--hilo);
+      }
+
+      .ed-sec em {
+        font: italic 500 16px/1 var(--serif);
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--acento);
+      }
+
+      .ed-leyendo {
+        display: grid;
+        grid-template-columns: 80px 1fr;
+        gap: 16px;
+        padding-bottom: 18px;
+      }
+
+      .ed-leyendo + .ed-leyendo {
+        padding-top: 18px;
+        border-top: 1px solid var(--hilo-suave);
+      }
+
+      .ed-leyendo .portada {
+        width: 80px;
+        height: 120px;
+        box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.14),
+          0 12px 20px -12px rgba(0, 0, 0, 0.5);
+      }
+
+      .ed-leyendo h3 {
+        margin: 4px 0 4px;
+        font: 500 23px/1.08 var(--serif);
+        letter-spacing: -0.012em;
+      }
+
+      .ed-autor {
+        margin: 0;
+        font: italic 16px/1.3 var(--serif);
+        color: var(--t2);
+      }
+
+      .ed-progreso {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 16px;
+        color: var(--t3);
+        font-size: 10.5px;
+      }
+
+      .ed-progreso b {
+        color: var(--tinta);
+        font-weight: 600;
+      }
+
+      .ed-barra {
+        position: relative;
+        height: 2px;
+        margin-top: 8px;
+        background: var(--hilo-suave);
+      }
+
+      .ed-barra i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: var(--acento);
+      }
+
+      .ed-desde {
+        margin: 16px 0 0;
+        font: italic 15px var(--serif);
+        color: var(--t3);
+      }
+
+      .ed-rejilla {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px 10px;
+      }
+
+      .ed-rejilla .portada {
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        box-shadow: 0 8px 14px -10px rgba(0, 0, 0, 0.5);
+      }
+
+      .ed-enlace {
+        display: inline-block;
+        margin-top: 18px;
+        font: italic 500 17px var(--serif);
+        color: var(--acento);
+        text-decoration: none;
+        border-bottom: 1px solid currentColor;
+      }
+
+      .ed-indice {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .ed-indice li {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 8px 0;
+        font: 400 21px/1.2 var(--serif);
+      }
+
+      .ed-indice li i {
+        flex: 1;
+        border-bottom: 2px dotted #c9c3b9;
+        transform: translateY(-5px);
+      }
+
+      .ed-indice li b {
+        font: 500 14px var(--sans);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .ed-tabs {
+        position: absolute;
+        inset: auto 0 0;
+        z-index: 20;
+        display: flex;
+        justify-content: space-around;
+        padding: 14px 24px 32px;
+        background: color-mix(in srgb, var(--fondo) 86%, transparent);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-top: 1px solid var(--hilo);
+      }
+
+      .ed-tabs span {
+        padding: 6px 2px;
+        color: var(--t3);
+      }
+
+      .ed-tabs span.activo {
+        color: var(--tinta);
+        box-shadow: inset 0 -2px var(--acento);
+      }
+
+      /* ----------------------------------------------------------- ficha */
+      .ed-ficha {
+        padding: 58px 24px 64px;
+      }
+
+      .ed-volver {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin-left: -6px;
+        font: 500 15px var(--sans);
+        color: var(--acento);
+      }
+
+      .ed-ficha-portada {
+        display: flex;
+        justify-content: center;
+        margin: 18px 0 24px;
+      }
+
+      .ed-ficha-portada .portada {
+        width: 156px;
+        height: 236px;
+        box-shadow:
+          0 2px 4px rgba(0, 0, 0, 0.12),
+          0 28px 44px -22px rgba(0, 0, 0, 0.6);
+      }
+
+      .ed-centro {
+        text-align: center;
+      }
+
+      .ed-saga {
+        margin: 0 0 10px;
+        color: var(--acento);
+        font-size: 10px;
+      }
+
+      .ed-titulo {
+        margin: 0;
+        font: 500 36px/1 var(--serif);
+        letter-spacing: -0.022em;
+      }
+
+      .ed-ficha .ed-autor {
+        margin-top: 8px;
+        font-size: 19px;
+      }
+
+      .ed-meta {
+        margin: 14px 0 0;
+        color: var(--t3);
+        font-size: 10px;
+      }
+
+      .ed-estados {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin: 26px 0 0;
+        border-block: 1px solid var(--hilo);
+      }
+
+      .ed-estados span {
+        padding: 12px 0;
+        text-align: center;
+        font: 500 13px var(--sans);
+        color: var(--t3);
+        border-right: 1px solid var(--hilo-suave);
+      }
+
+      .ed-estados span:last-child {
+        border-right: 0;
+      }
+
+      .ed-estados span.activo {
+        color: var(--fondo);
+        background: var(--tinta);
+      }
+
+      .ed-puntua {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 2px;
+      }
+
+      .ed-puntua .r-etiqueta {
+        gap: 0;
+        font: 500 28px var(--serif);
+      }
+
+      .ed-puntua .r-etiqueta::after {
+        content: '/10';
+        margin-left: 3px;
+        font: 500 12px var(--sans);
+        color: var(--t3);
+      }
+
+      .ed-generos {
+        margin: 6px 0 0;
+        font: italic 15px var(--serif);
+        color: var(--t3);
+      }
+
+      .ed-lecturas {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .ed-lecturas li {
+        display: grid;
+        grid-template-columns: 30px 1fr auto;
+        align-items: baseline;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--hilo-suave);
+        font: 17px var(--serif);
+      }
+
+      .ed-lecturas li em {
+        color: var(--acento);
+      }
+
+      .ed-lecturas li small {
+        font: 500 12px var(--sans);
+        color: var(--t3);
+      }
+
+      .ed-anadir {
+        display: inline-block;
+        margin-top: 12px;
+        font: 500 13px var(--sans);
+        color: var(--acento);
+      }
+
+      .ed-nota {
+        margin: 0;
+        padding: 2px 0 2px 16px;
+        border-left: 2px solid var(--acento);
+        font: italic 17px/1.5 var(--serif);
+        color: var(--t2);
+      }
+
+      .ed-sinopsis {
+        margin: 0;
+        font: 17px/1.55 var(--serif);
+        hyphens: auto;
+      }
+
+      .ed-sinopsis::first-letter {
+        float: left;
+        padding: 7px 8px 0 0;
+        font: 500 62px/0.78 var(--serif);
+        color: var(--acento);
+      }
+
+      .ed-fuente {
+        margin: 14px 0 0;
+        color: var(--t3);
+        font-size: 9.5px;
+      }
+
+      /* ---------------------------------------------------- exportación */
+      .ex-ed {
+        --crema: #fbf1e4;
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 22px 22px 20px;
+        background: var(--acento);
+        color: var(--crema);
+        font-family: var(--sans);
+      }
+
+      .ex-ed-top {
+        display: flex;
+        justify-content: space-between;
+        font-size: 8.5px;
+      }
+
+      .ex-ed-mancheta {
+        margin: 4px 0 0 -4px;
+        font: italic 500 104px/0.9 var(--serif);
+        letter-spacing: -0.035em;
+      }
+
+      .ex-ed-regla {
+        height: 5px;
+        margin-top: 6px;
+        border-top: 2px solid var(--crema);
+        border-bottom: 1px solid var(--crema);
+      }
+
+      .ex-ed-titular {
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      .ex-ed-titular b {
+        font: 500 148px/0.74 var(--serif);
+        letter-spacing: -0.05em;
+      }
+
+      .ex-ed-titular span {
+        padding-bottom: 4px;
+        font-size: 10px;
+        line-height: 1.5;
+      }
+
+      .ex-ed-sub {
+        margin: 18px 0 0;
+        font: 400 21px/1.2 var(--serif);
+        letter-spacing: -0.01em;
+      }
+
+      .ex-ed-sub em {
+        font-weight: 500;
+      }
+
+      .ex-ed-datos {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 20px;
+        padding-top: 12px;
+        border-top: 1px solid color-mix(in srgb, var(--crema) 55%, transparent);
+      }
+
+      .ex-ed-datos span {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 7.5px;
+        opacity: 0.8;
+      }
+
+      .ex-ed-datos p {
+        margin: 0;
+        font: 400 14px/1.15 var(--serif);
+      }
+
+      .ex-ed-mosaico {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 5px;
+        margin-top: auto;
+      }
+
+      .ex-ed-mosaico .portada {
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        outline: 1px solid color-mix(in srgb, var(--crema) 60%, transparent);
+      }
+
+      .ex-ed-mosaico .sin-portada {
+        padding: 8% 7%;
+        border-color: var(--crema);
+      }
+
+      .ex-ed-pie {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 14px;
+        padding-top: 10px;
+        border-top: 1px solid var(--crema);
+        font-size: 8.5px;
+      }
+    </style>
+  </head>
+  <body class="boceto">
+    <div id="cab"></div>
+    <main class="telefonos"></main>
+
+    <script src="comun/datos.js"></script>
+    <script src="comun/puntuacion.js"></script>
+    <script>
+      const I = INCIPIT
+      const L = (id) => I.libro(id)
+
+      const icono = {
+        buscar:
+          '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>',
+        ajustes:
+          '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+        volver:
+          '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14.5 5-7 7 7 7"/></svg>',
+      }
+
+      const leyendo = I.leyendo
+        .map(({ id, pagina, desde }) => {
+          const l = L(id)
+          const extra = pagina
+            ? `<div class="ed-progreso versalita"><span>Página <b>${pagina}</b> de ${l.p}</span><span>${Math.round((pagina / l.p) * 100)} %</span></div>
+               <div class="ed-barra"><i style="width:${(pagina / l.p) * 100}%"></i></div>`
+            : `<p class="ed-desde">Desde el ${desde.replace(' ', ' de ').replace('dic', 'diciembre')}</p>`
+          return `<article class="ed-leyendo">${I.portada(id)}
+            <div><h3>${l.t}</h3><p class="ed-autor">${l.a}</p>${extra}</div></article>`
+        })
+        .join('')
+
+      const biblioteca = `<div class="ed">
+        <p class="ed-fecha versalita">${I.hoy}</p>
+        <div class="ed-mancheta"><h1>Incipit</h1>
+          <div class="ed-iconos"><span class="ed-icono">${icono.buscar}</span><span class="ed-icono">${icono.ajustes}</span></div>
+        </div>
+        <div class="ed-regla"></div>
+
+        <h2 class="ed-sec versalita"><span>Leyendo ahora</span><em>dos libros</em></h2>
+        ${leyendo}
+
+        <h2 class="ed-sec versalita"><span>Leídos en 2026</span><em>doce</em></h2>
+        <div class="ed-rejilla">${I.anio.map(({ id }) => I.portada(id)).join('')}</div>
+        <a class="ed-enlace">Tu año en libros →</a>
+
+        <h2 class="ed-sec versalita"><span>Índice</span><em>196 libros</em></h2>
+        <ol class="ed-indice">
+          ${['leyendo', 'pendiente', 'leido', 'abandonado']
+            .map((e) => `<li><span>${I.estadosPlural[e]}</span><i></i><b>${I.estantes[e]}</b></li>`)
+            .join('')}
+        </ol>
+      </div>`
+
+      const tabs = `<nav class="ed-tabs versalita"><span class="activo">Biblioteca</span><span>Buscar</span><span>Resumen</span></nav>`
+
+      const f = I.ficha
+      const lf = L(f.id)
+      const ficha = `<div class="ed-ficha">
+        <div class="ed-volver">${icono.volver}Biblioteca</div>
+        <div class="ed-ficha-portada">${I.portada(f.id, { tam: 'L' })}</div>
+        <div class="ed-centro">
+          <p class="ed-saga versalita">${f.saga} · ${I.ROMANOS[f.sagaN]}</p>
+          <h1 class="ed-titulo">${lf.t}</h1>
+          <p class="ed-autor">${lf.a}</p>
+          <p class="ed-meta versalita">${f.editorial} · ${f.edicion} · ${lf.p} págs.</p>
+          <p class="ed-generos">${f.generos.join(' · ')}</p>
+        </div>
+        <div class="ed-estados">
+          ${['leyendo', 'pendiente', 'leido', 'abandonado']
+            .map((e) => `<span class="${e === f.estado ? 'activo' : ''}">${I.estados[e]}</span>`)
+            .join('')}
+        </div>
+
+        <h3 class="ed-sec versalita"><span>Tu puntuación</span><em>arrastra para subrayar</em></h3>
+        <div class="ed-puntua"><span data-puntuacion="subrayado" data-valor="${f.nota}" data-interactivo></span></div>
+
+        <h3 class="ed-sec versalita"><span>Lecturas</span><em>leído dos veces</em></h3>
+        <ol class="ed-lecturas">
+          ${f.lecturas
+            .map((l) => `<li><em>${I.ROMANOS[l.n]}.</em><span>${l.inicio} — ${l.fin}</span><small>${l.dias} días</small></li>`)
+            .join('')}
+        </ol>
+        <span class="ed-anadir">+ Empezar una relectura</span>
+
+        <h3 class="ed-sec versalita"><span>Notas</span><em>solo tú las ves</em></h3>
+        <p class="ed-nota">${f.notas}</p>
+
+        <h3 class="ed-sec versalita"><span>Sinopsis</span></h3>
+        <p class="ed-sinopsis">${f.sinopsis}</p>
+        <p class="ed-fuente versalita">Sinopsis de Google Books · Edición en español</p>
+      </div>`
+
+      const r = I.resumen
+      const exportacion = `<div class="ex-ed">
+        <div class="ex-ed-top versalita"><span>Anuario de lecturas</span><span>N.º ${r.anio}</span></div>
+        <div class="ex-ed-mancheta">Incipit</div>
+        <div class="ex-ed-regla"></div>
+        <div class="ex-ed-titular"><b>${r.libros}</b><span class="versalita">libros<br>leídos<br>en ${r.anio}</span></div>
+        <p class="ex-ed-sub">${I.num(r.paginas)} páginas, ${r.paises} países y un favorito indiscutible: <em>${L(r.favorito).t}</em>.</p>
+        <div class="ex-ed-datos">
+          <div><span class="versalita">El más largo</span><p><em>${L(r.masLargo).t}</em></p></div>
+          <div><span class="versalita">El más rápido</span><p><em>${L(r.masRapido.id).t}</em>, en ${r.masRapido.dias} días</p></div>
+          <div><span class="versalita">Mes más lector</span><p>${r.mesTop[0].toUpperCase() + r.mesTop.slice(1)}</p></div>
+        </div>
+        <div class="ex-ed-mosaico">${I.anio.map(({ id }) => I.portada(id)).join('')}</div>
+        <div class="ex-ed-pie versalita"><span>${r.paginasDia} págs. al día</span><span>Media ${r.media}</span><span>${r.relecturas} relecturas</span></div>
+      </div>`
+
+      document.getElementById('cab').outerHTML = I.cabecera(
+        'a-editorial.html',
+        'Dirección A',
+        'Editorial',
+        'Como una revista literaria: serif con mucho carácter, filetes finos, versalitas y un solo color, el rojo de imprenta. Las portadas mandan y el texto se lee como en papel. Puntuación con «subrayado».',
+      )
+      document.querySelector('.telefonos').innerHTML =
+        I.telefono(biblioteca, {
+          titulo: 'Biblioteca',
+          nota: 'Lo que lees ahora, tu año y un índice de estantes con puntos guía.',
+          extra: tabs,
+        }) +
+        I.telefono(ficha, {
+          titulo: 'Ficha del libro',
+          nota: 'Haz scroll dentro del teléfono. La puntuación se arrastra.',
+        }) +
+        I.historia(exportacion, {
+          titulo: 'Exportación · Tu año',
+          nota: 'Portada de «anuario», a toda tinta.',
+        })
+      I.iniciarPuntuaciones()
+    </script>
+  </body>
+</html>
