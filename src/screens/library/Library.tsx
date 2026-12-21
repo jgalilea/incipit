@@ -16,9 +16,7 @@ import { FinishedRow, ReadingRow } from './ReadingRow'
 export function readInYear(books: Book[], readings: Map<string, Reading[]>, year: number): { book: Book; end: string }[] {
   const out: { book: Book; end: string }[] = []
   for (const book of books) {
-    const ends = (readings.get(book.id) ?? [])
-      .filter((r) => r.result === 'finished' && r.end && yearOf(r.end) === year)
-      .map((r) => r.end!)
+    const ends = (readings.get(book.id) ?? []).filter((r) => r.result === 'finished' && r.end && yearOf(r.end) === year).map((r) => r.end!)
     if (ends.length) out.push({ book, end: ends.sort().at(-1)! })
   }
   return out.sort((a, b) => a.end.localeCompare(b.end))
@@ -92,58 +90,62 @@ export function Library() {
           </div>
         </section>
       ) : (
-        <>
-          <Section n={1} title={t.library.reading} />
-          {reading.length === 0 && <p className="empty">{t.library.notReading}</p>}
-          {reading.map((b) =>
-            finished.includes(b.id) ? (
-              <FinishedRow key={b.id} book={b} onDone={() => setFinished((f) => f.filter((x) => x !== b.id))} />
-            ) : (
-              <ReadingRow
-                key={b.id}
-                book={b}
-                reading={openReading(readings.get(b.id) ?? [])}
-                defaultUnit={settings.defaultUnit}
-                editing={editing === b.id}
-                onEdit={(open) => setEditing(open ? b.id : null)}
-                onFinished={() => setFinished((f) => [...f, b.id])}
-              />
-            ),
-          )}
+        <div className="library-cols">
+          <div className="library-main">
+            <Section n={1} title={t.library.reading} />
+            {reading.length === 0 && <p className="empty">{t.library.notReading}</p>}
+            {reading.map((b) =>
+              finished.includes(b.id) ? (
+                <FinishedRow key={b.id} book={b} onDone={() => setFinished((f) => f.filter((x) => x !== b.id))} />
+              ) : (
+                <ReadingRow
+                  key={b.id}
+                  book={b}
+                  reading={openReading(readings.get(b.id) ?? [])}
+                  defaultUnit={settings.defaultUnit}
+                  editing={editing === b.id}
+                  onEdit={(open) => setEditing(open ? b.id : null)}
+                  onFinished={() => setFinished((f) => [...f, b.id])}
+                />
+              ),
+            )}
 
-          <Section n={2} title={t.library.shelves} aside={books.length.toLocaleString('es-ES')} />
-          <ul className="shelves">
-            {STATUSES.map((s) => (
-              <li key={s}>
-                <Link to={{ name: 'shelf', status: s }} className={`shelf-row${s === 'reading' ? ' active' : ''}`}>
-                  <i>
-                    <Icon name={s} size={17} />
-                  </i>
-                  <span>{STATUS_PLURAL[s]}</span>
-                  <b className="num">{counts[s].toLocaleString('es-ES')}</b>
-                  <span className="chev">
-                    <Icon name="chevron" size={14} />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          <Section n={3} title={t.library.readIn(year)} aside={thisYear.length} />
-          {thisYear.length === 0 ? (
-            <p className="empty">{t.library.noneThisYear}</p>
-          ) : (
-            <ul className="cover-grid">
-              {thisYear.map(({ book }) => (
-                <li key={book.id}>
-                  <Link to={{ name: 'book', id: book.id }} aria-label={book.title}>
-                    <Cover book={book} />
+            <Section n={2} title={t.library.shelves} aside={books.length.toLocaleString('es-ES')} />
+            <ul className="shelves">
+              {STATUSES.map((s) => (
+                <li key={s}>
+                  <Link to={{ name: 'shelf', status: s }} className={`shelf-row${s === 'reading' ? ' active' : ''}`}>
+                    <i>
+                      <Icon name={s} size={17} />
+                    </i>
+                    <span>{STATUS_PLURAL[s]}</span>
+                    <b className="num">{counts[s].toLocaleString('es-ES')}</b>
+                    <span className="chev">
+                      <Icon name="chevron" size={14} />
+                    </span>
                   </Link>
                 </li>
               ))}
             </ul>
-          )}
-        </>
+          </div>
+
+          <div className="library-side">
+            <Section n={3} title={t.library.readIn(year)} aside={thisYear.length} />
+            {thisYear.length === 0 ? (
+              <p className="empty">{t.library.noneThisYear}</p>
+            ) : (
+              <ul className="cover-grid">
+                {thisYear.map(({ book }) => (
+                  <li key={book.id}>
+                    <Link to={{ name: 'book', id: book.id }} aria-label={book.title}>
+                      <Cover book={book} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
       )}
     </main>
   )

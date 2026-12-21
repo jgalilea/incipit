@@ -28,38 +28,59 @@ async function populate(page: Page) {
   await page.goto('/')
 }
 
-for (const scheme of ['light', 'dark'] as const) {
-  test(`capturas en ${scheme === 'light' ? 'claro' : 'oscuro'}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme })
-    await populate(page)
-    const s = (name: string) => page.screenshot({ path: `${DIR}/${name}-${scheme}.png`, fullPage: true })
+for (const [device, viewport] of [
+  ['movil', null],
+  ['escritorio', { width: 1440, height: 900 }],
+] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`capturas en ${device}, ${scheme === 'light' ? 'claro' : 'oscuro'}`, async ({ browser }) => {
+      const context = await browser.newContext(
+        viewport
+          ? { viewport, locale: 'es-ES', timezoneId: 'Europe/Madrid', serviceWorkers: 'block' }
+          : {
+              ...(await import('@playwright/test')).devices['Pixel 7'],
+              locale: 'es-ES',
+              timezoneId: 'Europe/Madrid',
+              serviceWorkers: 'block',
+            },
+      )
+      const page = await context.newPage()
+      await page.emulateMedia({ colorScheme: scheme })
+      await populate(page)
+      const s = (name: string) => page.screenshot({ path: `${DIR}/${device}-${name}-${scheme}.png`, fullPage: !viewport })
 
-    await page.locator('.now-row').first().getByRole('button', { name: /Anotar|Actualizar/ }).click()
-    await page.getByRole('spinbutton').fill('62')
-    await page.waitForTimeout(600)
-    await s('biblioteca-editor')
-    await page.getByRole('button', { name: 'Listo' }).click()
-    await page.waitForTimeout(300)
-    await s('biblioteca')
+      await page
+        .locator('.now-row')
+        .first()
+        .getByRole('button', { name: /Anotar|Actualizar/ })
+        .click()
+      await page.getByRole('spinbutton').fill('62')
+      await page.waitForTimeout(600)
+      await s('biblioteca-editor')
+      await page.getByRole('button', { name: 'Listo' }).click()
+      await page.waitForTimeout(300)
+      await s('biblioteca')
 
-    await page.getByRole('link', { name: /Leídos/ }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Leídos' })).toBeVisible()
-    await s('estante')
-    await page.getByRole('link', { name: /La sombra del viento/ }).click()
-    await expect(page.getByText(/Barcelona, 1945/)).toBeVisible()
-    await s('ficha')
+      await page.getByRole('link', { name: /Leídos/ }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Leídos' })).toBeVisible()
+      await s('estante')
+      await page.getByRole('link', { name: /La sombra del viento/ }).click()
+      await expect(page.getByText(/Barcelona, 1945/)).toBeVisible()
+      await s('ficha')
 
-    await page.getByRole('link', { name: 'Buscar' }).click()
-    await page.getByRole('searchbox').fill('dune')
-    await page.getByRole('button', { name: /Dune/ }).click()
-    await page.waitForTimeout(200)
-    await s('buscar')
+      await page.getByRole('link', { name: 'Buscar' }).click()
+      await page.getByRole('searchbox').fill('nada laforet')
+      await page.getByRole('button', { name: /^Nada/ }).click()
+      await expect(page.getByText('Destino, 2020')).toBeVisible()
+      await s('buscar')
 
-    await page.goto('/ajustes')
-    await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeVisible()
-    await s('ajustes')
-    await page.getByRole('link', { name: 'Resumen' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible()
-    await s('resumen')
-  })
+      await page.goto('/ajustes')
+      await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeVisible()
+      await s('ajustes')
+      await page.getByRole('link', { name: 'Resumen' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible()
+      await s('resumen')
+      await context.close()
+    })
+  }
 }

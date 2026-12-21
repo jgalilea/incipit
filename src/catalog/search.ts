@@ -59,10 +59,11 @@ export async function resolveWork(workId: string, language: Book['language'] = '
 }
 
 /**
- * Añade un libro elegido en la búsqueda. Aparece al momento con los datos del
- * resultado; la edición principal se busca después (si falla, se queda así).
+ * Añade un libro elegido en la búsqueda. Aparece al momento; si la ficha
+ * previa ya trajo la edición principal, se aplica en el acto, y si no, se
+ * busca después (si falla, se queda con los datos del resultado).
  */
-export async function addFromSearch(hit: SearchHit, status: Status, today: IsoDate): Promise<Book> {
+export async function addFromSearch(hit: SearchHit, status: Status, today: IsoDate, resolved?: MatchResult | null): Promise<Book> {
   const existing = (await db.books.where('workId').equals(hit.workId).toArray()).find((b) => !b.deleted)
   if (existing) return existing
   const book = await addBook(
@@ -70,6 +71,10 @@ export async function addFromSearch(hit: SearchHit, status: Status, today: IsoDa
     status,
     today,
   )
+  if (resolved) {
+    await applyMatch(book.id, resolved, { reviewed: true })
+    return (await db.books.get(book.id)) ?? book
+  }
   void resolveWork(hit.workId)
     .then((m) => m && applyMatch(book.id, m, { reviewed: true }))
     .catch(() => undefined)

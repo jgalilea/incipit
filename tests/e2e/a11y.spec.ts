@@ -60,3 +60,27 @@ for (const scheme of ['light', 'dark'] as const) {
     })
   }
 }
+
+test.describe('escritorio', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false })
+  test('biblioteca, ficha y ficha previa de búsqueda', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-21T10:00:00+01:00'))
+    await mockOpenLibrary(page)
+    await page.goto('/importar')
+    await page.getByLabel('Elegir el CSV de Goodreads').setInputFiles(CSV)
+    await page.getByRole('button', { name: /Importar/ }).click()
+    await expect(page.getByRole('heading', { name: /Importación/ })).toBeVisible({ timeout: 15_000 })
+    await page.goto('/')
+    await expect(page.locator('.now-row')).toBeVisible()
+    await check(page, 'biblioteca (escritorio)')
+    await page.goto('/estante/leidos')
+    await page.getByRole('link', { name: /La sombra del viento/ }).click()
+    await expect(page.getByText(/Barcelona, 1945/)).toBeVisible()
+    await check(page, 'ficha (escritorio)')
+    await page.goto('/buscar')
+    await page.getByRole('searchbox').fill('nada laforet')
+    await page.getByRole('button', { name: /^Nada/ }).click()
+    await expect(page.locator('.hit-preview')).toContainText('Destino, 2020')
+    await check(page, 'buscar con ficha previa (escritorio)')
+  })
+})

@@ -149,5 +149,12 @@ Detalles de implementación que no cambian ninguna decisión anterior. Se pueden
 - **Estantes:** la puntuación se muestra con la cifra subrayada en el color de acento (el subrayado en miniatura no se
   entendía).
 - **Presupuesto de JS al arrancar: 120 KB gzip** (decidido con el usuario; el plan decía 100). La build falla si se pasa.
+- **Escritorio** (desde 900 px): la barra de pestañas pasa a una columna fija a la izquierda; la Biblioteca va en dos
+  columnas (leyendo y estantes / leídos del año), la Ficha con la portada y los datos fijos a la izquierda, y los estantes
+  en dos columnas. El móvil sigue siendo la referencia.
+- **Buscar:** tocar un resultado abre una ficha previa (portada y datos de la edición que se guardará, páginas, primera
+  publicación, número de ediciones y sinopsis) antes de los botones para añadir.
+- **Velocidad:** los datos de la biblioteca se cargan una vez y quedan en vivo, y las pantallas se precargan cuando la app
+  está quieta. Cambiar de pantalla tarda 50-100 ms con la CPU de un móvil medio (antes, ~850 ms la primera vez).
 - **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en
   cada build en `dist/_headers`.

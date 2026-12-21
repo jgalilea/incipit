@@ -3,7 +3,9 @@ import { CatalogError } from '../../catalog/openLibrary'
 import { addFromSearch, search, type SearchHit } from '../../catalog/search'
 import { useBooks } from '../../db/hooks'
 import { today } from '../../lib/dates'
-import { STATUSES, type Status } from '../../lib/model'
+import type { Status } from '../../lib/model'
+import type { MatchResult } from '../../catalog/match'
+import { HitPreview } from './HitPreview'
 import { navigate } from '../../router'
 import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
@@ -49,8 +51,8 @@ export function Search({ initial }: { initial?: string }) {
 
   const inLibrary = new Map((books ?? []).filter((b) => b.workId).map((b) => [b.workId!, b]))
 
-  const add = async (hit: SearchHit, status: Status) => {
-    const book = await addFromSearch(hit, status, today())
+  const add = async (hit: SearchHit, status: Status, resolved: MatchResult | null) => {
+    const book = await addFromSearch(hit, status, today(), resolved)
     setOpen(null)
     toast({ message: t.toast.added(book.title, STATUS_LABEL[status]), undo: () => navigate({ name: 'book', id: book.id }), actionLabel: t.search.open })
   }
@@ -107,18 +109,7 @@ export function Search({ initial }: { initial?: string }) {
                     {mine && <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[mine.status])}</small>}
                   </span>
                 </button>
-                {expanded && (
-                  <div className="hit-add">
-                    <span className="caps">{t.search.addAs}</span>
-                    <div className="hit-add-buttons">
-                      {STATUSES.map((s) => (
-                        <button key={s} type="button" className="btn-small" onClick={() => add(h, s)}>
-                          {STATUS_LABEL[s]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {expanded && <HitPreview hit={h} onAdd={(status, resolved) => add(h, status, resolved)} />}
               </li>
             )
           })}

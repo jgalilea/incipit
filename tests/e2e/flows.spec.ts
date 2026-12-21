@@ -169,3 +169,21 @@ test('alta manual con portada tipográfica', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Los asquerosos' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Los asquerosos (sin portada)' })).toBeVisible()
 })
+
+test('buscar: ficha previa con sinopsis y páginas antes de añadir', async ({ page }) => {
+  await setup(page)
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('nada laforet')
+  await page.getByRole('button', { name: /^Nada/ }).click()
+  const preview = page.locator('.hit-preview')
+  await expect(preview).toContainText('Andrea llega a Barcelona en 1939')
+  await expect(preview).toContainText('Destino, 2020')
+  await expect(preview).toContainText('312')
+  await expect(preview).toContainText('1945')
+  // Al añadir, la edición de la ficha previa se aplica en el acto.
+  await preview.getByRole('button', { name: 'Pendiente', exact: true }).click()
+  await page.getByRole('button', { name: 'Abrir' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Nada' })).toBeVisible()
+  await expect(page.getByText('Destino, 2020')).toBeVisible()
+  await expect(page.getByText('312', { exact: true })).toBeVisible()
+})

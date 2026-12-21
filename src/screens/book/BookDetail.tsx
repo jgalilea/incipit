@@ -73,73 +73,79 @@ export function BookDetail({ id }: { id: string }) {
     <main className="screen book">
       <Nav onEdit={() => setEditing(true)} />
       <h1 className="book-title">{book.title}</h1>
-      <div className="book-head">
-        <Cover book={book} size="L" className="book-cover" eager />
-        <dl className="book-data">
-          <div>
-            <dt className="caps">{t.book.author}</dt>
-            <dd>{book.authors.join(', ') || '—'}</dd>
+      <div className="book-layout">
+        <aside className="book-aside">
+          <div className="book-head">
+            <Cover book={book} size="L" className="book-cover" eager />
+            <dl className="book-data">
+              <div>
+                <dt className="caps">{t.book.author}</dt>
+                <dd>{book.authors.join(', ') || '—'}</dd>
+              </div>
+              {book.series && (
+                <div>
+                  <dt className="caps">{t.book.series}</dt>
+                  <dd>
+                    {book.series}
+                    {book.seriesIndex ? `, ${book.seriesIndex}` : ''}
+                  </dd>
+                </div>
+              )}
+              {(book.publisher || book.year) && (
+                <div>
+                  <dt className="caps">{t.book.edition}</dt>
+                  <dd>{[book.publisher, book.year].filter(Boolean).join(', ')}</dd>
+                </div>
+              )}
+              {book.pages && (
+                <div>
+                  <dt className="caps">{t.book.pages}</dt>
+                  <dd className="num">{book.pages.toLocaleString('es-ES')}</dd>
+                </div>
+              )}
+              {book.workId && (
+                <div>
+                  <dd>
+                    <button type="button" className="link-accent caps" aria-expanded={editions} onClick={() => setEditions(!editions)}>
+                      {t.book.changeEdition}
+                    </button>
+                    {book.editionPinned && <small className="pinned">{t.book.pinned}</small>}
+                  </dd>
+                </div>
+              )}
+            </dl>
           </div>
-          {book.series && (
-            <div>
-              <dt className="caps">{t.book.series}</dt>
-              <dd>
-                {book.series}
-                {book.seriesIndex ? `, ${book.seriesIndex}` : ''}
-              </dd>
-            </div>
-          )}
-          {(book.publisher || book.year) && (
-            <div>
-              <dt className="caps">{t.book.edition}</dt>
-              <dd>{[book.publisher, book.year].filter(Boolean).join(', ')}</dd>
-            </div>
-          )}
-          {book.pages && (
-            <div>
-              <dt className="caps">{t.book.pages}</dt>
-              <dd className="num">{book.pages.toLocaleString('es-ES')}</dd>
-            </div>
-          )}
-          {book.workId && (
-            <div>
-              <dd>
-                <button type="button" className="link-accent caps" aria-expanded={editions} onClick={() => setEditions(!editions)}>
-                  {t.book.changeEdition}
-                </button>
-                {book.editionPinned && <small className="pinned">{t.book.pinned}</small>}
-              </dd>
-            </div>
-          )}
-        </dl>
+          {editions && <EditionPicker book={book} onClose={() => setEditions(false)} />}
+        </aside>
+
+        <div className="book-main">
+          <Section n={1} title={t.book.status} as="h2" />
+          <Segmented
+            variant="wide"
+            label={t.book.status}
+            value={book.status}
+            onChange={changeStatus}
+            options={STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
+          />
+
+          <Section n={2} title={t.book.rating} aside={t.book.ratingHint} />
+          <div className="book-rating">
+            <b className="book-rating-n num" aria-hidden="true">
+              {book.rating || '–'}
+            </b>
+            <Rating value={book.rating} removable onChange={(v) => void updateBook(book.id, { rating: v })} />
+          </div>
+
+          <Section n={3} title={t.book.readings} aside={readings.length} />
+          <Readings book={book} readings={readings} />
+
+          <Section n={4} title={t.book.notes} aside={t.book.private} />
+          <Notes book={book} />
+
+          <Section n={5} title={t.book.synopsis} />
+          <Synopsis workId={book.workId} />
+        </div>
       </div>
-      {editions && <EditionPicker book={book} onClose={() => setEditions(false)} />}
-
-      <Section n={1} title={t.book.status} as="h2" />
-      <Segmented
-        variant="wide"
-        label={t.book.status}
-        value={book.status}
-        onChange={changeStatus}
-        options={STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
-      />
-
-      <Section n={2} title={t.book.rating} aside={t.book.ratingHint} />
-      <div className="book-rating">
-        <b className="book-rating-n num" aria-hidden="true">
-          {book.rating || '–'}
-        </b>
-        <Rating value={book.rating} removable onChange={(v) => void updateBook(book.id, { rating: v })} />
-      </div>
-
-      <Section n={3} title={t.book.readings} aside={readings.length} />
-      <Readings book={book} readings={readings} />
-
-      <Section n={4} title={t.book.notes} aside={t.book.private} />
-      <Notes book={book} />
-
-      <Section n={5} title={t.book.synopsis} />
-      <Synopsis workId={book.workId} />
     </main>
   )
 }

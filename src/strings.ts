@@ -157,6 +157,13 @@ export const t = {
     manualHint: '¿No lo encuentras? Puedes añadirlo a mano.',
     hint: 'El catálogo es Open Library, con preferencia por las ediciones en español.',
     editions: (x: number) => plural(x, 'edición', 'ediciones'),
+    preview: {
+      editionTitle: 'Título de la edición',
+      firstPublished: 'Primera publicación',
+      editions: 'Ediciones',
+      loading: 'Buscando…',
+      noSpanish: 'Sin edición en español',
+    },
   },
 
   settings: {

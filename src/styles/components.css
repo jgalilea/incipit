@@ -1009,8 +1009,32 @@
   color: var(--ink-3);
 }
 
+.hit-preview {
+  padding: 4px 0 16px;
+  border-top: 2px solid var(--rule);
+}
+
+.hit-preview-head {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 14px;
+  padding-top: 12px;
+}
+
+.hit-preview-synopsis {
+  margin-top: 14px;
+}
+
+.hit-preview-synopsis > .caps {
+  margin-bottom: 6px;
+}
+
+.hit-preview .prose {
+  font-size: 14.5px;
+}
+
 .hit-add {
-  padding: 0 0 14px 60px;
+  margin-top: 16px;
 }
 
 .hit-add .caps {
@@ -1407,4 +1431,163 @@
 
 .tabbar a[aria-current='page']::before {
   background: var(--accent);
+}
+
+/* ----------------------------------------------------------- escritorio
+ * Mobile first: todo lo anterior es el móvil. Desde 900 px, la barra de
+ * pestañas pasa a una columna fija a la izquierda y las pantallas aprovechan
+ * el ancho con dos columnas.
+ */
+@media (min-width: 900px) {
+  :root {
+    --rail: 220px;
+  }
+
+  .tabbar {
+    inset: 0 auto 0 0;
+    width: var(--rail);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 96px 28px 28px;
+    border-top: 0;
+    border-right: 2px solid var(--rule);
+  }
+
+  .tabbar a {
+    height: 48px;
+    padding-bottom: 0;
+    font-size: 12px;
+  }
+
+  .main {
+    max-width: 1180px;
+    margin: 0 auto 0 var(--rail);
+  }
+
+  @media (min-width: 1400px) {
+    .main {
+      margin-left: calc(var(--rail) + (100vw - var(--rail) - 1180px) / 2);
+    }
+  }
+
+  .screen {
+    padding: 40px 56px 80px;
+  }
+
+  .page-title,
+  .book-title {
+    font-size: 64px;
+    margin-top: 24px;
+  }
+
+  .top h1 {
+    font-size: 40px;
+  }
+
+  .toast-region {
+    left: var(--rail);
+    bottom: 24px;
+  }
+
+  /* Biblioteca: leyendo y estantes a la izquierda, leídos del año a la derecha */
+  .library-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 56px;
+  }
+
+  .library-cols .section:first-child {
+    margin-top: 18px;
+    border-top-width: 2px;
+  }
+
+  .library-side .cover-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  /* Ficha: portada y datos fijos a la izquierda, el resto a la derecha */
+  .book-layout {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 56px;
+    align-items: start;
+  }
+
+  .book-aside {
+    position: sticky;
+    top: 32px;
+  }
+
+  .book-head {
+    grid-template-columns: 1fr;
+  }
+
+  .book-cover {
+    width: 100%;
+  }
+
+  .book-main > .section:first-child {
+    margin-top: 0;
+    border-top-width: 2px;
+  }
+
+  /* Estante: dos columnas */
+  .book-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+
+  .shelf-tools input {
+    flex: 0 1 420px;
+  }
+
+  /* Buscar: la ficha previa a lo ancho */
+  .search-form,
+  .search-status,
+  .hits,
+  .manual-hint {
+    max-width: 820px;
+  }
+
+  .hit-preview {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    column-gap: 32px;
+  }
+
+  .hit-preview-head {
+    grid-template-columns: 110px 1fr;
+  }
+
+  .hit-preview-synopsis {
+    margin-top: 12px;
+  }
+
+  .hit-preview .hit-add {
+    grid-column: 1 / -1;
+  }
+
+  /* Pantallas de texto y formularios: ancho de lectura */
+  .settings > *,
+  .book-form,
+  .review-list,
+  .switch-list,
+  .check-list,
+  .steps,
+  .lead,
+  .note,
+  .facts {
+    max-width: 720px;
+  }
+
+  .accents {
+    grid-template-columns: repeat(8, 1fr);
+  }
+
+  .summary .cover-grid {
+    grid-template-columns: repeat(8, 1fr);
+  }
 }
