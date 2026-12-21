@@ -25,7 +25,7 @@ function installedChromium(): string | undefined {
   return undefined
 }
 
-const PORT = 4321
+const PORT = 4818
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -37,6 +37,9 @@ export default defineConfig({
     locale: 'es-ES',
     timezoneId: 'Europe/Madrid',
     trace: 'retain-on-failure',
+    // El service worker pediría las portadas por su cuenta, fuera del Open Library
+    // simulado. Solo lo usa la prueba sin conexión.
+    serviceWorkers: 'block',
     launchOptions: { executablePath: installedChromium() },
   },
   projects: [
@@ -45,6 +48,6 @@ export default defineConfig({
   webServer: {
     command: `npx vite preview --port ${PORT} --strictPort`,
     port: PORT,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
   },
 })

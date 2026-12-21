@@ -23,7 +23,7 @@ export class IncipitDB extends Dexie {
     // v1 (21-12-2026): esquema inicial de la 2.0.
     // Solo se indexa lo que se consulta; el resto de campos se guarda igual.
     this.version(1).stores({
-      books: 'id, status, workId, goodreadsId, updatedAt, deleted, match.state',
+      books: 'id, status, workId, *goodreadsIds, updatedAt, deleted, match.state',
       readings: 'id, bookId, end, updatedAt, deleted',
       settings: 'id, updatedAt',
       works: 'id',

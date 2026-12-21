@@ -1,0 +1,77 @@
+/**
+ * Búsqueda para la interfaz y alta de un libro desde el catálogo.
+ */
+import { addBook } from '../db/repo'
+import { db } from '../db/db'
+import type { Book, IsoDate, Status } from '../lib/model'
+import { applyMatch } from './apply'
+import { checkCover } from './covers'
+import { originalLanguage, pickMainEdition } from './edition'
+import type { MatchResult } from './match'
+import { getAuthor, getEditions, getWork, idOf, searchWorks, type FetchOptions, type OLSearchDoc } from './openLibrary'
+import { cleanTitle, splitTitle } from './text'
+
+export interface SearchHit {
+  workId: string
+  title: string
+  authors: string[]
+  year?: number
+  coverId?: number
+  editions: number
+  isbn?: string
+}
+
+/** Un resultado de búsqueda, con el título y la portada de su edición en español si la hay. */
+export function toHit(d: OLSearchDoc): SearchHit {
+  const es = d.editions?.docs?.[0]
+  return {
+    workId: idOf(d.key),
+    title: splitTitle(cleanTitle(es?.title ?? d.title)).title || d.title,
+    authors: d.author_name ?? [],
+    year: d.first_publish_year,
+    coverId: es?.cover_i ?? d.cover_i,
+    editions: d.edition_count ?? 0,
+    isbn: es?.isbn?.find((i) => i.length === 13) ?? es?.isbn?.[0],
+  }
+}
+
+export async function search(q: string, opts: FetchOptions & { offset?: number } = {}) {
+  const { total, docs } = await searchWorks(q, { ...opts, limit: 20 })
+  return { total, hits: docs.map(toHit) }
+}
+
+/** Busca la obra completa y su edición principal (para añadir o para cambiar el emparejamiento). */
+export async function resolveWork(workId: string, language: Book['language'] = 'es', opts: FetchOptions = {}): Promise<MatchResult | null> {
+  const o = { persist: true, ...opts }
+  const work = await getWork(workId, o)
+  if (!work) return null
+  const keys = (work.authors ?? []).map((a) => a.author?.key).filter((k): k is string => !!k).slice(0, 3)
+  const authors = (await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null)))).map((a) => a?.name).filter((n): n is string => !!n)
+  const editions = await getEditions(workId, o)
+  const original = originalLanguage(editions)
+  let main = await pickMainEdition(editions, language === 'original' ? (original ?? 'eng') : 'spa', checkCover)
+  let fellBackToOriginal = false
+  if (!main && language === 'es' && original) {
+    main = await pickMainEdition(editions, original, checkCover)
+    fellBackToOriginal = !!main
+  }
+  return { found: true, workId, work, authors, via: 'search', confidence: 'high', main, language: undefined, fellBackToOriginal, editions }
+}
+
+/**
+ * Añade un libro elegido en la búsqueda. Aparece al momento con los datos del
+ * resultado; la edición principal se busca después (si falla, se queda así).
+ */
+export async function addFromSearch(hit: SearchHit, status: Status, today: IsoDate): Promise<Book> {
+  const existing = (await db.books.where('workId').equals(hit.workId).toArray()).find((b) => !b.deleted)
+  if (existing) return existing
+  const book = await addBook(
+    { title: hit.title, authors: hit.authors, coverId: hit.coverId, isbn: hit.isbn, originalYear: hit.year, workId: hit.workId, source: 'search' },
+    status,
+    today,
+  )
+  void resolveWork(hit.workId)
+    .then((m) => m && applyMatch(book.id, m, { reviewed: true }))
+    .catch(() => undefined)
+  return book
+}

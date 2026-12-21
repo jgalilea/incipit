@@ -26,14 +26,19 @@ type NewId = () => string
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** Orden cronológico: por inicio o, si no se sabe, por fin. Las abiertas sin fecha, al final. */
+/**
+ * Orden cronológico: por inicio o, si no se sabe, por fin. Las terminadas sin
+ * ninguna fecha (relecturas importadas de Goodreads) van primero, y la abierta
+ * sin fecha, al final.
+ */
 export function sortReadings(readings: Reading[]): Reading[] {
-  const key = (r: Reading) => r.start ?? r.end ?? '9999-99-99'
+  const key = (r: Reading) => r.start ?? r.end ?? (r.result === 'ongoing' ? '9999-99-99' : '0000-00-00')
   return [...readings].sort((a, b) => key(a).localeCompare(key(b)))
 }
 
+/** La lectura en curso. Se reconoce por el resultado: una terminada puede no tener fecha de fin. */
 export function openReading(readings: Reading[]): Reading | undefined {
-  return readings.find((r) => r.end === null)
+  return readings.find((r) => r.result === 'ongoing')
 }
 
 export function lastReading(readings: Reading[]): Reading | undefined {
@@ -144,11 +149,13 @@ export function editReading(
   const end = patch.end !== undefined ? patch.end : r.end
   if ((start && start > today) || (end && end > today)) return { error: 'future' }
   if (start && end && end < start) return { error: 'endBeforeStart' }
-  if (end === null && list.some((x) => x !== r && x.end === null)) return { error: 'otherOpen' }
+  // Vaciar el fin reabre la lectura (como en el boceto): solo si no hay otra abierta.
+  const reopens = patch.end === null && r.result !== 'ongoing'
+  if (reopens && list.some((x) => x !== r && x.result === 'ongoing')) return { error: 'otherOpen' }
   r.start = start
   r.end = end
-  if (end === null) r.result = 'ongoing'
-  else if (r.result === 'ongoing') r.result = 'finished'
+  if (reopens) r.result = 'ongoing'
+  else if (end && r.result === 'ongoing') r.result = 'finished'
   const sorted = sortReadings(list)
   return { status: deduceStatus(current, sorted), readings: sorted, message: 'Fechas actualizadas' }
 }

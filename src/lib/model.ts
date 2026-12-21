@@ -36,10 +36,13 @@ export interface MatchInfo {
   state: 'pending' | 'matched' | 'notFound' | 'error'
   confidence?: MatchConfidence
   /** Cómo se encontró la obra: por ISBN o por búsqueda de título y autor. */
-  via?: 'isbn' | 'search'
+  via?: 'isbn' | 'search' | 'known'
   /** El usuario ya lo revisó (o lo eligió a mano): no vuelve a «Revisar». */
   reviewed?: boolean
   attempts?: number
+  /** Título y autor tal como venían de Goodreads (para revisar el emparejamiento). */
+  sourceTitle?: string
+  sourceAuthor?: string
 }
 
 export interface Book extends Syncable {
@@ -81,7 +84,8 @@ export interface Book extends Syncable {
   addedAt: IsoDate
 
   source: BookSource
-  goodreadsId?: string
+  /** Ids de Goodreads (varios si se fundieron entradas de la misma obra). Reimportar no duplica. */
+  goodreadsIds?: string[]
   /** Formato en Goodreads (sirve para saber si era un ebook). */
   goodreadsFormat?: string
   match?: MatchInfo
@@ -99,7 +103,9 @@ export interface ProgressMark {
 export interface Reading extends Syncable {
   bookId: string
   start: IsoDate | null
+  /** null en la lectura en curso, y también en las terminadas de fecha desconocida (importadas). */
   end: IsoDate | null
+  /** La lectura abierta es la de resultado 'ongoing' (solo puede haber una). */
   result: ReadingResult
   /** Historial de progreso (una marca por día como mucho). La última es la actual. */
   progress: ProgressMark[]

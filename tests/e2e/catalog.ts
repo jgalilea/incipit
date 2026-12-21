@@ -1,0 +1,163 @@
+/**
+ * Open Library simulado para las pruebas: un catálogo pequeño y fijo, con
+ * las trampas que se vieron en la prueba real (edición en catalán con ISBN
+ * 978-84, autoedición «Spanish Edition» de CreateSpace, edición ilustrada,
+ * ediciones en inglés). Las portadas son SVG generados (2:3).
+ */
+import type { Page, Route } from '@playwright/test'
+
+interface Ed {
+  key: string
+  title: string
+  publishers: string[]
+  publish_date: string
+  isbn_13?: string[]
+  number_of_pages?: number
+  covers?: number[]
+  languages?: { key: string }[]
+  physical_format?: string
+}
+
+interface W {
+  id: string
+  title: string
+  author: { key: string; name: string; alternate_names?: string[] }
+  year: number
+  description: string
+  editions: Ed[]
+}
+
+const ed = (n: number, e: Omit<Ed, 'key'>): Ed => ({ key: `/books/OL${n}M`, ...e })
+
+export const WORKS: W[] = [
+  {
+    id: 'OL1W',
+    title: 'La sombra del viento',
+    author: { key: '/authors/OL1A', name: 'Carlos Ruiz Zafón' },
+    year: 2001,
+    description: 'Barcelona, 1945. Una madrugada, el librero Sempere lleva a su hijo Daniel al Cementerio de los Libros Olvidados.',
+    editions: [
+      ed(11, { title: 'La sombra del viento', publishers: ['Planeta'], publish_date: '2016', isbn_13: ['9788408163435'], number_of_pages: 576, covers: [1001], physical_format: 'Tapa blanda' }),
+      ed(12, { title: "L'ombra del vent", publishers: ['Columna'], publish_date: '2017', isbn_13: ['9788466422000'], number_of_pages: 560, covers: [1002] }),
+      ed(13, { title: 'The Shadow of the Wind', publishers: ['Penguin'], publish_date: '2005', isbn_13: ['9780143034902'], number_of_pages: 487, covers: [1003], languages: [{ key: '/languages/eng' }] }),
+      ed(14, { title: 'La sombra del viento (Spanish Edition)', publishers: ['CreateSpace Independent Publishing'], publish_date: '2019', isbn_13: ['9781234567897'], number_of_pages: 600, covers: [1004], languages: [{ key: '/languages/spa' }] }),
+    ],
+  },
+  {
+    id: 'OL2W',
+    title: 'Dune',
+    author: { key: '/authors/OL2A', name: 'Frank Herbert' },
+    year: 1965,
+    description: 'Arrakis, el planeta desierto.',
+    editions: [
+      ed(21, { title: 'Dune', publishers: ['Debolsillo'], publish_date: '2019', isbn_13: ['9788466353779'], number_of_pages: 784, covers: [2001], physical_format: 'Tapa blanda' }),
+      ed(22, { title: 'Dune (edición ilustrada)', publishers: ['Nova'], publish_date: '2021', isbn_13: ['9788418037009'], number_of_pages: 800, covers: [2002], physical_format: 'Tapa dura' }),
+      ed(23, { title: 'Dune', publishers: ['Ace'], publish_date: '1990', isbn_13: ['9780441172719'], number_of_pages: 535, covers: [2003], languages: [{ key: '/languages/eng' }] }),
+    ],
+  },
+  {
+    id: 'OL3W',
+    title: 'Pedro Páramo',
+    author: { key: '/authors/OL3A', name: 'Juan Rulfo' },
+    year: 1955,
+    description: 'Vine a Comala porque me dijeron que acá vivía mi padre.',
+    editions: [
+      ed(31, { title: 'Pedro Páramo', publishers: ['Cátedra'], publish_date: '2015', isbn_13: ['9788437604183'], number_of_pages: 130, covers: [3001] }),
+    ],
+  },
+  {
+    id: 'OL4W',
+    title: 'Project Hail Mary',
+    author: { key: '/authors/OL4A', name: 'Andy Weir' },
+    year: 2021,
+    description: 'Ryland Grace despierta solo en una nave.',
+    editions: [
+      ed(41, { title: 'Project Hail Mary', publishers: ['Ballantine'], publish_date: '2021', isbn_13: ['9780593135204'], number_of_pages: 496, covers: [4001], languages: [{ key: '/languages/eng' }] }),
+      ed(42, { title: 'Proyecto Hail Mary', publishers: ['Nova'], publish_date: '2021', isbn_13: ['9788418037122'], number_of_pages: 512, covers: [4002] }),
+    ],
+  },
+]
+
+const COLORS = ['#2347ff', '#e3260f', '#00875a', '#6b3cf5', '#ff6b1a', '#111111']
+
+function coverSvg(id: number): string {
+  const w = WORKS.find((x) => x.editions.some((e) => e.covers?.includes(id)))
+  const e = w?.editions.find((x) => x.covers?.includes(id))
+  const color = COLORS[id % COLORS.length]
+  const title = (e?.title ?? 'Libro').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="270" viewBox="0 0 180 270"><rect width="180" height="270" fill="${color}"/><text x="14" y="40" fill="#fff" font-family="sans-serif" font-size="18" font-weight="700">${title.slice(0, 16)}</text><text x="14" y="250" fill="#fff" font-family="sans-serif" font-size="11">${w?.author.name ?? ''}</text></svg>`
+}
+
+const json = (route: Route, body: unknown, status = 200) =>
+  route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) })
+
+const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+export interface CatalogLog {
+  urls: string[]
+}
+
+/** Intercepta Open Library y sus portadas. Devuelve el registro de peticiones. */
+export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
+  const log: CatalogLog = { urls: [] }
+  await page.route('https://covers.openlibrary.org/**', (route) => {
+    const id = Number(route.request().url().match(/\/b\/id\/(\d+)-/)?.[1])
+    return route.fulfill({ status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: coverSvg(id) })
+  })
+  await page.route('https://openlibrary.org/**', (route) => {
+    const url = new URL(route.request().url())
+    log.urls.push(url.pathname + url.search)
+    const p = url.pathname
+    if (p === '/search.json') {
+      const q = norm(url.searchParams.get('q') ?? '')
+      const hits = WORKS.filter((w) => {
+        const words = q.split(/\s+/).filter((x) => x.length > 2)
+        const hay = norm(`${w.title} ${w.author.name} ${w.editions.map((e) => `${e.title} ${e.isbn_13?.join(' ')}`).join(' ')}`)
+        return words.length > 0 && words.every((x) => hay.includes(x.replace(/^isbn/, '')))
+      })
+      return json(route, {
+        numFound: hits.length,
+        docs: hits.map((w) => {
+          const es = w.editions.find((e) => /^97884/.test(e.isbn_13?.[0] ?? '') && !/Columna/.test(e.publishers[0]!)) ?? w.editions[0]!
+          return {
+            key: `/works/${w.id}`,
+            title: w.title,
+            author_name: [w.author.name],
+            author_key: [w.author.key.replace('/authors/', '')],
+            first_publish_year: w.year,
+            edition_count: w.editions.length,
+            cover_i: w.editions[0]!.covers?.[0],
+            editions: { numFound: 1, docs: [{ key: es.key, title: es.title, cover_i: es.covers?.[0], isbn: es.isbn_13, publisher: es.publishers, language: ['spa'] }] },
+          }
+        }),
+      })
+    }
+    let m = p.match(/^\/works\/(OL\d+W)\/editions\.json$/)
+    if (m) {
+      const w = WORKS.find((x) => x.id === m![1])
+      const offset = Number(url.searchParams.get('offset') ?? 0)
+      return json(route, { size: w?.editions.length ?? 0, entries: offset ? [] : (w?.editions ?? []).map((e) => ({ ...e, works: [{ key: `/works/${w!.id}` }] })) })
+    }
+    m = p.match(/^\/works\/(OL\d+W)\.json$/)
+    if (m) {
+      const w = WORKS.find((x) => x.id === m![1])
+      if (!w) return json(route, { error: 'notfound' }, 404)
+      return json(route, { key: `/works/${w.id}`, title: w.title, authors: [{ author: { key: w.author.key } }], description: w.description, first_publish_date: String(w.year), covers: w.editions[0]!.covers })
+    }
+    m = p.match(/^\/authors\/(OL\d+A)\.json$/)
+    if (m) {
+      const w = WORKS.find((x) => x.author.key === `/authors/${m![1]}`)
+      return w ? json(route, { name: w.author.name, alternate_names: w.author.alternate_names ?? [] }) : json(route, {}, 404)
+    }
+    m = p.match(/^\/isbn\/(\d+)\.json$/)
+    if (m) {
+      for (const w of WORKS) {
+        const e = w.editions.find((x) => x.isbn_13?.includes(m![1]!))
+        if (e) return json(route, { ...e, works: [{ key: `/works/${w.id}` }] })
+      }
+      return json(route, { error: 'notfound' }, 404)
+    }
+    return json(route, { error: 'notfound' }, 404)
+  })
+  return log
+}

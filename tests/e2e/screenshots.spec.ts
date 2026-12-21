@@ -1,0 +1,65 @@
+/**
+ * Capturas de las pantallas principales, en claro y en oscuro, para revisarlas
+ * a ojo. Solo se ejecuta si se indica la carpeta: CAPTURAS=/ruta npx playwright test screenshots
+ */
+import { expect, test, type Page } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
+import { mockOpenLibrary } from './catalog'
+
+const DIR = process.env.CAPTURAS
+const CSV = fileURLToPath(new URL('./fixtures/goodreads.csv', import.meta.url))
+
+test.skip(!DIR, 'Define CAPTURAS=/carpeta para generar las capturas')
+
+async function populate(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-12-21T10:00:00+01:00'))
+  await mockOpenLibrary(page)
+  await page.goto('/importar')
+  await page.getByLabel('Elegir el CSV de Goodreads').setInputFiles(CSV)
+  await page.getByRole('checkbox', { name: /One Piece/ }).check()
+  await page.getByRole('button', { name: /Importar/ }).click()
+  await expect(page.getByRole('heading', { name: /Importación/ })).toBeVisible({ timeout: 15_000 })
+  await page.screenshot({ path: `${DIR}/importar.png`, fullPage: true })
+  await page.getByRole('button', { name: /Revisar/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Revisar' })).toBeVisible()
+  await page.screenshot({ path: `${DIR}/revisar.png`, fullPage: true })
+  // Un libro leyendo con progreso, otro sin él.
+  await page.goto('/buscar?q=dune')
+  await page.goto('/')
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`capturas en ${scheme === 'light' ? 'claro' : 'oscuro'}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    await populate(page)
+    const s = (name: string) => page.screenshot({ path: `${DIR}/${name}-${scheme}.png`, fullPage: true })
+
+    await page.locator('.now-row').first().getByRole('button', { name: /Anotar|Actualizar/ }).click()
+    await page.getByRole('spinbutton').fill('62')
+    await page.waitForTimeout(600)
+    await s('biblioteca-editor')
+    await page.getByRole('button', { name: 'Listo' }).click()
+    await page.waitForTimeout(300)
+    await s('biblioteca')
+
+    await page.getByRole('link', { name: /Leídos/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Leídos' })).toBeVisible()
+    await s('estante')
+    await page.getByRole('link', { name: /La sombra del viento/ }).click()
+    await expect(page.getByText(/Barcelona, 1945/)).toBeVisible()
+    await s('ficha')
+
+    await page.getByRole('link', { name: 'Buscar' }).click()
+    await page.getByRole('searchbox').fill('dune')
+    await page.getByRole('button', { name: /Dune/ }).click()
+    await page.waitForTimeout(200)
+    await s('buscar')
+
+    await page.goto('/ajustes')
+    await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeVisible()
+    await s('ajustes')
+    await page.getByRole('link', { name: 'Resumen' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible()
+    await s('resumen')
+  })
+}

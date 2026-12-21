@@ -87,7 +87,7 @@ describe('changeStatus', () => {
 
   it('nunca deja dos lecturas abiertas', () => {
     const c = changeStatus('b', 'toRead', [r('a', '2026-12-01', null, 'ongoing')], 'reading', TODAY, newId)!
-    expect(c.readings.filter((x) => x.end === null)).toHaveLength(1)
+    expect(c.readings.filter((x) => x.result === 'ongoing')).toHaveLength(1)
   })
 })
 
@@ -116,6 +116,24 @@ describe('editReading', () => {
     if ('error' in c) throw new Error(c.error)
     expect(c.status).toBe('reading')
     expect(openReading(c.readings)?.id).toBe('a')
+  })
+})
+
+describe('lecturas terminadas sin fecha (importadas)', () => {
+  const undated = [r('x', null, null, 'finished'), r('y', null, '2026-03-01', 'finished')]
+
+  it('no cuentan como abiertas y van primero', () => {
+    expect(openReading(undated)).toBeUndefined()
+    const c = changeStatus('b', 'read', undated, 'reading', TODAY, newId)!
+    expect(c.readings.map((x) => x.id).slice(0, 2)).toEqual(['x', 'y'])
+    expect(c.message).toBe('Relectura empezada hoy')
+  })
+
+  it('editar solo el inicio no la reabre', () => {
+    const c = editReading('read', undated, 'x', { start: '2020-01-01' }, TODAY)
+    if ('error' in c) throw new Error(c.error)
+    expect(c.status).toBe('read')
+    expect(openReading(c.readings)).toBeUndefined()
   })
 })
 

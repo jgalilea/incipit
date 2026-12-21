@@ -1,0 +1,136 @@
+import { useEffect, useRef, useState } from 'react'
+import { CatalogError } from '../../catalog/openLibrary'
+import { addFromSearch, search, type SearchHit } from '../../catalog/search'
+import { useBooks } from '../../db/hooks'
+import { today } from '../../lib/dates'
+import { STATUSES, type Status } from '../../lib/model'
+import { navigate } from '../../router'
+import { STATUS_LABEL, t } from '../../strings'
+import { Cover } from '../../ui/Cover'
+import { useToast } from '../../ui/Toast'
+
+type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; hits: SearchHit[]; total: number } | { kind: 'error'; offline: boolean }
+
+/** Buscar en el catálogo (Open Library, con preferencia por las ediciones en español) y añadir a un estado. */
+export function Search({ initial }: { initial?: string }) {
+  const [q, setQ] = useState(initial ?? '')
+  const [state, setState] = useState<State>({ kind: 'idle' })
+  const [open, setOpen] = useState<string | null>(null)
+  const books = useBooks()
+  const toast = useToast()
+  const abort = useRef<AbortController>(undefined)
+  const input = useRef<HTMLInputElement>(null)
+
+  const run = async (term: string) => {
+    abort.current?.abort()
+    if (!term.trim()) return setState({ kind: 'idle' })
+    const ctrl = new AbortController()
+    abort.current = ctrl
+    setState({ kind: 'loading' })
+    try {
+      const { hits, total } = await search(term, { signal: ctrl.signal })
+      if (!ctrl.signal.aborted) setState({ kind: 'done', hits, total })
+    } catch (e) {
+      if (e instanceof CatalogError && e.kind === 'aborted') return
+      setState({ kind: 'error', offline: e instanceof CatalogError && e.kind === 'offline' })
+    }
+  }
+
+  // Búsqueda mientras se escribe, con una pausa para no saturar Open Library.
+  useEffect(() => {
+    const id = setTimeout(() => void run(q), 450)
+    return () => clearTimeout(id)
+  }, [q])
+
+  useEffect(() => {
+    if (!initial) input.current?.focus()
+    return () => abort.current?.abort()
+  }, [])
+
+  const inLibrary = new Map((books ?? []).filter((b) => b.workId).map((b) => [b.workId!, b]))
+
+  const add = async (hit: SearchHit, status: Status) => {
+    const book = await addFromSearch(hit, status, today())
+    setOpen(null)
+    toast({ message: t.toast.added(book.title, STATUS_LABEL[status]), undo: () => navigate({ name: 'book', id: book.id }), actionLabel: t.search.open })
+  }
+
+  return (
+    <main className="screen">
+      <h1 className="page-title">{t.search.title}</h1>
+      <form
+        className="search-form"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void run(q)
+          input.current?.blur()
+        }}
+      >
+        <input ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.search.placeholder} aria-label={t.search.label} enterKeyHint="search" />
+      </form>
+
+      <div aria-live="polite" className="search-status">
+        {state.kind === 'idle' && <p className="note">{t.search.hint}</p>}
+        {state.kind === 'loading' && <p className="note">{t.search.searching}</p>}
+        {state.kind === 'error' && (
+          <p className="error">
+            {state.offline ? t.search.offline : t.search.error}{' '}
+            <button type="button" className="link-accent" onClick={() => run(q)}>
+              {t.search.retry}
+            </button>
+          </p>
+        )}
+        {state.kind === 'done' && state.hits.length === 0 && <p className="note">{t.search.none}</p>}
+      </div>
+
+      {state.kind === 'done' && state.hits.length > 0 && (
+        <ul className="hits">
+          {state.hits.map((h) => {
+            const mine = inLibrary.get(h.workId)
+            const expanded = open === h.workId
+            return (
+              <li key={h.workId} className={expanded ? 'open' : ''}>
+                <button
+                  type="button"
+                  className="hit"
+                  aria-expanded={mine ? undefined : expanded}
+                  onClick={() => (mine ? navigate({ name: 'book', id: mine.id }) : setOpen(expanded ? null : h.workId))}
+                >
+                  <Cover book={h} size="M" className="hit-cover" />
+                  <span>
+                    <b>{h.title}</b>
+                    <small>
+                      {h.authors.slice(0, 2).join(', ')}
+                      {h.year ? ` · ${h.year}` : ''}
+                    </small>
+                    {mine && <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[mine.status])}</small>}
+                  </span>
+                </button>
+                {expanded && (
+                  <div className="hit-add">
+                    <span className="caps">{t.search.addAs}</span>
+                    <div className="hit-add-buttons">
+                      {STATUSES.map((s) => (
+                        <button key={s} type="button" className="btn-small" onClick={() => add(h, s)}>
+                          {STATUS_LABEL[s]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <p className="note manual-hint">
+        {t.search.manualHint}{' '}
+        <button type="button" className="link-accent" onClick={() => navigate({ name: 'manual' })}>
+          {t.search.manual}
+        </button>
+      </p>
+    </main>
+  )
+}
