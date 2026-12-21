@@ -49,8 +49,9 @@ const BASQUE_PUBLISHERS = /\b(elkar|erein|txalaparta|susa|alberdania|ibaizabal|i
 const GALICIAN_PUBLISHERS = /\b(xerais|galaxia|rinoceronte|hugin e munin|sotelo blanco|edicions xerais|faktoria k|urco editora|cuarto de inverno|baia edicions|embora|ir indo|kalandraka galego|editorial galaxia|alvarellos)\b/
 
 const CATALAN_WORDS = / (els|amb|dels|pel|pels|pero|quan|tambe|aquest|aquesta|nit|llibre|historia d|mai|llum|ciutat|nostra|vostra|seva|cap a|fins|sobre els|de la nit|l [a-z]|d [a-z])/
-const BASQUE_WORDS = / (eta|bat|ez|da|dira|baina|ere|gabe|nire|zure|beti|gaua|ipuin|liburua|etxea)( |$)|[a-z](ak|aren|arekin|etik|tzen|tzeko|ko) /
-const GALICIAN_WORDS = / (unha|non|coa|cos|ao|aos|nunca mais|do|dos|das|da|historia da|xente|noite|lingua|seu|sua|tamen|mais)( |$)/
+// Solo palabras que el castellano no tiene («da», «dos», «das» sí existen en castellano).
+const BASQUE_WORDS = / (eta|bat|ez|dira|baina|ere|gabe|nire|zure|beti|gaua|ipuin|liburua|etxea)( |$)|[a-z](aren|arekin|etik|tzen|tzeko) /
+const GALICIAN_WORDS = / (unha|unhas|coa|coas|cos|ao|aos|nunca mais|xente|noite|lingua|seu|sua|tamen|mais|cando|onde|moito|moita)( |$)/
 
 /** Idioma deducido del título y la editorial de una edición con ISBN español. */
 export function regionalLanguage(e: EditionLike): 'cat' | 'baq' | 'glg' | null {
@@ -69,7 +70,7 @@ export function regionalLanguage(e: EditionLike): 'cat' | 'baq' | 'glg' | null {
   if (/\b[ld]'[aeiouh]/i.test(raw) && !/ (la|de) /.test(text)) return 'cat'
   if (BASQUE_WORDS.test(text) && !/ (la|de|en) /.test(text)) return 'baq'
   if (CATALAN_WORDS.test(text)) return 'cat'
-  if (GALICIAN_WORDS.test(text) && !/ (la|de) /.test(text)) return 'glg'
+  if (GALICIAN_WORDS.test(text)) return 'glg'
   return null
 }
 

@@ -53,3 +53,18 @@ Resultados de referencia (21-12-2026), en `datos/importacion-goodreads/`:
 - `resultado-2-corregido.json`
 - `resultado-2-con-deteccion-comics.json`
 - `informe-importacion.md`
+
+## `iconos/` — iconos de la PWA
+
+`generar.mjs` dibuja los iconos de `public/` con Inter Tight (la «I» en blanco sobre el azul del acento, con el
+subrayado de la puntuación).
+
+```sh
+~/.nvm/versions/node/v24.16.0/bin/node herramientas/iconos/generar.mjs
+```
+
+## Pruebas de la app
+
+Están con el código (`src/**/*.test.ts` y `tests/e2e/`); cómo ejecutarlas, en [`docs/v2/README.md`](../docs/v2/README.md).
+La prueba con la biblioteca real (`src/catalog/real-match.test.ts`) reutiliza la caché del prototipo y guarda lo nuevo en
+`datos/importacion-goodreads/cache-v2/`.

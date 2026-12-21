@@ -2,12 +2,14 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { securityHeaders } from './scripts/security-headers'
 
 // La 2.0 se sirve desde la raíz de un Worker de Cloudflare (incipit.<subdominio>.workers.dev).
 export default defineConfig({
   base: '/',
   plugins: [
     react(),
+    securityHeaders(),
     VitePWA({
       // Service worker propio (src/sw.ts): Workbox solo pone la lista de precarga.
       strategies: 'injectManifest',

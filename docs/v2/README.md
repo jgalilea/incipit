@@ -22,31 +22,46 @@ Material de apoyo:
 
 ## Estado actual (21-12-2026)
 
-- **Fase 0 (definición): terminada.** Fase 1: **sin empezar.**
+- **Fase 0 (definición): terminada.**
+- **Fase 1 (base local): construida y probada en local; falta desplegarla** (tarea 1.9) y que el usuario la use con su
+  biblioteca real en el móvil, que es la condición de «terminada».
 - Rama de trabajo: **`v2`**. La v1 está en `main`, etiquetada `v1.0.0` y publicada en GitHub Pages; no se toca.
 - **Nada subido a GitHub:** la rama `v2` y la etiqueta `v1.0.0` solo existen en local.
-- Todavía no hay código de la app 2.0. Solo bocetos, documentación y herramientas. El código de la v1 sigue en `src/` (de `main`) y se reutilizará.
+- El código de la v1 ya no está en la rama `v2`: la 2.0 se escribió de cero en `src/` y se portó lo útil.
 
-Commits de la rama `v2` (todos en local):
+### Qué hay
 
-```
-Bocetos de dirección visual (A-D) y página de puntuación
-Boceto E: propuesta suiza con estantes y aviso del resumen de C
-Propuesta E: progreso rápido, aviso de fin de año y resumen con todas las portadas
-Propuesta E: ajustes con color de acento, lecturas, formatos y calidad
-Propuesta E: tema claro, oscuro y automático (por defecto)
-Documenta las decisiones de Incipit 2.0 tomadas hasta ahora
-Decisiones: importación de Goodreads probada con una biblioteca real
-(+ documentación completa y herramientas en el proyecto)
+| Ruta | Qué es |
+|---|---|
+| `src/lib/` | Modelo de datos y lógica pura: lecturas, progreso, puntuación, fechas, acentos |
+| `src/db/` | IndexedDB con Dexie: esquema versionado, repositorio con deshacer, lecturas en vivo |
+| `src/catalog/` | Open Library: búsqueda, edición principal, idioma, portadas validadas, emparejador |
+| `src/import/` | Importación del CSV de Goodreads y cola de emparejamiento en segundo plano |
+| `src/backup/` | Copias en JSON y CSV; importar la copia de la 2.0 o el JSON de la v1 |
+| `src/screens/`, `src/ui/` | Pantallas y componentes (referencia: `bocetos/e-propuesta.html`) |
+| `src/sw.ts` | Service worker (Workbox solo para la precarga) |
+| `tests/e2e/` | Pruebas de Playwright con un Open Library simulado |
+| `scripts/security-headers.ts` | Genera `dist/_headers` (CSP y caché) en cada build |
+
+### Cómo se comprueba
+
+```sh
+N=~/.nvm/versions/node/v24.16.0/bin
+export PATH=$N:$PATH
+npm run typecheck && npm test   # tipos y 58 pruebas de lógica
+npm run build && npm run e2e    # 12 pruebas de extremo a extremo (flujos, importación, sin conexión, CSP, axe)
+CAPTURAS=/carpeta npx playwright test screenshots   # capturas en claro y oscuro
+REAL_MATCH=1 npx vitest run src/catalog/real-match.test.ts   # emparejador con la biblioteca real (datos/)
+npm run dev                     # para probarla en el navegador
 ```
 
 ## Siguiente paso
 
-Empezar la **fase 1** ([plan.md](plan.md)). Antes, confirmar con el usuario:
-
-1. Si quiere empezar ya o revisar antes algo (el plan, o un boceto de la pantalla de importación y revisión).
-2. Si los identificadores del código siguen en inglés, como en la v1.
-3. El subdominio de workers.dev (hace falta al desplegar, al final de la fase 1, no para empezar).
+1. **Decidir el presupuesto de JavaScript** (112 KB gzip al arrancar frente a 100 KB previstos). Ver [plan.md](plan.md).
+2. **Desplegar** en `incipit.<subdominio>.workers.dev`: hace falta el subdominio, iniciar sesión en Cloudflare con `cf` y
+   el visto bueno del usuario. `dist/_headers` ya está listo.
+3. Que el usuario importe su CSV real en el móvil, revise los dudosos y la use a diario. Con eso, la fase 1 está terminada.
+4. Después, la **fase 2** (resumen anual, exportaciones y el Worker de portadas).
 
 ## Cómo retomar
 

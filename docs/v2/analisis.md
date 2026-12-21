@@ -153,3 +153,37 @@ están en `datos/importacion-goodreads/`, fuera de git. Las herramientas, en `he
 - **iOS borra el almacenamiento** de las webs no instaladas tras 7 días sin uso: hay que animar a instalar la PWA y a activar la sincronización.
 - **La cuota de Google Books** (1.000 consultas al día) se agotaría con importaciones grandes si se usa como fuente principal: solo como respaldo y con caché.
 - **Open Library es lenta:** importar 300 libros lleva varios minutos la primera vez.
+
+## 8. La fase 1 con la biblioteca real (21-12-2026)
+
+El emparejador de la app (`src/catalog/`, portado del prototipo) con la misma exportación de 310 libros, solo libros
+(221, sin cómics ni manga). Se ejecuta con `REAL_MATCH=1 npx vitest run src/catalog/real-match.test.ts`; el detalle libro
+a libro queda en `datos/importacion-goodreads/resultado-3-app.json` (fuera de git).
+
+| | Prototipo | App |
+|---|---|---|
+| Misma obra que el prototipo | — | 209 de 209 encontradas |
+| Sin encontrar | 12 | 12 |
+| Con edición española | 187 | 187 |
+| …con portada | 176 | 175 |
+| …de España | 179 | 178 |
+| En catalán (error) | 1 | **0** |
+| Autoediciones de Amazon | 2 | 4 (ver abajo) |
+| En el idioma original (sin traducción) | — | 23 |
+| Confianza alta / media / baja | — | 168 / 30 / 11 |
+
+- **Autoediciones:** en los 4 casos no hay alternativa. En uno, las 7 ediciones españolas son de CreateSpace; en otro, la
+  única. Los otros dos son obras autoeditadas en su idioma original, que antes se quedaban sin edición.
+- **Cómics y manga** detectados solo con el CSV: 74 de los 89 del prototipo, sin falsos positivos (ver
+  [decisiones.md](decisiones.md)).
+- **Las dos diferencias restantes** no son fallos. En una, el prototipo cambió la edición al unificar la editorial de la
+  saga, un paso que la app también hace (en la cola), pero esta prueba no. En la otra, el prototipo eligió una edición
+  «especial» porque tenía portada; la app se queda con la edición normal, que va antes en el orden de las reglas.
+- La primera pasada marcó como gallega *Entre dos fuegos* por la palabra «dos», que también es castellana. Se quitaron del
+  léxico gallego y vasco las palabras que existen en castellano (do, dos, das, da) y se añadieron pruebas.
+
+**Calidad de la build** (21-12-2026, local):
+- Lighthouse en móvil: rendimiento 99, accesibilidad 100, buenas prácticas 100, SEO 100.
+- axe (WCAG 2.2 AA) sin errores en las pantallas principales, en claro y oscuro, con el acento azul y el amarillo.
+- JavaScript al arrancar: 112 KB gzip (React 19 ~62 KB, Dexie ~30 KB, la app ~20 KB). El resto se carga bajo demanda y el
+  service worker lo precarga para que funcione sin conexión.

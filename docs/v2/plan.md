@@ -24,17 +24,18 @@ cuentas y sincronización** (el resumen antes que la sincronización). Qué se d
 móvil, sin conexión y en claro y oscuro.
 
 ### 1.1 Proyecto
-- [ ] Antes de empezar, decidir con el usuario si los identificadores del código siguen en inglés como en la v1 (comentarios, interfaz y commits en español en cualquier caso).
-- [ ] Reorganizar la rama `v2`: Vite + React 19 + TypeScript estricto. Se reutiliza de la v1 lo indicado en [analisis.md](analisis.md) §1.
-- [ ] Vitest para la lógica y Playwright para las pruebas de extremo a extremo. Las pruebas de los bocetos sirven de referencia.
-- [ ] PWA con `vite-plugin-pwa` en modo `injectManifest`, conservando las lecciones del service worker de la v1 (`ignoreVary` y respuestas redirigidas).
-- [ ] Fuentes alojadas por nosotros (Inter Tight). Nada de Google Fonts ni CDN.
+- [x] Antes de empezar, decidir con el usuario si los identificadores del código siguen en inglés como en la v1 (comentarios, interfaz y commits en español en cualquier caso). **En inglés.**
+- [x] Reorganizar la rama `v2`: Vite + React 19 + TypeScript estricto. Se reutiliza de la v1 lo indicado en [analisis.md](analisis.md) §1.
+- [x] Vitest para la lógica y Playwright para las pruebas de extremo a extremo. Las pruebas de los bocetos sirven de referencia.
+- [x] PWA con `vite-plugin-pwa` en modo `injectManifest`, conservando las lecciones del service worker de la v1 (`ignoreVary` y respuestas redirigidas).
+- [x] Fuentes alojadas por nosotros (Inter Tight). Nada de Google Fonts ni CDN.
 - [ ] Presupuesto: menos de 100 KB de JS (gzip) al arrancar. Lo pesado (importación, exportación), bajo demanda.
+  **Hoy: 112 KB.** Todo salvo la Biblioteca va bajo demanda, pero React 19 (~62 KB) y Dexie (~30 KB) ya suman ~92. Pendiente de decidir con el usuario (ver README).
 
 ### 1.2 Sistema de diseño (referencia: `bocetos/e-propuesta.html`)
-- [ ] Variables de diseño: claro, oscuro y los 8 acentos con sus tres variantes (relleno, texto encima, acento como texto), en claro y en oscuro.
-- [ ] Tema Auto (sigue `prefers-color-scheme`), Claro y Oscuro. **Por defecto, Auto. Sin parpadeo al cargar.**
-- [ ] Componentes:
+- [x] Variables de diseño: claro, oscuro y los 8 acentos con sus tres variantes (relleno, texto encima, acento como texto), en claro y en oscuro.
+- [x] Tema Auto (sigue `prefers-color-scheme`), Claro y Oscuro. **Por defecto, Auto. Sin parpadeo al cargar.**
+- [x] Componentes:
   - secciones numeradas con filete;
   - filas de estante;
   - control segmentado;
@@ -43,57 +44,59 @@ móvil, sin conexión y en claro y oscuro.
   - portada con portada tipográfica de respaldo;
   - mosaico de portadas;
   - barra de pestañas.
-- [ ] Puntuación con subrayado geométrico: deslizante accesible (teclado, `aria-valuetext`) con botón «Quitar» fuera del control. Se puede portar de `bocetos/comun/puntuacion.js`.
+- [x] Puntuación con subrayado geométrico: deslizante accesible (teclado, `aria-valuetext`) con botón «Quitar» fuera del control. Se puede portar de `bocetos/comun/puntuacion.js`.
 
 ### 1.3 Datos locales (preparados para sincronizar)
-- [ ] Esquema en Dexie:
+- [x] Esquema en Dexie:
   - `obras` y `ediciones`: caché del catálogo;
   - `libros`: la entrada del usuario con `obraId`, `edicionId` y `edicionFijada`, estado, `nota` 0-10, notas, `unidadProgreso`, origen, `goodreadsId`;
   - `lecturas`: `libroId`, inicio, fin, resultado y progreso;
   - `ajustes`.
-- [ ] Identificadores UUID, `actualizado` y marca de borrado en cada registro, para poder sincronizar en la fase 3.
-- [ ] Migraciones versionadas.
+- [x] Identificadores UUID, `actualizado` y marca de borrado en cada registro, para poder sincronizar en la fase 3.
+- [x] Migraciones versionadas.
 
 ### 1.4 Lógica (con pruebas unitarias)
-- [ ] Reglas de estado y lecturas: abrir, relectura, retomar, cerrar, descartar y deducir el estado tras editar. Solo una lectura abierta. Deshacer.
-- [ ] Progreso: en % por defecto, por libro, ±5 % / ±10 páginas; «Lo terminé».
-- [ ] Puntuación 0-10 con su palabra: de «Un suplicio» a «Imprescindible».
-- [ ] Días de lectura: se cuentan el primero y el último.
+- [x] Reglas de estado y lecturas: abrir, relectura, retomar, cerrar, descartar y deducir el estado tras editar. Solo una lectura abierta. Deshacer.
+- [x] Progreso: en % por defecto, por libro, ±5 % / ±10 páginas; «Lo terminé».
+- [x] Puntuación 0-10 con su palabra: de «Un suplicio» a «Imprescindible».
+- [x] Días de lectura: se cuentan el primero y el último.
 
 ### 1.5 Pantallas
-- [ ] **Biblioteca:** «Leyendo ahora» con el editor rápido de progreso, estantes en lista y leídos del año.
-- [ ] **Estante:** lista con filtro y orden (título, autor, saga, fecha).
-- [ ] **Ficha:** datos, estado, puntuación, lecturas (editar, eliminar, deshacer), notas, sinopsis y «Cambiar edición».
-- [ ] **Buscar:** catálogo en español, añadir a un estado y alta manual.
-- [ ] **Ajustes:** acento, tema, progreso por defecto, país de las ediciones (España), importar, exportar copia y acerca de.
-- [ ] **Resumen:** pantalla provisional (se completa en la fase 2).
+- [x] **Biblioteca:** «Leyendo ahora» con el editor rápido de progreso, estantes en lista y leídos del año.
+- [x] **Estante:** lista con filtro y orden (título, autor, saga, fecha).
+- [x] **Ficha:** datos, estado, puntuación, lecturas (editar, eliminar, deshacer), notas, sinopsis y «Cambiar edición».
+- [x] **Buscar:** catálogo en español, añadir a un estado y alta manual.
+- [x] **Ajustes:** acento, tema, progreso por defecto, país de las ediciones (España), importar, exportar copia y acerca de.
+- [x] **Resumen:** pantalla provisional (se completa en la fase 2).
 
 ### 1.6 Catálogo (desde el navegador, directo a Open Library, que tiene CORS)
-- [ ] Búsqueda en español (`lang=es`), ficha de la obra y ediciones paginadas.
-- [ ] **Edición principal** con las reglas de [decisiones.md](decisiones.md). Se puede portar de `herramientas/importacion-goodreads/emparejar.cjs`, añadiendo lo que quedó pendiente:
+- [x] Búsqueda en español (`lang=es`), ficha de la obra y ediciones paginadas.
+- [x] **Edición principal** con las reglas de [decisiones.md](decisiones.md). Se puede portar de `herramientas/importacion-goodreads/emparejar.cjs`, añadiendo lo que quedó pendiente:
   - detectar catalán, euskera y gallego;
   - penalizar CreateSpace e «Independently published»;
   - limpiar los títulos bilingües y los «(Spanish Edition)».
-- [ ] Portadas validadas (que existan y tengan proporción de portada) y caché en IndexedDB.
+- [x] Portadas validadas (que existan y tengan proporción de portada) y caché en IndexedDB. La comprobación se guarda en IndexedDB; las imágenes, en la caché del service worker.
 
 ### 1.7 Importación de Goodreads
-- [ ] Analizar el CSV y convertir los campos (ver [decisiones.md](decisiones.md)). Las reseñas y notas privadas van a las notas, marcadas como importadas.
-- [ ] La biblioteca aparece **al momento** con los datos de Goodreads. El emparejamiento sigue en segundo plano: en cola, reanudable si se cierra la app, con progreso y con la app usable mientras tanto.
-- [ ] **Cómics y manga:** se detectan (con dos indicios) y aparecen en una lista **desmarcada**: no se importan salvo que se marquen.
-- [ ] Al acabar, resumen (bien / para revisar / sin encontrar) y pantalla **Revisar**:
+- [x] Analizar el CSV y convertir los campos (ver [decisiones.md](decisiones.md)). Las reseñas y notas privadas van a las notas, marcadas como importadas.
+- [x] La biblioteca aparece **al momento** con los datos de Goodreads. El emparejamiento sigue en segundo plano: en cola, reanudable si se cierra la app, con progreso y con la app usable mientras tanto.
+- [x] **Cómics y manga:** se detectan (con dos indicios) y aparecen en una lista **desmarcada**: no se importan salvo que se marquen.
+- [x] Al acabar, resumen (bien / para revisar / sin encontrar) y pantalla **Revisar**:
   - confianza media y baja;
   - no encontrados (se quedan con los datos de Goodreads y portada tipográfica);
   - **idioma por saga** (español por defecto; interruptor para el original).
-- [ ] Fundir las entradas duplicadas de una misma obra en un libro con varias lecturas. Reimportar no duplica nada.
-- [ ] Probar con `datos/goodreads_library_export.csv`, comparando con `datos/importacion-goodreads/resultado-2-corregido.json`.
+- [x] Fundir las entradas duplicadas de una misma obra en un libro con varias lecturas. Reimportar no duplica nada.
+- [x] Probar con `datos/goodreads_library_export.csv`, comparando con `datos/importacion-goodreads/resultado-2-corregido.json` (resultados en [analisis.md](analisis.md) §8).
 
 ### 1.8 Copias
-- [ ] Importar el JSON exportado desde la v1 (la migración del único usuario).
-- [ ] Exportar una copia propia en JSON (completa) y en CSV.
+- [x] Importar el JSON exportado desde la v1 (la migración del único usuario).
+- [x] Exportar una copia propia en JSON (completa) y en CSV.
 
 ### 1.9 Despliegue y calidad
 - [ ] **Pedir al usuario el subdominio de workers.dev** y desplegar los archivos estáticos en un Worker. La v1 sigue en GitHub Pages hasta el lanzamiento.
-- [ ] Lighthouse 95 o más, accesibilidad (teclado, lectores de pantalla, contraste en los 8 acentos y los dos temas) y pruebas de extremo a extremo de los flujos principales.
+  Preparado: `dist/_headers` con la CSP y la caché (se genera en cada build). Falta la configuración de `cf`, iniciar sesión en Cloudflare y desplegar.
+- [x] Lighthouse 95 o más, accesibilidad (teclado, lectores de pantalla, contraste en los 8 acentos y los dos temas) y pruebas de extremo a extremo de los flujos principales.
+  Lighthouse en móvil (build local): rendimiento 99, accesibilidad 100, buenas prácticas 100, SEO 100. axe sin errores en claro y oscuro, con el acento azul y el amarillo.
 
 ---
 
@@ -149,7 +152,7 @@ hacer zoom.
 ## Pendiente de decidir o de recibir del usuario
 
 - **Subdominio de workers.dev** de su cuenta de Cloudflare (para desplegar, tarea 1.9).
-- Identificadores del código en inglés (como la v1) o en español (tarea 1.1).
+- **Presupuesto de JS al arrancar** (tarea 1.1): 112 KB gzip frente a los 100 previstos.
 - Selector de periodos y plantillas extra de exportación (fase 2).
 - Escáner de ISBN (fase 4).
 - **No se ha subido nada a GitHub.** La rama `v2` y la etiqueta `v1.0.0` son locales. Preguntar antes de hacer push.

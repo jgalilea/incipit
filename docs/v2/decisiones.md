@@ -124,3 +124,25 @@ Resultado del prototipo, solo libros: **85 % con edición española, el 94 % de 
   5. Pantalla para revisar los dudosos.
 - Dos entradas de Goodreads de la misma obra se funden en un libro con las dos lecturas.
 - Reimportar no duplica nada.
+
+## Decidido al construir la fase 1 (21-12-2026, revisable)
+
+Detalles de implementación que no cambian ninguna decisión anterior. Se pueden revisar.
+
+- **Cómics y manga:** los dos indicios salen del CSV, antes de buscar nada: editorial de cómic o manga, formato, estante
+  del usuario y título con «Vol. n» (salvo sagas de novela). Con la biblioteca real detecta 74 de los 89 del prototipo sin
+  ningún falso positivo; los 15 restantes los marcaba el prototipo solo por los temas de Open Library, que es justo el
+  error que había que evitar.
+- **Lecturas importadas:** la lectura en curso se reconoce por su resultado, no por no tener fecha de fin, porque las
+  relecturas de Goodreads son lecturas terminadas sin ninguna fecha.
+- **Sin edición española:** se muestra la del idioma original y el libro queda con idioma «original» (23 libros de la
+  biblioteca real).
+- **Revisar:** «Está bien» / «No es este» para los dudosos y «Dejarlo así» / «Buscarlo» para los no encontrados.
+- **Icono de la app:** la «I» de Inter Tight en blanco sobre el azul del acento, con el subrayado de la puntuación
+  (`herramientas/iconos/generar.mjs`).
+- **Texto terciario:** #767676 en claro y #8a8a8a en oscuro, en vez de los grises del boceto (#9b9b9b y #6f6f6f), que no
+  llegaban al contraste AA.
+- **Estantes:** la puntuación se muestra con la cifra subrayada en el color de acento (el subrayado en miniatura no se
+  entendía).
+- **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en
+  cada build en `dist/_headers`.
