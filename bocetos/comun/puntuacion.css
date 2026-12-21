@@ -199,10 +199,16 @@
   top: 20%;
   height: 64%;
   width: calc(var(--v) * 10% + var(--u) * 0.25);
-  border-radius: calc(var(--u) * 0.2) calc(var(--u) * 0.7) calc(var(--u) * 0.35) calc(var(--u) * 0.6);
+  border-radius: var(
+    --r-marca-radio,
+    calc(var(--u) * 0.2) calc(var(--u) * 0.7) calc(var(--u) * 0.35) calc(var(--u) * 0.6)
+  );
   background: var(--r-marca, #ffdf5e);
+  box-shadow: var(--r-marca-borde, none);
   mix-blend-mode: var(--r-mezcla, multiply);
-  transform: skewX(-14deg) rotate(-1.2deg);
+  /* Por defecto, trazo de rotulador a mano; una dirección geométrica puede
+   * dejarlo recto con --r-marca-forma: none. */
+  transform: var(--r-marca-forma, skewX(-14deg) rotate(-1.2deg));
   transition: width 0.12s ease-out;
 }
 

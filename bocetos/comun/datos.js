@@ -29,26 +29,62 @@
     asquerosos: { t: 'Los asquerosos', a: 'Santiago Lorenzo', c: null, p: 176, y: 2018 },
   }
 
-  /** Leídos en 2026, en orden de fin de lectura. Puntuación interna 1-10. */
+  /** Leídos en 2026, en orden de fin de lectura. Puntuación interna 1-10.
+   *  `mes` es el del fin de la lectura; `inicio`/`fin` sirven para repartir
+   *  las páginas por mes. */
   const anio = [
-    { id: 'sombra', nota: 9, mes: 'ene', relectura: true },
-    { id: 'paramo', nota: 10, mes: 'ene' },
-    { id: 'hail', nota: 9, mes: 'feb' },
-    { id: 'patria', nota: 8, mes: 'mar' },
-    { id: 'nada', nota: 9, mes: 'abr' },
-    { id: 'pilares', nota: 7, mes: 'may' },
-    { id: 'vege', nota: 6, mes: 'jun' },
-    { id: 'ficciones', nota: 10, mes: 'jul', relectura: true },
-    { id: 'hobbit', nota: 8, mes: 'ago' },
-    { id: 'casa', nota: 8, mes: 'oct' },
-    { id: 'renglones', nota: 9, mes: 'nov' },
+    { id: 'sombra', nota: 9, mes: 'ene', inicio: '2026-01-02', fin: '2026-01-14', relectura: true },
+    { id: 'paramo', nota: 10, mes: 'ene', inicio: '2026-01-16', fin: '2026-01-17' },
+    { id: 'hail', nota: 9, mes: 'feb', inicio: '2026-01-20', fin: '2026-02-11' },
+    { id: 'patria', nota: 8, mes: 'mar', inicio: '2026-02-15', fin: '2026-03-26' },
+    { id: 'nada', nota: 9, mes: 'abr', inicio: '2026-03-30', fin: '2026-04-16' },
+    { id: 'pilares', nota: 7, mes: 'may', inicio: '2026-04-20', fin: '2026-05-31' },
+    { id: 'vege', nota: 6, mes: 'jun', inicio: '2026-06-10', fin: '2026-06-21' },
+    { id: 'ficciones', nota: 10, mes: 'jul', inicio: '2026-07-03', fin: '2026-07-25', relectura: true },
+    { id: 'hobbit', nota: 8, mes: 'ago', inicio: '2026-08-01', fin: '2026-08-14' },
+    // Empezado en septiembre, terminado en octubre: septiembre no termina
+    // ningún libro, pero sí tiene páginas leídas.
+    { id: 'casa', nota: 8, mes: 'oct', inicio: '2026-09-07', fin: '2026-10-12' },
+    { id: 'renglones', nota: 9, mes: 'nov', inicio: '2026-10-20', fin: '2026-11-15' },
     // Sin portada en ningún catálogo: enseña la portada tipográfica de respaldo.
-    { id: 'asquerosos', nota: 7, mes: 'dic' },
+    { id: 'asquerosos', nota: 7, mes: 'dic', inicio: '2026-11-28', fin: '2026-12-06' },
   ]
+
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+  /**
+   * Las dos formas de calcular la línea de meses del resumen:
+   *  - 'libros':  cada libro cuenta 1 en el mes en que lo terminaste.
+   *  - 'paginas': las páginas de cada libro se reparten a partes iguales
+   *               entre los días que tardaste en leerlo (inicio → fin,
+   *               ambos incluidos). Si hay progreso registrado, la app real
+   *               usaría ese ritmo en vez del reparto uniforme; si falta la
+   *               fecha de inicio (importados de Goodreads), todo va al mes
+   *               del fin.
+   */
+  function porMes(modo) {
+    const total = Array(12).fill(0)
+    for (const x of anio) {
+      const fin = new Date(`${x.fin}T12:00`)
+      if (modo === 'libros' || !x.inicio) {
+        total[fin.getMonth()] += modo === 'libros' ? 1 : libros[x.id].p
+        continue
+      }
+      const ini = new Date(`${x.inicio}T12:00`)
+      const dias = Math.round((fin - ini) / 864e5) + 1
+      const porDia = libros[x.id].p / dias
+      for (const d = new Date(ini); d <= fin; d.setDate(d.getDate() + 1)) {
+        if (d.getFullYear() === 2026) total[d.getMonth()] += porDia
+      }
+    }
+    return total.map((v) => Math.round(v))
+  }
 
   const INCIPIT = {
     libros,
     anio,
+    MESES,
+    porMes,
     hoy: 'Domingo, 20 de diciembre',
     leyendo: [
       { id: 'junco', pagina: 288, desde: '28 nov' },
@@ -158,6 +194,7 @@
         ['b-suizo.html', 'B · Suizo'],
         ['c-suave.html', 'C · Suave'],
         ['d-oscuro.html', 'D · Oscuro'],
+        ['e-propuesta.html', 'E · Propuesta'],
         ['puntuacion.html', 'Puntuación'],
         ['index.html', 'Índice'],
       ]
