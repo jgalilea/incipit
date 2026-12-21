@@ -282,14 +282,37 @@
 
 /* ------------------------------------------------------------ portada */
 .cover {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: var(--cover-empty);
+}
+
+/* La imagen real, encima de la portada tipográfica; aparece al cargar. */
+.cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  background: var(--rule-soft);
+  opacity: 0;
+}
+
+/* Fundido solo si la imagen ha tardado; si sale de la caché, aparece ya. */
+.cover-img.fade {
+  opacity: 1;
+  transition: opacity 0.2s ease-out;
+}
+
+.cover-img.instant {
+  opacity: 1;
 }
 
 .cover-empty {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1631,5 +1654,35 @@
 
   .summary .cover-grid {
     grid-template-columns: repeat(8, 1fr);
+  }
+}
+
+/* ------------------------------------------- transición de la portada
+ * Al abrir un libro, su portada vuela de la lista a la ficha (y de vuelta).
+ * Solo ella: el resto de la pantalla cambia al instante, sin fundidos.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(book-cover) {
+  animation-duration: 250ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* La imagen pequeña y la grande se funden mientras vuelan, sin deformarse. */
+::view-transition-old(book-cover),
+::view-transition-new(book-cover) {
+  height: 100%;
+  object-fit: cover;
+  animation-duration: 250ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

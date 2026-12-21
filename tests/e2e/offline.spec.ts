@@ -64,9 +64,7 @@ test('las portadas se descargan por adelantado y se ven sin conexión', async ({
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await context.setOffline(true)
   await page.goto('/estante/pendientes')
-  const covers = page.locator('img.cover')
-  await expect(covers).toHaveCount(2)
-  for (const img of await covers.all()) {
-    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
-  }
+  // Las dos imágenes cargadas de la caché (si fallaran, la portada pasaría a la tipográfica y no habría <img>).
+  await expect(page.locator('.cover img:is(.instant, .fade)')).toHaveCount(2)
+  expect(await page.locator('.cover img').evaluateAll((is) => is.every((i) => (i as HTMLImageElement).naturalWidth > 0))).toBe(true)
 })

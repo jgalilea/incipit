@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import type { Status } from './lib/model'
+import { backTransition, withCoverTransition } from './ui/coverTransition'
 
 export type Route =
   | { name: 'library' }
@@ -73,18 +74,44 @@ function emit() {
   listeners.forEach((l) => l())
 }
 
-if (typeof window !== 'undefined') window.addEventListener('popstate', emit)
+/**
+ * La posición de desplazamiento la guarda la app en cada entrada del historial
+ * (y no el navegador): al volver atrás hay que restaurarla en el mismo
+ * momento en que se pinta la pantalla, para que la portada vuelva a su sitio.
+ */
+if (typeof window !== 'undefined') {
+  history.scrollRestoration = 'manual'
+  window.addEventListener('popstate', () =>
+    backTransition(() => {
+      emit()
+      window.scrollTo(0, typeof history.state?.scrollY === 'number' ? (history.state.scrollY as number) : 0)
+    }),
+  )
+}
 
 /** Profundidad de la navegación dentro de la app, guardada en cada entrada del historial. */
 const depth = () => (typeof history.state?.depth === 'number' ? (history.state.depth as number) : 0)
 
-export function navigate(to: Route | string, opts: { replace?: boolean } = {}): void {
+export interface NavigateOptions {
+  replace?: boolean
+  /** Portada que se ha tocado: vuela a la ficha del libro. */
+  cover?: HTMLElement | null
+}
+
+export function navigate(to: Route | string, opts: NavigateOptions = {}): void {
   const url = typeof to === 'string' ? to : href(to)
   if (url === location.pathname + location.search) return
-  if (opts.replace) history.replaceState({ depth: depth() }, '', url)
-  else history.pushState({ depth: depth() + 1 }, '', url)
-  emit()
-  window.scrollTo(0, 0)
+  const update = () => {
+    if (opts.replace) history.replaceState({ depth: depth() }, '', url)
+    else {
+      history.replaceState({ ...history.state, scrollY: window.scrollY }, '')
+      history.pushState({ depth: depth() + 1 }, '', url)
+    }
+    emit()
+    window.scrollTo(0, 0)
+  }
+  const bookId = typeof to !== 'string' && to.name === 'book' ? to.id : null
+  withCoverTransition(bookId, update, opts.cover)
 }
 
 /** Vuelve atrás si se llegó desde la app; si se entró por un enlace directo, va a la ruta indicada. */

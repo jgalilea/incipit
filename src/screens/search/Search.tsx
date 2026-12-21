@@ -100,7 +100,11 @@ export function Search({ initial }: { initial?: string }) {
                   type="button"
                   className="hit"
                   aria-expanded={mine ? undefined : expanded}
-                  onClick={() => (mine ? navigate({ name: 'book', id: mine.id }) : setOpen(expanded ? null : h.workId))}
+                  onClick={(e) =>
+                    mine
+                      ? navigate({ name: 'book', id: mine.id }, { cover: e.currentTarget.querySelector<HTMLElement>('.cover') })
+                      : setOpen(expanded ? null : h.workId)
+                  }
                 >
                   <Cover key={shown.coverId} book={shown} size="M" className="hit-cover" />
                   <span>

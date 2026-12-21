@@ -160,5 +160,11 @@ Detalles de implementación que no cambian ninguna decisión anterior. Se pueden
   no cuenten como respuestas opacas (~7 MB cada una en el cupo de Chrome), y se descargan por adelantado en segundo plano
   (primero Leyendo y Leídos). Medido en producción el 21-12-2026: Open Library tarda 9-12 s por portada la primera vez y
   la caché las sirve en ~40 ms. El proxy `/api/portada` de la fase 2 acelerará también la primera descarga.
+- **Portada mientras carga:** se ve la portada tipográfica (título y autor) hasta que llega la imagen, que aparece con un
+  fundido corto solo si ha tardado. En la ficha, la grande (L) lleva debajo la mediana (M), ya en caché. Todas las listas
+  usan la M (la S, de 36 px, se veía borrosa en el móvil).
+- **Transición de la portada** (decidido con el usuario el 21-12-2026): al abrir un libro su portada vuela de la lista a la
+  ficha y vuelve al ir atrás (API de transiciones de vista, 250 ms, sin rebotes). Solo se mueve la portada; el resto de
+  la pantalla cambia al instante. Sin soporte o con «reducir movimiento», cambio instantáneo.
 - **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en
   cada build en `dist/_headers`.

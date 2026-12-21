@@ -45,7 +45,8 @@ export function Link({
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
         e.preventDefault()
-        navigate(to)
+        // Si el enlace lleva una portada dentro, esa es la que vuela a la ficha.
+        navigate(to, { cover: e.currentTarget.querySelector<HTMLElement>('[data-cover-book]') })
       }}
     >
       {children}

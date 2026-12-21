@@ -60,7 +60,7 @@ export function WorkPicker({ initial, onPick, onCancel }: { initial: string; onP
                   }
                 }}
               >
-                <Cover book={h} size="S" className="hit-cover" />
+                <Cover book={h} className="hit-cover" />
                 <span>
                   <b>{h.title}</b>
                   <small>

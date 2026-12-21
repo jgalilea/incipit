@@ -81,7 +81,7 @@ export function Shelf({ status }: { status: Status }) {
         {list.map((b) => (
           <li key={b.id}>
             <Link to={{ name: 'book', id: b.id }} className="book-item">
-              <Cover book={b} size="S" className="book-item-cover" />
+              <Cover book={b} className="book-item-cover" />
               <span className="book-item-text">
                 <b>{b.title}</b>
                 <small>{b.authors.join(', ')}</small>

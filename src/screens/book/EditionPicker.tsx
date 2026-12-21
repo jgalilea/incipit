@@ -86,7 +86,7 @@ export function EditionPicker({ book, onClose }: { book: Book; onClose: () => vo
             return (
               <li key={e.id}>
                 <button type="button" className="hit" aria-current={current || undefined} onClick={() => choose(c)}>
-                  <Cover book={{ title: e.title, authors: book.authors, coverId: e.coverId }} size="S" className="hit-cover" />
+                  <Cover book={{ title: e.title, authors: book.authors, coverId: e.coverId }} className="hit-cover" />
                   <span>
                     <b>{e.title}</b>
                     <small>

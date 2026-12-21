@@ -37,6 +37,6 @@ test('sin violaciones de la CSP en los flujos principales', async ({ page }) => 
   await page.getByRole('button', { name: /avanzar/ }).click()
   await expect(page.locator('.progress-track')).toHaveAttribute('aria-valuenow', '5')
   // La portada del catálogo se ve (img-src permite Open Library).
-  await expect(page.locator('img.cover').first()).toHaveJSProperty('complete', true)
+  await expect(page.locator('.cover img').first()).toHaveJSProperty('complete', true)
   expect(violations).toEqual([])
 })

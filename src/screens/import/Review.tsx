@@ -78,7 +78,7 @@ export function Review() {
           return (
             <li key={b.id} className={done ? 'done' : ''}>
               <div className="review-row">
-                <Cover book={b} size="S" className="review-cover" />
+                <Cover book={b} className="review-cover" />
                 <div>
                   <span className="tag caps">{done ? 'Revisado' : (LABEL[kind as keyof typeof LABEL] ?? '')}</span>
                   <h3>
