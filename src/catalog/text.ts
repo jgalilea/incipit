@@ -86,3 +86,16 @@ export function guessTitleLanguage(title: string): 'es' | 'en' | null {
 
 /** Años de una fecha libre de Open Library («March 2016», «2016-03-01»…). */
 export const yearIn = (s: unknown) => Number(String(s ?? '').match(/\d{4}/)?.[0]) || undefined
+
+/**
+ * Sinopsis de Open Library sin lo que sobra: las notas de origen que van tras
+ * una línea de guiones y el «([source][1])» del final.
+ */
+export function cleanDescription(text: string): string {
+  return text
+    .replace(/\r/g, '')
+    .split(/\n\s*-{3,}\s*\n/)[0]!
+    .replace(/[ \t]*\(\[source\]\[\d+\]\)[ \t]*/gi, '')
+    .replace(/\s*\[source\]\s*$/i, '')
+    .trim()
+}

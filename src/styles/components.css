@@ -837,6 +837,46 @@
   white-space: pre-line;
 }
 
+.markdown > * + * {
+  margin-top: 0.7em;
+}
+
+.markdown ul,
+.markdown ol {
+  margin-bottom: 0;
+  padding-left: 1.3em;
+}
+
+.markdown a {
+  color: var(--accent-text);
+  text-underline-offset: 2px;
+}
+
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.md-heading {
+  font-weight: 700;
+}
+
+.prose.markdown {
+  white-space: normal;
+}
+
+/* Sinopsis larga: unas líneas con fundido y «Ver más» */
+.description.clamped {
+  max-height: calc(1.5em * 7);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+
+.description {
+  font: 400 15.5px/1.5 var(--sans);
+}
+
 .source {
   margin-top: 12px;
   color: var(--ink-3);
@@ -1411,6 +1451,7 @@
 .tabbar a {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   height: var(--tabs-h);
   padding-bottom: 6px;
@@ -1455,6 +1496,7 @@
   }
 
   .tabbar a {
+    justify-content: flex-start;
     height: 48px;
     padding-bottom: 0;
     font-size: 12px;

@@ -6,14 +6,7 @@ import { resolveWork, type SearchHit } from '../../catalog/search'
 import { STATUSES, type Status } from '../../lib/model'
 import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
-
-/** Limpia las sinopsis de Open Library (notas y enlaces en Markdown al final). */
-export function cleanDescription(text: string): string {
-  return text
-    .replace(/\r/g, '')
-    .split(/\n-{3,}\n|\n\s*\(\[source\]/)[0]!
-    .trim()
-}
+import { Description } from '../../ui/Description'
 
 /**
  * Ficha previa de un resultado de búsqueda: lo que hace falta para decidir
@@ -24,7 +17,6 @@ export function cleanDescription(text: string): string {
 export function HitPreview({ hit, onAdd }: { hit: SearchHit; onAdd: (status: Status, resolved: MatchResult | null) => void }) {
   const [work, setWork] = useState<OLWork | null | undefined>(undefined)
   const [resolved, setResolved] = useState<MatchResult | null | undefined>(undefined)
-  const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -41,8 +33,6 @@ export function HitPreview({ hit, onAdd }: { hit: SearchHit; onAdd: (status: Sta
 
   const edition = resolved?.main ? toEdition(resolved.main.edition, hit.workId) : undefined
   const text = work ? descriptionOf(work.description) : undefined
-  const synopsis = text ? cleanDescription(text) : undefined
-  const long = !!synopsis && synopsis.length > 420
   const loadingEdition = resolved === undefined
 
   return (
@@ -103,15 +93,8 @@ export function HitPreview({ hit, onAdd }: { hit: SearchHit; onAdd: (status: Sta
         <p className="caps muted">{t.book.synopsis}</p>
         {work === undefined ? (
           <p className="note">{t.book.loadingSynopsis}</p>
-        ) : synopsis ? (
-          <>
-            <p className="prose">{long && !expanded ? `${synopsis.slice(0, 380).replace(/\s+\S*$/, '')}…` : synopsis}</p>
-            {long && (
-              <button type="button" className="link-accent caps" onClick={() => setExpanded(!expanded)}>
-                {expanded ? 'Ver menos' : 'Ver más'}
-              </button>
-            )}
-          </>
+        ) : text ? (
+          <Description text={text} threshold={420} />
         ) : (
           <p className="note">{t.book.noSynopsis}</p>
         )}
