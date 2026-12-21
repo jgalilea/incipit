@@ -21,6 +21,11 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 - **El Worker solo reenvía las peticiones y guarda las respuestas en caché**, porque el plan gratuito da 10 ms de CPU por petición. Emparejamientos, estadísticas e imágenes exportadas se calculan en el navegador.
 - La clave de Google Books vive como secreto del Worker. No hay proxies públicos.
 - Interfaz con React + TypeScript + Vite (se reaprovecha la v1).
+- **Código:** los identificadores (variables, funciones, tipos, archivos) en **inglés**, como en la v1; los comentarios, la
+  interfaz y los commits, en español. Los nombres del dominio se traducen: obra → `work`, edición → `edition`,
+  lectura → `reading` (decidido el 21-12-2026).
+- **La app 2.0 sustituye a `src/` en la rama `v2`:** estructura nueva desde cero, portando a mano lo útil de la v1 (que sigue
+  intacta en `main` y en `v1.0.0`).
 - **Orden de trabajo:** base local → resumen anual y exportaciones → cuentas y sincronización.
 - **Repositorio:** el mismo. La v1 está etiquetada como `v1.0.0` y la 2.0 se hace en la rama `v2`. Para pasar los datos de la v1: exportar el JSON e importarlo.
 

@@ -12,3 +12,8 @@ tsconfig.tsbuildinfo
 # Datos personales (exportación de Goodreads, resultados de pruebas con la
 # biblioteca real, caché de consultas). Nunca al repositorio: es público.
 /datos/
+
+# Resultados de Playwright y de Wrangler
+/test-results/
+/playwright-report/
+.wrangler/
