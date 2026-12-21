@@ -1,0 +1,155 @@
+# Incipit 2.0 — Plan por fases
+
+Las tareas se marcan `[x]` al terminarlas. El orden lo decidió el usuario: **base local → resumen anual y exportaciones →
+cuentas y sincronización** (el resumen antes que la sincronización). Qué se decidió y por qué está en
+[decisiones.md](decisiones.md) y [analisis.md](analisis.md).
+
+---
+
+## Fase 0 — Definición ✅
+
+- [x] Análisis de lo pedido, la v1, Cloudflare y las fuentes de datos ([analisis.md](analisis.md)).
+- [x] Tres rondas de preguntas y respuestas ([requisitos.md](requisitos.md)).
+- [x] Etiqueta `v1.0.0` en `main` y rama `v2` (en local, **sin subir**).
+- [x] Bocetos A-D y página de puntuación; propuesta final E (`bocetos/e-propuesta.html`).
+- [x] Pruebas automáticas de los bocetos (`herramientas/bocetos/`).
+- [x] Prototipo del emparejador de Goodreads, probado con una biblioteca real de 310 libros (`herramientas/importacion-goodreads/`).
+- [x] Documentación: decisiones, análisis, requisitos y este plan.
+
+---
+
+## Fase 1 — Base local: la app usable a diario en el móvil
+
+**Terminada cuando:** el usuario importa su CSV real de Goodreads, revisa los dudosos y usa la app a diario, instalada en el
+móvil, sin conexión y en claro y oscuro.
+
+### 1.1 Proyecto
+- [ ] Antes de empezar, decidir con el usuario si los identificadores del código siguen en inglés como en la v1 (comentarios, interfaz y commits en español en cualquier caso).
+- [ ] Reorganizar la rama `v2`: Vite + React 19 + TypeScript estricto. Se reutiliza de la v1 lo indicado en [analisis.md](analisis.md) §1.
+- [ ] Vitest para la lógica y Playwright para las pruebas de extremo a extremo. Las pruebas de los bocetos sirven de referencia.
+- [ ] PWA con `vite-plugin-pwa` en modo `injectManifest`, conservando las lecciones del service worker de la v1 (`ignoreVary` y respuestas redirigidas).
+- [ ] Fuentes alojadas por nosotros (Inter Tight). Nada de Google Fonts ni CDN.
+- [ ] Presupuesto: menos de 100 KB de JS (gzip) al arrancar. Lo pesado (importación, exportación), bajo demanda.
+
+### 1.2 Sistema de diseño (referencia: `bocetos/e-propuesta.html`)
+- [ ] Variables de diseño: claro, oscuro y los 8 acentos con sus tres variantes (relleno, texto encima, acento como texto), en claro y en oscuro.
+- [ ] Tema Auto (sigue `prefers-color-scheme`), Claro y Oscuro. **Por defecto, Auto. Sin parpadeo al cargar.**
+- [ ] Componentes:
+  - secciones numeradas con filete;
+  - filas de estante;
+  - control segmentado;
+  - botones;
+  - aviso con «Deshacer»;
+  - portada con portada tipográfica de respaldo;
+  - mosaico de portadas;
+  - barra de pestañas.
+- [ ] Puntuación con subrayado geométrico: deslizante accesible (teclado, `aria-valuetext`) con botón «Quitar» fuera del control. Se puede portar de `bocetos/comun/puntuacion.js`.
+
+### 1.3 Datos locales (preparados para sincronizar)
+- [ ] Esquema en Dexie:
+  - `obras` y `ediciones`: caché del catálogo;
+  - `libros`: la entrada del usuario con `obraId`, `edicionId` y `edicionFijada`, estado, `nota` 0-10, notas, `unidadProgreso`, origen, `goodreadsId`;
+  - `lecturas`: `libroId`, inicio, fin, resultado y progreso;
+  - `ajustes`.
+- [ ] Identificadores UUID, `actualizado` y marca de borrado en cada registro, para poder sincronizar en la fase 3.
+- [ ] Migraciones versionadas.
+
+### 1.4 Lógica (con pruebas unitarias)
+- [ ] Reglas de estado y lecturas: abrir, relectura, retomar, cerrar, descartar y deducir el estado tras editar. Solo una lectura abierta. Deshacer.
+- [ ] Progreso: en % por defecto, por libro, ±5 % / ±10 páginas; «Lo terminé».
+- [ ] Puntuación 0-10 con su palabra: de «Un suplicio» a «Imprescindible».
+- [ ] Días de lectura: se cuentan el primero y el último.
+
+### 1.5 Pantallas
+- [ ] **Biblioteca:** «Leyendo ahora» con el editor rápido de progreso, estantes en lista y leídos del año.
+- [ ] **Estante:** lista con filtro y orden (título, autor, saga, fecha).
+- [ ] **Ficha:** datos, estado, puntuación, lecturas (editar, eliminar, deshacer), notas, sinopsis y «Cambiar edición».
+- [ ] **Buscar:** catálogo en español, añadir a un estado y alta manual.
+- [ ] **Ajustes:** acento, tema, progreso por defecto, país de las ediciones (España), importar, exportar copia y acerca de.
+- [ ] **Resumen:** pantalla provisional (se completa en la fase 2).
+
+### 1.6 Catálogo (desde el navegador, directo a Open Library, que tiene CORS)
+- [ ] Búsqueda en español (`lang=es`), ficha de la obra y ediciones paginadas.
+- [ ] **Edición principal** con las reglas de [decisiones.md](decisiones.md). Se puede portar de `herramientas/importacion-goodreads/emparejar.cjs`, añadiendo lo que quedó pendiente:
+  - detectar catalán, euskera y gallego;
+  - penalizar CreateSpace e «Independently published»;
+  - limpiar los títulos bilingües y los «(Spanish Edition)».
+- [ ] Portadas validadas (que existan y tengan proporción de portada) y caché en IndexedDB.
+
+### 1.7 Importación de Goodreads
+- [ ] Analizar el CSV y convertir los campos (ver [decisiones.md](decisiones.md)). Las reseñas y notas privadas van a las notas, marcadas como importadas.
+- [ ] La biblioteca aparece **al momento** con los datos de Goodreads. El emparejamiento sigue en segundo plano: en cola, reanudable si se cierra la app, con progreso y con la app usable mientras tanto.
+- [ ] **Cómics y manga:** se detectan (con dos indicios) y aparecen en una lista **desmarcada**: no se importan salvo que se marquen.
+- [ ] Al acabar, resumen (bien / para revisar / sin encontrar) y pantalla **Revisar**:
+  - confianza media y baja;
+  - no encontrados (se quedan con los datos de Goodreads y portada tipográfica);
+  - **idioma por saga** (español por defecto; interruptor para el original).
+- [ ] Fundir las entradas duplicadas de una misma obra en un libro con varias lecturas. Reimportar no duplica nada.
+- [ ] Probar con `datos/goodreads_library_export.csv`, comparando con `datos/importacion-goodreads/resultado-2-corregido.json`.
+
+### 1.8 Copias
+- [ ] Importar el JSON exportado desde la v1 (la migración del único usuario).
+- [ ] Exportar una copia propia en JSON (completa) y en CSV.
+
+### 1.9 Despliegue y calidad
+- [ ] **Pedir al usuario el subdominio de workers.dev** y desplegar los archivos estáticos en un Worker. La v1 sigue en GitHub Pages hasta el lanzamiento.
+- [ ] Lighthouse 95 o más, accesibilidad (teclado, lectores de pantalla, contraste en los 8 acentos y los dos temas) y pruebas de extremo a extremo de los flujos principales.
+
+---
+
+## Fase 2 — Resumen anual y exportaciones (y el Worker de catálogo y portadas)
+
+**Terminada cuando:** el usuario genera y comparte su resumen de 2026 en 9:16, 4:5 y 1:1 desde el móvil, y se ve nítido al
+hacer zoom.
+
+- [ ] **Worker de Cloudflare:**
+  - `/api/portada`: proxy con caché; sin él no se pueden dibujar las portadas en un canvas;
+  - `/api/libros`: caché de las respuestas de Open Library;
+  - sin cálculo pesado, por el límite de 10 ms de CPU.
+- [ ] **Estadísticas** (con pruebas):
+  - libros y páginas;
+  - nota media;
+  - **páginas por mes** repartidas entre los días de cada lectura (usando el progreso si lo hay; sin inicio, todo al mes del fin), y el mejor mes sacado de esa línea;
+  - favorito (si hay empate, lo elige el usuario);
+  - relecturas;
+  - **países de los autores** (Wikidata, con caché).
+- [ ] **Periodos:** año, mes, verano, rango libre y «desde siempre». Falta diseñar el selector.
+- [ ] **Pantalla Resumen** y **aviso en Biblioteca** solo del 1 de diciembre al 15 de enero.
+- [ ] **Exportación** en 9:16, 4:5 y 1:1:
+  - a **2160 px** de ancho;
+  - portada M o L según el tamaño real de cada una;
+  - mosaico con todas las portadas y el espacio sobrante centrado;
+  - la imagen no depende del tema de la app.
+  - Técnica: Satori + resvg en el navegador, o canvas 2D (decidirlo con una prueba de calidad y de peso).
+- [ ] Compartir con la Web Share API (archivo) en el móvil; descargar en el ordenador.
+- [ ] Más plantillas llamativas (pendiente de diseñar).
+
+---
+
+## Fase 3 — Cuentas y sincronización
+
+- [ ] Cuenta con **clave anónima** (aleatoria y larga, con QR para vincular otro dispositivo; también sirve de recuperación) y **passkeys**. Sin email.
+- [ ] D1: esquema de sincronización con cambios incrementales (cursor del servidor) y gana el último cambio de cada registro, con marcas de borrado.
+- [ ] Sesiones en cookie `HttpOnly`, límite de peticiones, Turnstile al crear cuenta, toda consulta filtrada por usuario.
+- [ ] Ajustes → «Sincronizar dispositivos»: crear o vincular cuenta, ver la clave o el QR, cerrar sesión y **borrar la cuenta de verdad**. Política de privacidad.
+
+---
+
+## Fase 4 — Pulido y extras (cuando apetezca)
+
+- [ ] **Google Books** con nuestra clave como secreto del Worker, solo como respaldo: ediciones españolas y portadas que faltan en Open Library. Ojo con la cuota de 1.000 consultas al día.
+- [ ] **Traducción de sinopsis:** botón «Traducir» (traductor del navegador; si no lo hay, Workers AI con caché).
+- [ ] Escáner de ISBN con la cámara (sin decidir).
+- [ ] Cómics y manga, si algún día interesan.
+- [ ] Email con enlace mágico, si algún día hay dominio propio.
+- [ ] Rendimiento con bibliotecas grandes (listas virtualizadas).
+
+---
+
+## Pendiente de decidir o de recibir del usuario
+
+- **Subdominio de workers.dev** de su cuenta de Cloudflare (para desplegar, tarea 1.9).
+- Identificadores del código en inglés (como la v1) o en español (tarea 1.1).
+- Selector de periodos y plantillas extra de exportación (fase 2).
+- Escáner de ISBN (fase 4).
+- **No se ha subido nada a GitHub.** La rama `v2` y la etiqueta `v1.0.0` son locales. Preguntar antes de hacer push.

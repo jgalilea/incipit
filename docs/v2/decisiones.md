@@ -1,7 +1,10 @@
 # Incipit 2.0 — Decisiones
 
-Lo decidido hasta ahora, para no tener que reconstruirlo desde la conversación.
+Lo decidido hasta ahora, ordenado por tema. Las respuestas originales, ronda a ronda, están en [requisitos.md](requisitos.md);
+el porqué de cada decisión, en [analisis.md](analisis.md); las tareas, en [plan.md](plan.md).
 Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propuesta.html`).
+
+> Antes de cambiar una decisión de este archivo, pregúntaselo al usuario.
 
 ## Producto
 
@@ -81,7 +84,7 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   - el formato, que sirve para saber si la edición de Goodreads es un ebook y buscar la de papel;
   - **la reseña y las notas privadas**, a las notas de Incipit, separadas y marcadas como importadas.
 - **Idioma: español si existe.** La edición de Goodreads **no** sirve para saber en qué idioma se leyó, porque suele ser la que Goodreads pone por defecto al añadir el libro. En la biblioteca real de prueba, el 55 % estaba en inglés, francés, alemán o indonesio (Slam Dunk en tres idiomas, por ejemplo). Se usa la edición española si existe; si no, la original. En la revisión hay un interruptor por saga para pasarla al idioma original.
-- **El foco son los libros, no los cómics ni el manga** (el usuario los sigue en otras apps). Al importar se detectan y se ofrecen como una lista corregible. Para marcar uno hacen falta **dos indicios**: los temas de Open Library por sí solos dan falsos positivos, porque *El gran Gatsby* o *1984* tienen adaptaciones en cómic.
+- **El foco son los libros, no los cómics ni el manga** (el usuario los sigue en otras apps). Al importar se detectan y **no se importan por defecto**: aparecen en una lista desmarcada para marcar los que se quieran traer. Para detectar uno hacen falta **dos indicios**: los temas de Open Library por sí solos dan falsos positivos, porque *El gran Gatsby* o *1984* tienen adaptaciones en cómic.
 - **Goodreads no exporta la fecha de inicio:** las lecturas importadas solo tienen fecha de fin. Los leídos sin fecha (149 de 196 en la biblioteca de prueba) no cuentan en ningún resumen anual.
 - **Catálogo para la importación:** de momento, solo Open Library. Google Books queda para más adelante, para cubrir las ediciones españolas que faltan, las portadas y los cómics si algún día interesan. Lo que no se encuentra queda con los datos de Goodreads y portada tipográfica, en la lista de revisar.
 
