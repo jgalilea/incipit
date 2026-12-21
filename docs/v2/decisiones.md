@@ -1,0 +1,92 @@
+# Incipit 2.0 — Decisiones
+
+Lo decidido hasta ahora, para no tener que reconstruirlo desde la conversación.
+Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propuesta.html`).
+
+## Producto
+
+- Diario de lecturas personal en español. **Sin sistema social**: ni comentarios ni puntuaciones públicas.
+- Interfaz **solo en español**, con los textos centralizados por si algún día se traduce.
+- Gratis mientras se pueda (Cloudflare en el plan gratuito).
+
+## Arquitectura
+
+- **Primero local, sincronización opcional.** IndexedDB (Dexie) es la copia principal y la interfaz nunca espera a la red.
+- **Todo en Cloudflare:** un Worker sirve la PWA y la API (`/api/sync`, `/api/libros`, `/api/portada`, `/api/auth`). D1 para los datos de las cuentas.
+- **Dirección:** `incipit.<subdominio>.workers.dev` (sin dominio propio por ahora).
+- **Cuentas:** clave anónima con QR (también sirve de recuperación) y passkeys. Sin email hasta que haya dominio propio, porque enviar correo gratis lo exige.
+- **El Worker solo reenvía las peticiones y guarda las respuestas en caché**, porque el plan gratuito da 10 ms de CPU por petición. Emparejamientos, estadísticas e imágenes exportadas se calculan en el navegador.
+- La clave de Google Books vive como secreto del Worker. No hay proxies públicos.
+- Interfaz con React + TypeScript + Vite (se reaprovecha la v1).
+- **Orden de trabajo:** base local → resumen anual y exportaciones → cuentas y sincronización.
+- **Repositorio:** el mismo. La v1 está etiquetada como `v1.0.0` y la 2.0 se hace en la rama `v2`. Para pasar los datos de la v1: exportar el JSON e importarlo.
+
+## Diseño
+
+- **Estética suiza** (boceto B): blanco y negro, rejilla, Inter Tight y un solo color de acento.
+- De C se toman los **estantes en lista** y el **aviso del resumen anual**.
+- **Tema:** claro, oscuro y automático. Por defecto, automático.
+- **Color de acento** a elegir en Ajustes entre 8 fijos: azul (por defecto), rojo, naranja, amarillo, verde, violeta, rosa y negro (que en oscuro pasa a blanco). Cada uno define el texto que va encima y su versión legible como texto, en claro y en oscuro.
+- **Libros sin portada:** portada tipográfica propia.
+
+## Seguimiento
+
+- **Estados:** Leyendo, Pendiente, Leído y Abandonado.
+- **Puntuación:** una por libro, actualizable, en escala interna de 1 a 10 (0 = sin puntuar).
+  - Se ve como un **subrayado** geométrico del color de acento, con una palabra para cada valor (de «Un suplicio» a «Imprescindible»).
+  - **Se puede quitar** con un botón aparte del control.
+- **Lecturas:** cada vez que se lee un libro, con inicio, fin y resultado (terminada, abandonada o en curso).
+  - **Leyendo** abre una lectura con fecha de hoy. Si el libro ya estaba leído es una relectura; si estaba abandonado, se retoma.
+  - **Leído** y **Abandonado** cierran la lectura abierta con fecha de hoy.
+  - **Pendiente** descarta la lectura en curso.
+  - Las lecturas se pueden editar y eliminar, y todo cambio se puede **deshacer**.
+  - Solo puede haber una lectura abierta a la vez.
+- **Progreso:** opcional y sin fricción. Va en **%** por defecto (configurable en Ajustes y por libro).
+  - Se edita desde «Leyendo ahora» sin abrir el libro: arrastrar, ±5 % o escribir la cifra.
+  - «Lo terminé» pasa el libro a Leídos y pide la puntuación en la misma fila.
+- **Días de lectura:** se cuentan el primero y el último (empezar y acabar el mismo día = 1 día).
+
+## Resumen anual (y exportaciones)
+
+- **Datos:** libros (en grande), favorito al lado, todas las portadas a color, páginas por mes, páginas, nota media, países y relecturas. El nombre de la app y el año quedan en segundo plano.
+- **Páginas por mes:** las páginas de cada lectura se reparten a partes iguales entre sus días. Si hay progreso registrado, se usa ese ritmo. Si falta la fecha de inicio, todas las páginas van al mes en que se terminó. El **mejor mes** sale de esta línea.
+- Cada lectura cuenta en el año en que **termina**.
+- **Favorito:** el de nota más alta. Si hay empate, lo elige el usuario.
+- **Mosaico:** todas las portadas, al mayor tamaño que quepa. Si sobra espacio, se reparte arriba y abajo.
+- **Formatos:** 9:16, 4:5 y 1:1. Se generan al **doble de la resolución de las redes** (2160 px de ancho) y con la portada en el tamaño adecuado para que aguanten el zoom. La imagen no depende del tema de la app.
+- **Aviso en Biblioteca:** solo del 1 de diciembre al 15 de enero. El resto del año, el resumen sigue en la pestaña Resumen.
+
+## Catálogo y ediciones
+
+- Fuentes: Open Library, Google Books (con nuestra clave), Wikipedia ES y Wikidata. Se cruzan por ISBN y se guardan en caché.
+- **Cada libro apunta a una obra y muestra su edición principal**, elegida automáticamente. Las reglas, por orden:
+  1. En el idioma en que se leyó (por defecto, español).
+  2. De España (ISBN 978-84), configurable en Ajustes.
+  3. En papel, no ebook ni audio.
+  4. La edición normal: se penalizan las ilustradas, gráficas, bilingües, estuches y packs.
+  5. Con portada válida.
+  6. Con ISBN-13 y número de páginas.
+- Si el usuario **fija una edición**, la app nunca la vuelve a cambiar.
+- Si una sinopsis solo existe en inglés, se muestra en inglés con un botón «Traducir»: el traductor del navegador si lo hay y, si no, Workers AI con caché.
+
+## Importación desde Goodreads
+
+- **Solo el CSV oficial.** El RSS desaparece.
+- **Se trae:**
+  - la nota (×2);
+  - el estado (los estantes tipo «abandonados» o «dnf» pasan a Abandonado);
+  - la fecha de lectura y la de alta;
+  - el número de relecturas, que se convierte en lecturas;
+  - el año original;
+  - el formato, que sirve para saber si la edición de Goodreads es un ebook y buscar la de papel;
+  - **la reseña y las notas privadas**, a las notas de Incipit, separadas y marcadas como importadas.
+- **Idioma:** se respeta el de la edición de Goodreads (deducido del ISBN o del título) para buscar la edición principal.
+- **Goodreads no exporta la fecha de inicio:** las lecturas importadas solo tienen fecha de fin.
+- **Proceso:**
+  1. La biblioteca aparece al momento con los datos de Goodreads.
+  2. El emparejamiento sigue en segundo plano, con progreso.
+  3. Cada emparejamiento recibe un grado de confianza.
+  4. Resumen final: bien, para revisar y sin encontrar.
+  5. Pantalla para revisar los dudosos.
+- Dos entradas de Goodreads de la misma obra se funden en un libro con las dos lecturas.
+- Reimportar no duplica nada.
