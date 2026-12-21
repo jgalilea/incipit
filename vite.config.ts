@@ -2,6 +2,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { bundleBudget } from './scripts/bundle-budget'
 import { securityHeaders } from './scripts/security-headers'
 
 // La 2.0 se sirve desde la raíz de un Worker de Cloudflare (incipit.<subdominio>.workers.dev).
@@ -10,6 +11,8 @@ export default defineConfig({
   plugins: [
     react(),
     securityHeaders(),
+    // Presupuesto de JS al arrancar (gzip), decidido con el usuario: la build falla si se pasa.
+    bundleBudget(120),
     VitePWA({
       // Service worker propio (src/sw.ts): Workbox solo pone la lista de precarga.
       strategies: 'injectManifest',

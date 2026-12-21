@@ -29,8 +29,8 @@ móvil, sin conexión y en claro y oscuro.
 - [x] Vitest para la lógica y Playwright para las pruebas de extremo a extremo. Las pruebas de los bocetos sirven de referencia.
 - [x] PWA con `vite-plugin-pwa` en modo `injectManifest`, conservando las lecciones del service worker de la v1 (`ignoreVary` y respuestas redirigidas).
 - [x] Fuentes alojadas por nosotros (Inter Tight). Nada de Google Fonts ni CDN.
-- [ ] Presupuesto: menos de 100 KB de JS (gzip) al arrancar. Lo pesado (importación, exportación), bajo demanda.
-  **Hoy: 112 KB.** Todo salvo la Biblioteca va bajo demanda, pero React 19 (~62 KB) y Dexie (~30 KB) ya suman ~92. Pendiente de decidir con el usuario (ver README).
+- [x] Presupuesto: ~~menos de 100 KB~~ **120 KB** de JS (gzip) al arrancar (decidido con el usuario el 21-12-2026: React 19
+  y Dexie ya suman ~92). La build falla si se pasa (`scripts/bundle-budget.ts`). Hoy: 108,7 KiB. Lo pesado, bajo demanda.
 
 ### 1.2 Sistema de diseño (referencia: `bocetos/e-propuesta.html`)
 - [x] Variables de diseño: claro, oscuro y los 8 acentos con sus tres variantes (relleno, texto encima, acento como texto), en claro y en oscuro.
@@ -93,8 +93,10 @@ móvil, sin conexión y en claro y oscuro.
 - [x] Exportar una copia propia en JSON (completa) y en CSV.
 
 ### 1.9 Despliegue y calidad
-- [ ] **Pedir al usuario el subdominio de workers.dev** y desplegar los archivos estáticos en un Worker. La v1 sigue en GitHub Pages hasta el lanzamiento.
-  Preparado: `dist/_headers` con la CSP y la caché (se genera en cada build). Falta la configuración de `cf`, iniciar sesión en Cloudflare y desplegar.
+- [x] **Pedir al usuario el subdominio de workers.dev** y desplegar los archivos estáticos en un Worker. La v1 sigue en GitHub Pages hasta el lanzamiento.
+  Desplegado el 21-12-2026 en **https://incipit.jgalilea.workers.dev** con `npm run deploy` (`cf deploy ./dist`, configuración en
+  `cloudflare.config.ts`). Sustituyó a una build antigua de la v1 que había en ese Worker. Comprobado en la URL real: CSP y
+  cabeceras, rutas internas, búsqueda en Open Library real con portadas, service worker y uso sin conexión, sin errores.
 - [x] Lighthouse 95 o más, accesibilidad (teclado, lectores de pantalla, contraste en los 8 acentos y los dos temas) y pruebas de extremo a extremo de los flujos principales.
   Lighthouse en móvil (build local): rendimiento 99, accesibilidad 100, buenas prácticas 100, SEO 100. axe sin errores en claro y oscuro, con el acento azul y el amarillo.
 
@@ -151,8 +153,6 @@ hacer zoom.
 
 ## Pendiente de decidir o de recibir del usuario
 
-- **Subdominio de workers.dev** de su cuenta de Cloudflare (para desplegar, tarea 1.9).
-- **Presupuesto de JS al arrancar** (tarea 1.1): 112 KB gzip frente a los 100 previstos.
 - Selector de periodos y plantillas extra de exportación (fase 2).
 - Escáner de ISBN (fase 4).
 - **No se ha subido nada a GitHub.** La rama `v2` y la etiqueta `v1.0.0` son locales. Preguntar antes de hacer push.

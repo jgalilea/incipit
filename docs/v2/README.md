@@ -23,8 +23,8 @@ Material de apoyo:
 ## Estado actual (21-12-2026)
 
 - **Fase 0 (definición): terminada.**
-- **Fase 1 (base local): construida y probada en local; falta desplegarla** (tarea 1.9) y que el usuario la use con su
-  biblioteca real en el móvil, que es la condición de «terminada».
+- **Fase 1 (base local): construida, probada y desplegada** en **https://incipit.jgalilea.workers.dev**. Falta que el usuario
+  la instale en el móvil, importe su CSV real, revise los dudosos y la use a diario: esa es la condición de «terminada».
 - Rama de trabajo: **`v2`**. La v1 está en `main`, etiquetada `v1.0.0` y publicada en GitHub Pages; no se toca.
 - **Nada subido a GitHub:** la rama `v2` y la etiqueta `v1.0.0` solo existen en local.
 - El código de la v1 ya no está en la rama `v2`: la 2.0 se escribió de cero en `src/` y se portó lo útil.
@@ -57,11 +57,11 @@ npm run dev                     # para probarla en el navegador
 
 ## Siguiente paso
 
-1. **Decidir el presupuesto de JavaScript** (112 KB gzip al arrancar frente a 100 KB previstos). Ver [plan.md](plan.md).
-2. **Desplegar** en `incipit.<subdominio>.workers.dev`: hace falta el subdominio, iniciar sesión en Cloudflare con `cf` y
-   el visto bueno del usuario. `dist/_headers` ya está listo.
-3. Que el usuario importe su CSV real en el móvil, revise los dudosos y la use a diario. Con eso, la fase 1 está terminada.
-4. Después, la **fase 2** (resumen anual, exportaciones y el Worker de portadas).
+1. Que el usuario instale la app en el móvil, importe su CSV real, revise los dudosos y la use a diario. Con eso, la fase 1
+   está terminada. Lo que salga de ese uso, se corrige.
+2. Después, la **fase 2** (resumen anual, exportaciones y el Worker de portadas).
+
+Para volver a desplegar: `npm run deploy` (necesita la sesión de `npx cf auth login`; pregunta antes al usuario).
 
 ## Cómo retomar
 

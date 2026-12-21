@@ -16,7 +16,7 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 
 - **Primero local, sincronización opcional.** IndexedDB (Dexie) es la copia principal y la interfaz nunca espera a la red.
 - **Todo en Cloudflare:** un Worker sirve la PWA y la API (`/api/sync`, `/api/libros`, `/api/portada`, `/api/auth`). D1 para los datos de las cuentas.
-- **Dirección:** `incipit.<subdominio>.workers.dev` (sin dominio propio por ahora).
+- **Dirección:** **https://incipit.jgalilea.workers.dev** (sin dominio propio por ahora). Se despliega con el CLI `cf`.
 - **Cuentas:** clave anónima con QR (también sirve de recuperación) y passkeys. Sin email hasta que haya dominio propio, porque enviar correo gratis lo exige.
 - **El Worker solo reenvía las peticiones y guarda las respuestas en caché**, porque el plan gratuito da 10 ms de CPU por petición. Emparejamientos, estadísticas e imágenes exportadas se calculan en el navegador.
 - La clave de Google Books vive como secreto del Worker. No hay proxies públicos.
@@ -144,5 +144,6 @@ Detalles de implementación que no cambian ninguna decisión anterior. Se pueden
   llegaban al contraste AA.
 - **Estantes:** la puntuación se muestra con la cifra subrayada en el color de acento (el subrayado en miniatura no se
   entendía).
+- **Presupuesto de JS al arrancar: 120 KB gzip** (decidido con el usuario; el plan decía 100). La build falla si se pasa.
 - **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en
   cada build en `dist/_headers`.

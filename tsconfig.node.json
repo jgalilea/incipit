@@ -15,5 +15,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "tests", "scripts"]
+  "include": ["vite.config.ts", "playwright.config.ts", "cloudflare.config.ts", "tests", "scripts"]
 }
