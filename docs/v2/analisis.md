@@ -5,7 +5,7 @@ decisiones de [decisiones.md](decisiones.md).
 
 ## 1. Punto de partida: Incipit v1
 
-La v1 está en `main`, etiquetada `v1.0.0` y publicada en <https://jagalile.github.io/incipit/> (GitHub Pages). La forman 56
+La v1 está en `main`, etiquetada `v1.0.0` y publicada en <https://jgalilea.github.io/incipit/> (GitHub Pages). La forman 56
 commits y unas 5.800 líneas en React 18, Vite y TypeScript.
 
 **Lo que se aprovecha:**

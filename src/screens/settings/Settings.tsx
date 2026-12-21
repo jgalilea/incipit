@@ -147,7 +147,7 @@ export function Settings() {
       <p className="note">{t.settings.privacy}</p>
 
       <Section n={4} title={t.settings.about} />
-      <a className="setting-row link-row" href="https://github.com/jagalile/incipit/issues" target="_blank" rel="noopener noreferrer">
+      <a className="setting-row link-row" href="https://github.com/jgalilea/incipit/issues" target="_blank" rel="noopener noreferrer">
         <span>{t.settings.feedback}</span>
         <b>GitHub</b>
         <Icon name="chevron" size={14} />

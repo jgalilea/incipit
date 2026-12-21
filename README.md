@@ -6,8 +6,8 @@ qué has abandonado. Una PWA que funciona sin conexión y guarda tus datos en tu
 **En producción:** https://incipit.jgalilea.workers.dev
 
 > **Incipit 2.0** sustituye por completo a la v1. La v1 está archivada en la etiqueta
-> [`v1.0.0`](https://github.com/jagalile/incipit/tree/v1.0.0) y en la rama
-> [`v1`](https://github.com/jagalile/incipit/tree/v1).
+> [`v1.0.0`](https://github.com/jgalilea/incipit/tree/v1.0.0) y en la rama
+> [`v1`](https://github.com/jgalilea/incipit/tree/v1).
 
 ## Qué hace
 

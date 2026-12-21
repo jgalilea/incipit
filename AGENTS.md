@@ -4,7 +4,7 @@ Incipit es un diario de lecturas personal en español: una PWA sin red social, a
 
 - **`main` es Incipit 2.0.** Cada push a `main` lo despliega Cloudflare (Workers Builds) en https://incipit.jgalilea.workers.dev.
 - **La v1 está archivada** en la etiqueta `v1.0.0` y en la rama `v1`: no se toca. GitHub Pages sigue sirviendo su última
-  publicación (https://jagalile.github.io/incipit/) y ya no se actualiza.
+  publicación (https://jgalilea.github.io/incipit/) y ya no se actualiza.
 
 ## Antes de nada
 
