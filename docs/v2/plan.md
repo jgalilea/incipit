@@ -118,7 +118,19 @@ en inglés. Hay que medir, con la biblioteca real y el mismo método que la prue
   resúmenes en español de las obras conocidas.
 - [ ] **Otras:** ISBNdb (de pago), Hardcover (API abierta, centrada en inglés) y las librerías (Casa del Libro,
   Todostuslibros), que no tienen API pública utilizable. Descartar o confirmar.
+- [ ] **Saga y número de tomo** (pedido por el usuario el 21-12-2026). Hoy solo la tienen los libros importados de
+  Goodreads (que la lleva en el título, a menudo en inglés: «Mistborn») y los que se editan a mano; los añadidos desde
+  Buscar no la traen, porque Open Library no tiene un dato fiable de saga (su campo `series` es una etiqueta de la
+  comunidad, casi siempre en inglés y con pocos tomos). Medir con la biblioteca real qué fuente da saga, número y nombre
+  en español: Wikidata (saga y número de tomo), Google Books, BNE.
 - [ ] Con los resultados, decidir con el usuario qué fuentes se combinan, en qué orden y en qué fase.
+
+### Saga en la app (después de la investigación)
+
+- [ ] Rellenar la saga y el número al añadir o emparejar un libro, con la fuente que resulte mejor, y pasar al español
+  el nombre de la saga que viene de Goodreads cuando exista.
+- [ ] Mostrarla en más sitios: «Leyendo ahora», la ficha previa de Buscar y la ficha («Otros libros de la saga», con los
+  tomos que tenga el usuario y su estado). Hoy solo sale en la ficha y en los estantes (con orden por saga).
 
 ---
 
