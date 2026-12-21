@@ -2,8 +2,9 @@
 
 Incipit es un diario de lecturas personal en español: una PWA sin red social, alternativa a Goodreads.
 
-- **La v1** está en `main`, etiquetada `v1.0.0` y publicada en GitHub Pages: no se toca.
-- **La v2 (Incipit 2.0)** se hace en la rama **`v2`**.
+- **`main` es Incipit 2.0.** Cada push a `main` lo despliega Cloudflare (Workers Builds) en https://incipit.jgalilea.workers.dev.
+- **La v1 está archivada** en la etiqueta `v1.0.0` y en la rama `v1`: no se toca. GitHub Pages sigue sirviendo su última
+  publicación (https://jagalile.github.io/incipit/) y ya no se actualiza.
 
 ## Antes de nada
 
@@ -25,10 +26,11 @@ Lee **[`docs/v2/README.md`](docs/v2/README.md)**: estado actual, siguiente paso 
 
 ## Reglas
 
-- **No hagas `push` ni publiques nada sin preguntar.** La rama `v2` y la etiqueta `v1.0.0` aún no están en GitHub.
+- **No hagas `push` ni publiques nada sin preguntar.** Un push a `main` es un despliegue a producción. Para trabajo largo,
+  usa una rama y se une a `main` cuando el usuario lo apruebe.
 - **Datos personales solo en `datos/`**, que git ignora (exportación de Goodreads, resultados con su biblioteca, caché). El repositorio es público: nunca hagas commit de su exportación ni de listados de su biblioteca. La documentación cita algunos títulos sueltos como ejemplo de problemas; está bien, pero no añadas listados. A servicios externos (Open Library…) solo se envían título, autor e ISBN.
 - `bocetos/muestras/` también se ignora (imágenes con portadas con derechos).
-- No toques `main` (la v1 en producción).
+- No toques la rama `v1` ni la etiqueta `v1.0.0` (la v1 archivada).
 
 ## Entorno
 

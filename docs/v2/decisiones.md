@@ -27,7 +27,11 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 - **La app 2.0 sustituye a `src/` en la rama `v2`:** estructura nueva desde cero, portando a mano lo útil de la v1 (que sigue
   intacta en `main` y en `v1.0.0`).
 - **Orden de trabajo:** base local → resumen anual y exportaciones → cuentas y sincronización.
-- **Repositorio:** el mismo. La v1 está etiquetada como `v1.0.0` y la 2.0 se hace en la rama `v2`. Para pasar los datos de la v1: exportar el JSON e importarlo.
+- **Repositorio:** el mismo. **`main` es la 2.0**, unida con un merge explícito («Incipit 2.0: sustituye a la v1») para
+  que el historial muestre el cambio completo. La v1 queda archivada en la etiqueta `v1.0.0` y en la rama `v1`; GitHub
+  Pages deja de actualizarse y sigue sirviendo la última v1. Para pasar los datos de la v1: exportar el JSON e importarlo
+  (decidido el 21-12-2026).
+- **Despliegue:** Workers Builds conectado al repositorio. Cada push a `main` ejecuta `npm run build` y `npx cf deploy ./dist`.
 
 ## Diseño
 

@@ -25,9 +25,9 @@ Material de apoyo:
 - **Fase 0 (definición): terminada.**
 - **Fase 1 (base local): construida, probada y desplegada** en **https://incipit.jgalilea.workers.dev**. Falta que el usuario
   la instale en el móvil, importe su CSV real, revise los dudosos y la use a diario: esa es la condición de «terminada».
-- Rama de trabajo: **`v2`**. La v1 está en `main`, etiquetada `v1.0.0` y publicada en GitHub Pages; no se toca.
-- **Nada subido a GitHub:** la rama `v2` y la etiqueta `v1.0.0` solo existen en local.
-- El código de la v1 ya no está en la rama `v2`: la 2.0 se escribió de cero en `src/` y se portó lo útil.
+- **`main` es la 2.0** y está en GitHub. Cada push a `main` lo despliega Workers Builds en Cloudflare.
+- La v1 está archivada en la etiqueta `v1.0.0` y en la rama `v1`. GitHub Pages sigue sirviendo su última publicación.
+- La 2.0 se escribió de cero en `src/` y se portó lo útil de la v1.
 
 ### Qué hay
 
@@ -61,7 +61,8 @@ npm run dev                     # para probarla en el navegador
    está terminada. Lo que salga de ese uso, se corrige.
 2. Después, la **fase 2** (resumen anual, exportaciones y el Worker de portadas).
 
-Para volver a desplegar: `npm run deploy` (necesita la sesión de `npx cf auth login`; pregunta antes al usuario).
+Para desplegar: push a `main` (Workers Builds construye y publica). A mano, `npm run deploy` con la sesión de
+`npx cf auth login`. En ambos casos, pregunta antes al usuario.
 
 ## Cómo retomar
 
