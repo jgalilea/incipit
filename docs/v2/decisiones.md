@@ -80,8 +80,34 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   - el año original;
   - el formato, que sirve para saber si la edición de Goodreads es un ebook y buscar la de papel;
   - **la reseña y las notas privadas**, a las notas de Incipit, separadas y marcadas como importadas.
-- **Idioma:** se respeta el de la edición de Goodreads (deducido del ISBN o del título) para buscar la edición principal.
-- **Goodreads no exporta la fecha de inicio:** las lecturas importadas solo tienen fecha de fin.
+- **Idioma: español si existe.** La edición de Goodreads **no** sirve para saber en qué idioma se leyó, porque suele ser la que Goodreads pone por defecto al añadir el libro. En la biblioteca real de prueba, el 55 % estaba en inglés, francés, alemán o indonesio (Slam Dunk en tres idiomas, por ejemplo). Se usa la edición española si existe; si no, la original. En la revisión hay un interruptor por saga para pasarla al idioma original.
+- **El foco son los libros, no los cómics ni el manga** (el usuario los sigue en otras apps). Al importar se detectan y se ofrecen como una lista corregible. Para marcar uno hacen falta **dos indicios**: los temas de Open Library por sí solos dan falsos positivos, porque *El gran Gatsby* o *1984* tienen adaptaciones en cómic.
+- **Goodreads no exporta la fecha de inicio:** las lecturas importadas solo tienen fecha de fin. Los leídos sin fecha (149 de 196 en la biblioteca de prueba) no cuentan en ningún resumen anual.
+- **Catálogo para la importación:** de momento, solo Open Library. Google Books queda para más adelante, para cubrir las ediciones españolas que faltan, las portadas y los cómics si algún día interesan. Lo que no se encuentra queda con los datos de Goodreads y portada tipográfica, en la lista de revisar.
+
+### Reglas del emparejador (probadas con 310 libros reales)
+
+Resultado del prototipo, solo libros: **85 % con edición española, el 94 % de ellas con portada y el 96 % de España**. Tarda unos 8,6 minutos con la caché vacía (Open Library va lenta), así que se hace en segundo plano.
+
+1. **Obra:**
+   - Primero por ISBN (`/isbn/{isbn}.json` → obra).
+   - Si no, por búsqueda de título y autor con `lang=es`, comparando con el título de la obra **y** con los de sus ediciones en español (*El imperio final* frente a *The Final Empire*).
+   - Se usa el año original para desempatar.
+2. **Autor:**
+   - Se compara por apellido, también con los **nombres alternativos** del autor en Open Library (Достоевский, 刘慈欣…).
+   - Si la obra no tiene autor enlazado y se llegó por ISBN, el ISBN basta.
+3. **Idioma de cada edición:**
+   - El que marque Open Library; si no lo marca (muy habitual), se deduce del ISBN (978-84 España; 978-950/987/607… América) y del título.
+   - **Ojo con el catalán, el euskera y el gallego, que también usan 978-84.** Hay que detectar sus sellos (Columna, labutxaca, Edicions 62, Empúries, Proa…) y su léxico.
+4. **Ediciones:** se piden **paginadas** (algunas obras tienen más de 1.000). Las especiales (ilustradas, gráficas, bilingües, estuches, packs) penalizan, y también **CreateSpace e «Independently published»** (ediciones «Spanish Edition» de Amazon de dudosa legalidad).
+5. **Títulos:** se limpian los bilingües («La espada rota / The Broken Sword») y los «(Spanish Edition)».
+6. **Sagas:** todos los tomos con la misma editorial, eligiendo la que más tomos cubre, pero **solo entre ediciones casi tan buenas** como la elegida (sin perder país, portada ni formato). Si el nombre lleva el sello entre paréntesis, manda el sello («Penguin Random House (Nova)» → Nova).
+7. **Confianza:**
+   - **Alta:** por ISBN o con título exacto, y el autor coincide.
+   - **Media:** título parecido.
+   - **Baja:** el autor no coincide.
+
+   Las de confianza media y baja, y las no encontradas, van a «Revisar».
 - **Proceso:**
   1. La biblioteca aparece al momento con los datos de Goodreads.
   2. El emparejamiento sigue en segundo plano, con progreso.
