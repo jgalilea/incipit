@@ -25,18 +25,48 @@
         --acento: #2347ff;
         --sobre-acento: #ffffff;
         --acento-texto: #2347ff;
+        --superficie: #f0f0f0;
+        --portada-vacia: #0b0b0b;
+        --portada-vacia-tinta: #ffffff;
+        /* La exportación no depende del tema de la app: siempre usa la
+         * versión clara del acento (lo pone aplicaAcento). */
+        --exp-acento: #2347ff;
+        --exp-sobre: #ffffff;
         --sans: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;
         /* puntuación: subrayado geométrico, del color de acento */
-        --r-marca: color-mix(in srgb, var(--acento) 28%, #fff);
+        --r-marca: color-mix(in srgb, var(--acento) 28%, var(--fondo));
         --r-marca-radio: 0;
         --r-marca-forma: none;
         --r-marca-borde: inset 0 -3px 0 var(--acento);
         --r-borde: #d4d4d4;
       }
 
+      /* Tema oscuro: la misma rejilla suiza en negativo. Los filetes pasan a
+       * blanco y las superficies a grises muy oscuros. */
+      body[data-oscuro='true'] {
+        --fondo: #0e0e0e;
+        --tinta: #f2f2f2;
+        --t2: #a8a8a8;
+        --t3: #6f6f6f;
+        --hilo: #f2f2f2;
+        --hilo-suave: #272727;
+        --superficie: #1e1e1e;
+        --peligro: #ff6b5e;
+        --portada-vacia: #262626;
+        --portada-vacia-tinta: #f2f2f2;
+        --r-marca: color-mix(in srgb, var(--acento) 45%, var(--fondo));
+        --r-mezcla: normal;
+        --r-borde: #3a3a3a;
+      }
+
       .pantalla {
         font-family: var(--sans);
         letter-spacing: -0.01em;
+        color-scheme: light;
+      }
+
+      body[data-oscuro='true'] .pantalla {
+        color-scheme: dark;
       }
 
       /* Al hacer scroll, el contenido no pasa por debajo de la hora. */
@@ -73,8 +103,8 @@
         flex-direction: column;
         justify-content: space-between;
         padding: 9%;
-        background: var(--tinta);
-        color: #fff;
+        background: var(--portada-vacia);
+        color: var(--portada-vacia-tinta);
       }
 
       .sp-titulo {
@@ -363,7 +393,7 @@
 
       .e-unidad button[aria-pressed='true'] {
         background: var(--tinta);
-        color: #fff;
+        color: var(--fondo);
       }
 
       .e-editor-pie .e-terminar {
@@ -379,7 +409,7 @@
       .e-listo,
       .e-hecho {
         background: var(--tinta) !important;
-        color: #fff !important;
+        color: var(--fondo) !important;
       }
 
       .e-fin h3 {
@@ -473,7 +503,7 @@
         place-items: center;
         width: 30px;
         height: 30px;
-        background: #f0f0f0;
+        background: var(--superficie);
       }
 
       .e-estante.activo i {
@@ -607,7 +637,7 @@
 
       .sz-estados button[aria-pressed='true'] {
         background: var(--tinta);
-        color: #fff;
+        color: var(--fondo);
       }
 
       .sz-puntua {
@@ -749,7 +779,7 @@
         gap: 12px;
         padding: 12px 14px;
         background: var(--tinta);
-        color: #fff;
+        color: var(--fondo);
         font: 500 13.5px/1.3 var(--sans);
       }
 
@@ -762,7 +792,7 @@
         padding: 0;
         border: 0;
         background: none;
-        color: #fff;
+        color: var(--fondo);
         font: 700 11px/1 var(--sans);
         letter-spacing: 0.04em;
         text-transform: uppercase;
@@ -866,6 +896,9 @@
         display: flex;
         flex-direction: column;
         padding: 18px 20px 14px;
+        /* variables del acento redefinidas aquí con la versión «de exportación» */
+        --acento: var(--exp-acento);
+        --sobre-acento: var(--exp-sobre);
         background: var(--acento);
         color: var(--sobre-acento);
         font-family: var(--sans);
@@ -1228,30 +1261,58 @@
       }
 
       /* =========================================================== acento */
+      /* Cada acento: relleno (c), texto encima (sobre) y versión para usarlo
+       * como texto sobre el fondo (texto), en claro y en oscuro. En oscuro
+       * los textos se aclaran para que se lean sobre negro, y «negro» pasa a
+       * blanco (un acento negro sobre fondo negro no se vería). */
       const ACENTOS = [
-        { id: 'azul', nombre: 'Azul', c: '#2347ff', sobre: '#ffffff', texto: '#2347ff' },
-        { id: 'rojo', nombre: 'Rojo', c: '#e3260f', sobre: '#ffffff', texto: '#d0200a' },
-        { id: 'naranja', nombre: 'Naranja', c: '#ff6b1a', sobre: '#0b0b0b', texto: '#c2410c' },
-        { id: 'amarillo', nombre: 'Amarillo', c: '#ffd400', sobre: '#0b0b0b', texto: '#0b0b0b' },
-        { id: 'verde', nombre: 'Verde', c: '#00875a', sobre: '#ffffff', texto: '#00754e' },
-        { id: 'violeta', nombre: 'Violeta', c: '#6b3cf5', sobre: '#ffffff', texto: '#6b3cf5' },
-        { id: 'rosa', nombre: 'Rosa', c: '#ff4f9a', sobre: '#0b0b0b', texto: '#d6246e' },
-        { id: 'negro', nombre: 'Negro', c: '#111111', sobre: '#ffffff', texto: '#111111' },
+        { id: 'azul', nombre: 'Azul', claro: ['#2347ff', '#ffffff', '#2347ff'], oscuro: ['#2347ff', '#ffffff', '#8c9cff'] },
+        { id: 'rojo', nombre: 'Rojo', claro: ['#e3260f', '#ffffff', '#d0200a'], oscuro: ['#e3260f', '#ffffff', '#ff7a63'] },
+        { id: 'naranja', nombre: 'Naranja', claro: ['#ff6b1a', '#0b0b0b', '#c2410c'], oscuro: ['#ff6b1a', '#0b0b0b', '#ff9157'] },
+        { id: 'amarillo', nombre: 'Amarillo', claro: ['#ffd400', '#0b0b0b', '#0b0b0b'], oscuro: ['#ffd400', '#0b0b0b', '#ffd400'] },
+        { id: 'verde', nombre: 'Verde', claro: ['#00875a', '#ffffff', '#00754e'], oscuro: ['#00875a', '#ffffff', '#3dd09a'] },
+        { id: 'violeta', nombre: 'Violeta', claro: ['#6b3cf5', '#ffffff', '#6b3cf5'], oscuro: ['#6b3cf5', '#ffffff', '#ab95ff'] },
+        { id: 'rosa', nombre: 'Rosa', claro: ['#ff4f9a', '#0b0b0b', '#d6246e'], oscuro: ['#ff4f9a', '#0b0b0b', '#ff8cbf'] },
+        { id: 'negro', nombre: 'Negro', nombreOscuro: 'Blanco', claro: ['#111111', '#ffffff', '#111111'], oscuro: ['#f2f2f2', '#0b0b0b', '#f2f2f2'] },
       ]
 
-      function aplicaAcento(id) {
-        const a = ACENTOS.find((x) => x.id === id) ?? ACENTOS[0]
+      /* Tema: 'auto' (por defecto) sigue al sistema; 'claro' y 'oscuro' lo fijan. */
+      const sistemaOscuro = matchMedia('(prefers-color-scheme: dark)')
+      let tema = 'auto'
+      let acento = 'azul'
+      const esOscuro = () => tema === 'oscuro' || (tema === 'auto' && sistemaOscuro.matches)
+
+      function aplicaAspecto() {
+        const oscuro = esOscuro()
+        document.body.dataset.oscuro = String(oscuro)
+        const a = ACENTOS.find((x) => x.id === acento) ?? ACENTOS[0]
+        const [c, sobre, texto] = oscuro ? a.oscuro : a.claro
         const s = document.body.style
-        s.setProperty('--acento', a.c)
-        s.setProperty('--sobre-acento', a.sobre)
-        s.setProperty('--acento-texto', a.texto)
+        s.setProperty('--acento', c)
+        s.setProperty('--sobre-acento', sobre)
+        s.setProperty('--acento-texto', texto)
+        // La imagen exportada no cambia con el tema de la app.
+        s.setProperty('--exp-acento', a.claro[0])
+        s.setProperty('--exp-sobre', a.claro[1])
+        document.querySelectorAll('[data-acento]').forEach((b) => {
+          const x = ACENTOS.find((y) => y.id === b.dataset.acento)
+          const [cx, sx] = oscuro ? x.oscuro : x.claro
+          b.style.setProperty('--c', cx)
+          b.style.setProperty('--s', sx)
+          b.querySelector('span').textContent = (oscuro && x.nombreOscuro) || x.nombre
+          b.setAttribute('aria-checked', String(x.id === acento))
+        })
         document
-          .querySelectorAll('[data-acento]')
-          .forEach((b) => b.setAttribute('aria-checked', String(b.dataset.acento === a.id)))
+          .querySelectorAll('#aj-tema button')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tema === tema)))
+        document.getElementById('aj-tema-nota').textContent =
+          tema === 'auto' ? `Sigue al sistema (ahora: ${oscuro ? 'oscuro' : 'claro'}).` : ''
         try {
-          localStorage.setItem('incipit-boceto-acento', a.id)
+          localStorage.setItem('incipit-boceto-acento', acento)
+          localStorage.setItem('incipit-boceto-tema', tema)
         } catch {}
       }
+      sistemaOscuro.addEventListener('change', () => tema === 'auto' && aplicaAspecto())
 
       /* =================================================== estado de la demo */
       const estado = {
@@ -1593,10 +1654,13 @@
         <h3 class="sz-sec mayus"><span>01</span><span>Apariencia</span></h3>
         <p class="aj-etq">Color de acento</p>
         <div class="aj-colores" role="radiogroup" aria-label="Color de acento">${ACENTOS.map(
-          (a) =>
-            `<button role="radio" aria-checked="false" data-acento="${a.id}" style="--c:${a.c};--s:${a.sobre}"><i></i>${a.nombre}</button>`,
+          (a) => `<button role="radio" aria-checked="false" data-acento="${a.id}"><i></i><span>${a.nombre}</span></button>`,
         ).join('')}</div>
-        <div class="aj-fila"><span>Tema</span><b>Automático</b><span class="chev">${icono.chev}</span></div>
+        <div class="aj-fila"><span>Tema</span>
+          <div class="e-unidad" id="aj-tema" role="group" aria-label="Tema">
+            <button data-tema="auto" aria-pressed="true">Auto</button><button data-tema="claro" aria-pressed="false">Claro</button><button data-tema="oscuro" aria-pressed="false">Oscuro</button>
+          </div></div>
+        <p class="aj-nota" id="aj-tema-nota"></p>
 
         <h3 class="sz-sec mayus"><span>02</span><span>Lectura</span></h3>
         <div class="aj-fila"><span>Progreso por defecto</span>
@@ -1762,11 +1826,11 @@
           ${pruebaExportacion}
         </figure>`
 
-      let acentoGuardado = 'azul'
       try {
-        acentoGuardado = localStorage.getItem('incipit-boceto-acento') || 'azul'
+        acento = localStorage.getItem('incipit-boceto-acento') || 'azul'
+        tema = localStorage.getItem('incipit-boceto-tema') || 'auto'
       } catch {}
-      aplicaAcento(acentoGuardado)
+      aplicaAspecto()
       pintaLeyendo()
       pintaAviso()
       pintaEstantes()
@@ -1930,7 +1994,16 @@
       /* =================================================== eventos: ajustes */
       document.querySelector('.aj-colores').addEventListener('click', (e) => {
         const b = e.target.closest('[data-acento]')
-        if (b) aplicaAcento(b.dataset.acento)
+        if (!b) return
+        acento = b.dataset.acento
+        aplicaAspecto()
+      })
+
+      document.getElementById('aj-tema').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tema]')
+        if (!b) return
+        tema = b.dataset.tema
+        aplicaAspecto()
       })
 
       document.getElementById('aj-unidad').addEventListener('click', (e) => {
