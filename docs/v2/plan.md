@@ -102,6 +102,26 @@ móvil, sin conexión y en claro y oscuro.
 
 ---
 
+## Investigación pendiente — Fuentes de datos además de Open Library
+
+Pedido por el usuario el 21-12-2026, antes de la fase 2. Open Library tiene datos de la comunidad con errores (*Jurassic
+Park*: la ficha de la edición de Debolsillo dice «Parque Jurásico» y su portada, «Jurassic Park») y sinopsis casi siempre
+en inglés. Hay que medir, con la biblioteca real y el mismo método que la prueba de Open Library
+(`src/catalog/real-match.test.ts`), qué aporta cada fuente:
+
+- [ ] **Google Books** (con clave propia; sin clave da cuota agotada): ediciones españolas, portadas y, sobre todo,
+  **sinopsis en español**. Medir cobertura y calidad, y el consumo frente a la cuota de 1.000 consultas al día. La clave
+  iría como secreto del Worker. Si compensa, adelantar a la fase 2 el respaldo previsto en la fase 4.
+- [ ] **BNE** (datos.bne.es): catálogo oficial español. Fiabilidad, velocidad, CORS y qué datos da (títulos y editoriales
+  de las ediciones españolas; sin portadas ni sinopsis).
+- [ ] **Wikidata y Wikipedia en español:** título en español, saga y orden, país del autor (lo necesita el resumen) y
+  resúmenes en español de las obras conocidas.
+- [ ] **Otras:** ISBNdb (de pago), Hardcover (API abierta, centrada en inglés) y las librerías (Casa del Libro,
+  Todostuslibros), que no tienen API pública utilizable. Descartar o confirmar.
+- [ ] Con los resultados, decidir con el usuario qué fuentes se combinan, en qué orden y en qué fase.
+
+---
+
 ## Fase 2 — Resumen anual y exportaciones (y el Worker de catálogo y portadas)
 
 **Terminada cuando:** el usuario genera y comparte su resumen de 2026 en 9:16, 4:5 y 1:1 desde el móvil, y se ve nítido al
