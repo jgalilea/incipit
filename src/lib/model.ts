@@ -97,6 +97,8 @@ export interface Book extends Syncable {
   countries?: string[]
   /** Cuándo se completó con Wikidata y la BNE (si falta, está pendiente). */
   enrichedAt?: number
+  /** El usuario dio por buenos sus datos aunque falte algo (páginas, portada): no se le vuelve a avisar. */
+  dataReviewed?: boolean
 }
 
 /** Una anotación de progreso: por dónde ibas tal día (0-1 del libro). */

@@ -5,7 +5,7 @@ import type { MatchResult } from '../../catalog/match'
 import { descriptionOf, getWork, type OLWork } from '../../catalog/openLibrary'
 import { resolveWork, type SearchHit } from '../../catalog/search'
 import { wikidataForWork } from '../../catalog/enrich'
-import { wikipediaSummary, type WikidataInfo } from '../../catalog/wikidata'
+import { wikipediaSummary, type WikidataInfo, type WikidataSeries } from '../../catalog/wikidata'
 import { STATUSES, type Status } from '../../lib/model'
 import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
@@ -24,6 +24,7 @@ export function HitPreview({
   onOpen,
   onUndo,
   onEdition,
+  onSeries,
 }: {
   hit: SearchHit
   /** Si ya se añadió desde aquí: el detalle sigue abierto con la confirmación. */
@@ -33,6 +34,8 @@ export function HitPreview({
   onUndo: () => void
   /** Avisa de la edición que se guardaría, para que la cabecera del resultado muestre la misma. */
   onEdition?: (e: { title: string; coverId?: number }) => void
+  /** Avisa de la saga que ha encontrado (por autor y título), para que la lista la muestre también. */
+  onSeries?: (s: WikidataSeries) => void
 }) {
   const [work, setWork] = useState<OLWork | null | undefined>(undefined)
   const addRef = useRef<HTMLDivElement>(null)
@@ -62,6 +65,11 @@ export function HitPreview({
       alive = false
     }
   }, [hit.workId])
+
+  useEffect(() => {
+    if (wd?.info?.series) onSeries?.(wd.info.series)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wd?.info?.series?.item])
 
   const edition = resolved?.main ? toEdition(resolved.main.edition, hit.workId) : undefined
 

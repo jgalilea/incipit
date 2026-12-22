@@ -80,7 +80,7 @@ function Screen({ route }: { route: Route }) {
     case 'book':
       return <BookDetail key={route.id} id={route.id} />
     case 'search':
-      return <Search initial={route.q} />
+      return <Search key={route.q ?? ''} initial={route.q} />
     case 'manual':
       return <ManualAdd />
     case 'settings':

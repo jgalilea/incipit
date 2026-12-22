@@ -245,3 +245,95 @@ test('buscar: en un móvil estrecho, añadir tampoco cambia la altura', async ({
   await expect(preview.getByRole('status')).toContainText('Añadido a Abandonado')
   expect(Math.abs((await height()) - before)).toBeLessThan(1)
 })
+
+test('buscar: ordenar los resultados, saga heredada y estante tras añadir', async ({ page }) => {
+  await setup(page)
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('sanderson')
+  const titles = () => page.locator('.hits .hit b').allTextContents()
+  const sort = page.getByRole('group', { name: 'Ordenar resultados' })
+  await expect(sort.getByRole('button', { name: 'Relevancia' })).toHaveAttribute('aria-pressed', 'true')
+  // La «Juramentada» repetida (sin enlace en Wikidata) hereda la saga de su gemela.
+  await expect(page.locator('.hits li').filter({ hasText: '2023' })).toContainText('Saga · El archivo de las tormentas · 3')
+  await sort.getByRole('button', { name: 'A–Z' }).click()
+  expect(await titles()).toEqual(['El camino de los reyes', 'Juramentada', 'Juramentada'])
+  await sort.getByRole('button', { name: 'Año' }).click()
+  await expect(page.locator('.hits li').first()).toContainText('2010')
+  await sort.getByRole('button', { name: 'Saga' }).click()
+  await expect(page.locator('.hits li').first()).toContainText('El camino de los reyes')
+
+  // Tras añadir y cerrar el detalle, el resultado dice en qué estante está (sin recargar).
+  const first = page.getByRole('button', { name: /^El camino de los reyes/ })
+  await first.click()
+  await page.locator('.hit-preview').getByRole('button', { name: 'Pendiente', exact: true }).click()
+  await expect(page.locator('.hit-added')).toContainText('Añadido a Pendiente')
+  await first.click()
+  await expect(first).toContainText('En tu biblioteca · Pendiente')
+})
+
+test('ficha: el autor y la saga buscan por ese término', async ({ page }) => {
+  await setup(page)
+  await page.goto('/')
+  await addFromSearch(page, 'sombra viento', 'La sombra del viento', 'Leído')
+  await page.locator('.hit-preview').getByRole('button', { name: 'Abrir ficha' }).click()
+  await page.getByRole('link', { name: 'Carlos Ruiz Zafón' }).click()
+  await expect(page).toHaveURL(/\/buscar\?q=Carlos/)
+  await expect(page.getByRole('searchbox')).toHaveValue('Carlos Ruiz Zafón')
+  await expect(page.getByRole('button', { name: /La sombra del viento/ })).toBeVisible()
+  await page.goBack()
+  await page.getByRole('link', { name: 'El Cementerio de los Libros Olvidados' }).click()
+  await expect(page.getByRole('searchbox')).toHaveValue('El Cementerio de los Libros Olvidados')
+})
+
+test('importación: los dudosos y los de datos incompletos se marcan y llevan a Revisar', async ({ page }) => {
+  await setup(page)
+  const books = [
+    {
+      id: 'a',
+      title: 'Dudoso',
+      match: { state: 'matched', confidence: 'medium', sourceTitle: 'Dudoso (Goodreads)' },
+      pages: 100,
+      coverId: 1,
+      workId: 'OL90W',
+      enrichedAt: 1,
+    },
+    { id: 'b', title: 'Sin páginas', match: { state: 'matched', confidence: 'high' }, coverId: 1, workId: 'OL91W', enrichedAt: 1 },
+    { id: 'c', title: 'Completo', match: { state: 'matched', confidence: 'high' }, pages: 10, coverId: 1, workId: 'OL92W', enrichedAt: 1 },
+  ].map((b) => ({
+    updatedAt: 1,
+    deleted: 0,
+    editionPinned: false,
+    language: 'es',
+    authors: ['X'],
+    status: 'toRead',
+    rating: 0,
+    notes: '',
+    progressUnit: null,
+    addedAt: '2026-01-01',
+    source: 'goodreads',
+    ...b,
+  }))
+  await page.goto('/ajustes')
+  await page.getByLabel(/Importar copia/).setInputFiles({
+    name: 'c.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'incipit-backup', version: 2, exportedAt: '2026-12-21T10:00:00Z', books, readings: [] })),
+  })
+  await expect(page.getByRole('status')).toContainText('Copia importada')
+  await page.goto('/')
+  const notice = page.getByRole('link', { name: /Por revisar/ })
+  await expect(notice).toContainText('1 dudoso · 1 con datos incompletos')
+  // En el estante, cada uno con su etiqueta.
+  await page.getByRole('link', { name: /Pendientes/ }).click()
+  await expect(page.locator('.book-item').filter({ hasText: 'Dudoso' })).toContainText('Dudoso')
+  await expect(page.locator('.book-item').filter({ hasText: 'Sin páginas' })).toContainText('Faltan datos')
+  await expect(page.locator('.book-item').filter({ hasText: 'Completo' }).locator('.check-tag')).toHaveCount(0)
+  // En la ficha: «Dejarlo así» quita el aviso.
+  await page.locator('.book-item').filter({ hasText: 'Sin páginas' }).click()
+  await expect(page.getByRole('note')).toContainText('Faltan las páginas.')
+  await page.getByRole('button', { name: 'Dejarlo así' }).click()
+  await expect(page.getByRole('note')).toHaveCount(0)
+  // Revisar: el dudoso sigue ahí.
+  await page.goto('/revisar')
+  await expect(page.locator('.review-list').first()).toContainText('Dudoso')
+})

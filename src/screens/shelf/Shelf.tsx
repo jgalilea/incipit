@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { normalize } from '../../catalog/text'
+import { missingData, needsReview } from '../../import/stats'
 import { useBooks, useReadingsByBook } from '../../db/hooks'
 import type { Book, Reading, Status } from '../../lib/model'
 import { back } from '../../router'
@@ -14,7 +15,13 @@ type Sort = keyof typeof t.shelf.sorts
 /** La fecha que ordena cada estante: la de fin en Leídos y Abandonados, la de inicio en Leyendo y la de alta en Pendientes. */
 function dateOf(book: Book, readings: Reading[] | undefined): string {
   const rs = readings ?? []
-  if (book.status === 'read' || book.status === 'abandoned') return rs.map((r) => r.end ?? '').sort().at(-1) || book.addedAt
+  if (book.status === 'read' || book.status === 'abandoned')
+    return (
+      rs
+        .map((r) => r.end ?? '')
+        .sort()
+        .at(-1) || book.addedAt
+    )
   if (book.status === 'reading') return rs.find((r) => r.result === 'ongoing')?.start ?? book.addedAt
   return book.addedAt
 }
@@ -68,7 +75,13 @@ export function Shelf({ status }: { status: Status }) {
       </nav>
       <h1 className="page-title">{STATUS_PLURAL[status]}</h1>
       <div className="shelf-tools">
-        <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t.shelf.filterPlaceholder} aria-label={t.shelf.filter} />
+        <input
+          type="search"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder={t.shelf.filterPlaceholder}
+          aria-label={t.shelf.filter}
+        />
         <Segmented
           label={t.shelf.sort}
           value={sort}
@@ -90,6 +103,11 @@ export function Shelf({ status }: { status: Status }) {
                     {b.series}
                     {b.seriesIndex ? ` · ${b.seriesIndex}` : ''}
                   </small>
+                )}
+                {needsReview(b) ? (
+                  <small className="check-tag caps">{t.check.tagDoubtful}</small>
+                ) : (
+                  missingData(b).length > 0 && <small className="check-tag caps">{t.check.tagIncomplete}</small>
                 )}
               </span>
               {b.rating > 0 && (

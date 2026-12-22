@@ -3,6 +3,8 @@ import { CatalogError } from '../../catalog/openLibrary'
 import { addFromSearch, search, type SearchHit } from '../../catalog/search'
 import { deleteBook } from '../../db/repo'
 import { seriesForWorks, type WikidataSeries } from '../../catalog/wikidata'
+import { isSeriesQuery, seriesOfHits, sortHits, type HitSort } from '../../catalog/searchSort'
+import { Segmented } from '../../ui/Segmented'
 import { useBooks } from '../../db/hooks'
 import { today } from '../../lib/dates'
 import type { Status } from '../../lib/model'
@@ -27,6 +29,8 @@ export function Search({ initial }: { initial?: string }) {
   const [added, setAdded] = useState<Record<string, { id: string; status: Status }>>({})
   // Saga de cada resultado (de Wikidata), según va llegando.
   const [series, setSeries] = useState<Record<string, WikidataSeries>>({})
+  // Orden elegido por el usuario para esta búsqueda (si no, relevancia, o saga si se busca una).
+  const [userSort, setUserSort] = useState<HitSort | null>(null)
   const books = useBooks()
   const toast = useToast()
   const abort = useRef<AbortController>(undefined)
@@ -58,6 +62,7 @@ export function Search({ initial }: { initial?: string }) {
   // Búsqueda mientras se escribe, con una pausa para no saturar Open Library.
   useEffect(() => {
     const id = setTimeout(() => void run(q), 450)
+    setUserSort(null)
     return () => clearTimeout(id)
   }, [q])
 
@@ -67,6 +72,10 @@ export function Search({ initial }: { initial?: string }) {
   }, [])
 
   const inLibrary = new Map((books ?? []).filter((b) => b.workId).map((b) => [b.workId!, b]))
+  const hits = state.kind === 'done' ? state.hits : []
+  const hitSeries = seriesOfHits(hits, series)
+  const sort: HitSort = userSort ?? (isSeriesQuery(q, hits, hitSeries) ? 'series' : 'relevance')
+  const sorted = sortHits(hits, sort, hitSeries, Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, v.title])))
 
   const add = async (hit: SearchHit, status: Status, resolved: MatchResult | null) => {
     let book
@@ -124,9 +133,20 @@ export function Search({ initial }: { initial?: string }) {
         {state.kind === 'done' && state.hits.length === 0 && <p className="note">{t.search.none}</p>}
       </div>
 
-      {state.kind === 'done' && state.hits.length > 0 && (
+      {hits.length > 1 && (
+        <div className="hit-sort">
+          <Segmented
+            label={t.search.sortLabel}
+            value={sort}
+            onChange={setUserSort}
+            options={(Object.keys(t.search.sorts) as HitSort[]).map((k) => ({ value: k, label: t.search.sorts[k] }))}
+          />
+        </div>
+      )}
+
+      {hits.length > 0 && (
         <ul className="hits">
-          {state.hits.map((h) => {
+          {sorted.map((h) => {
             const justAdded = added[h.workId]
             // Lo recién añadido sigue mostrándose como resultado abierto, no como «En tu biblioteca».
             const mine = justAdded ? undefined : inLibrary.get(h.workId)
@@ -154,13 +174,15 @@ export function Search({ initial }: { initial?: string }) {
                       {h.authors.slice(0, 2).join(', ')}
                       {h.year ? ` · ${h.year}` : ''}
                     </small>
-                    {series[h.workId] && (
+                    {hitSeries[h.workId] && (
                       <small className="hit-series">
-                        {t.book.series} · {t.book.seriesLine(series[h.workId]!.name, series[h.workId]!.index)}
+                        {t.book.series} · {t.book.seriesLine(hitSeries[h.workId]!.name, hitSeries[h.workId]!.index)}
                       </small>
                     )}
-                    {/* Lo recién añadido no: lo dice la confirmación, y una línea más movería todo. */}
-                    {mine && <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[mine.status])}</small>}
+                    {/* Lo recién añadido, al cerrar el detalle: abierto lo dice la confirmación (y una línea más movería todo). */}
+                    {(mine || (justAdded && !expanded)) && (
+                      <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[(mine ?? justAdded)!.status])}</small>
+                    )}
                   </span>
                 </button>
                 {expanded && (
@@ -171,6 +193,7 @@ export function Search({ initial }: { initial?: string }) {
                     onOpen={() => justAdded && navigate({ name: 'book', id: justAdded.id })}
                     onUndo={() => void undo(h.workId)}
                     onEdition={(e) => setChosen((c) => ({ ...c, [h.workId]: e }))}
+                    onSeries={(found) => setSeries((s) => (s[h.workId] ? s : { ...s, [h.workId]: found }))}
                   />
                 )}
               </li>

@@ -198,6 +198,30 @@ export const WORKS: W[] = [
       }),
     ],
   },
+  // Una saga con la misma obra repetida en Open Library (como «Juramentada»): la 2.ª no tiene enlace en Wikidata.
+  ...(
+    [
+      ['OL6W', 'El camino de los reyes', 2010, 61],
+      ['OL7W', 'Juramentada', 2017, 71],
+      ['OL8W', 'Juramentada', 2023, 81],
+    ] as const
+  ).map(([id, title, year, n]) => ({
+    id,
+    title,
+    author: { key: '/authors/OL6A', name: 'Brandon Sanderson' },
+    year,
+    description: `${title}, de Brandon Sanderson.`,
+    editions: [
+      ed(n, {
+        title,
+        publishers: ['Nova'],
+        publish_date: String(year),
+        isbn_13: [`97884666${n}000`],
+        number_of_pages: 1000,
+        covers: [6000 + n],
+      }),
+    ],
+  })),
 ]
 
 /** Wikidata simulado: obra de Open Library → ficha (Hail Mary no está, a propósito). */
@@ -205,6 +229,8 @@ export const WIKIDATA: Record<
   string,
   { item: string; es?: string; series?: { name: string; es: boolean; n?: string }; country: string; wiki?: string; summary?: string }
 > = {
+  OL6W: { item: 'Q6', series: { name: 'El archivo de las tormentas', es: true, n: '1' }, country: 'Estados Unidos' },
+  OL7W: { item: 'Q7', series: { name: 'El archivo de las tormentas', es: true, n: '3' }, country: 'Estados Unidos' },
   OL1W: {
     item: 'Q1',
     es: 'La sombra del viento',

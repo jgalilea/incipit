@@ -171,6 +171,8 @@ export const t = {
       savesOriginal: 'No hay edición en español: se guardará esta. Puedes cambiarla luego en la ficha.',
     },
     addedTo: (s: string) => `Añadido a ${s}`,
+    sortLabel: 'Ordenar resultados',
+    sorts: { relevance: 'Relevancia', year: 'Año', series: 'Saga', title: 'A–Z' } as const,
     openBook: 'Abrir ficha',
   },
 
@@ -208,6 +210,24 @@ export const t = {
     pages: 'Páginas',
     average: 'Nota media',
     rereads: 'Relecturas',
+  },
+
+  check: {
+    title: 'Por revisar',
+    doubtful: (n: number) => plural(n, 'dudoso', 'dudosos'),
+    incomplete: (n: number) => `${n} con datos incompletos`,
+    tagDoubtful: 'Dudoso',
+    tagIncomplete: 'Faltan datos',
+    missing: { pages: 'las páginas', cover: 'la portada' } as const,
+    missingLine: (fields: string[]) => `Faltan ${fields.join(' y ')}.`,
+    doubtfulLine: 'La importación no está segura de que sea este libro.',
+    fromGoodreads: (t: string) => `En Goodreads: «${t}».`,
+    ok: 'Está bien',
+    review: 'Revisar',
+    edit: 'Editar',
+    changeEdition: 'Cambiar edición',
+    keep: 'Dejarlo así',
+    section: 'Datos incompletos',
   },
 
   toast: {

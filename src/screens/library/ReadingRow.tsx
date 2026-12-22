@@ -179,9 +179,14 @@ function Editor({
 
   const onKey = (e: KeyboardEvent) => {
     const unitStep = inPages ? 1 / pages! : 0.01
-    const d = { ArrowRight: unitStep, ArrowUp: unitStep, ArrowLeft: -unitStep, ArrowDown: -unitStep, PageUp: 10 * unitStep, PageDown: -10 * unitStep }[
-      e.key
-    ]
+    const d = {
+      ArrowRight: unitStep,
+      ArrowUp: unitStep,
+      ArrowLeft: -unitStep,
+      ArrowDown: -unitStep,
+      PageUp: 10 * unitStep,
+      PageDown: -10 * unitStep,
+    }[e.key]
     if (d !== undefined) {
       e.preventDefault()
       onChange(fraction + d, 300)

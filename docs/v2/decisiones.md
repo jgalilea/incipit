@@ -80,6 +80,14 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 - **Sin zoom** (pedido por el usuario el 22-12-2026, para que parezca una app nativa): `maximum-scale=1,
   user-scalable=no` y sin zoom por doble toque. Los textos ya tienen buen tamaño y se respeta el tamaño de letra del
   sistema.
+- **Orden en Buscar** (22-12-2026): Relevancia (la de Open Library, por defecto) · Año · Saga · A–Z. Si lo que buscas es
+  el nombre de una saga, se ordena solo por tomo.
+- **Autor y saga enlazados** en la ficha (22-12-2026): al tocarlos se busca por ese término.
+- **Libros por revisar** (22-12-2026, el usuario eligió «las dos cosas»): se marcan en la app los **dudosos** de la
+  importación (sin revisar) y los que tienen **datos incompletos** (sin páginas o sin portada), cada uno con su aviso, y
+  la Biblioteca lleva a «Revisar».
+- **Ediciones de otros países de habla hispana** (México, Argentina…) en Ajustes: aplazado a una fase posterior; por ahora,
+  España.
 - **Compartir a otras apps** (Instagram, Reddit…): ya lo hace el botón «Compartir» con la Web Share API, que abre el
   menú del sistema. Solo existe en HTTPS, así que en la copia local por IP no aparece; se prueba al desplegar.
 - **Plantillas de la imagen** (decidido el 22-12-2026, boceto F): la E y tres más: **tipográfica** (cartel sin portadas),

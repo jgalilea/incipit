@@ -167,6 +167,11 @@ hacer zoom.
     el 22-12-2026:** Satori + resvg pesan 1,8 MB comprimidos; canvas 2D, 5 KB, nítido a 2160 px y 4 s como mucho por
     imagen con 120 portadas reales (`tests/e2e/export-samples.spec.ts`). **Confirmado: canvas 2D.**
 - [x] Compartir con la Web Share API (archivo) en el móvil; descargar en el ordenador.
+- [x] **Ajustes pedidos al probar en el móvil (22-12-2026):** estaciones en vez de verano; sin zoom; Buscar más suave
+  (fundido al llegar la edición, confirmación en el sitio sin saltos, estante visible tras añadir); orden de resultados
+  (relevancia, año, saga, A–Z; por tomo si se busca una saga); saga también en la lista (y heredada por obras repetidas);
+  autor y saga de la ficha enlazados a Buscar; marcas de **dudosos** y **datos incompletos** con aviso en la Biblioteca,
+  etiqueta en los estantes, aviso en la ficha y apartado en Revisar.
 - [x] Más plantillas llamativas: **las tres del boceto F** (tipográfica, muro de portadas y calendario), elegidas el
   22-12-2026.
 
@@ -189,6 +194,8 @@ hacer zoom.
 - [ ] Cómics y manga, si algún día interesan.
 - [ ] Email con enlace mágico, si algún día hay dominio propio.
 - [ ] Rendimiento con bibliotecas grandes (listas virtualizadas).
+- [ ] **Ediciones de otros países de habla hispana** en Ajustes (México, Argentina…; hoy solo España). Pedido el
+  22-12-2026 y aplazado aquí.
 
 ---
 

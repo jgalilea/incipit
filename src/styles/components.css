@@ -749,6 +749,19 @@
   font: 600 13.5px/1.15 var(--sans);
 }
 
+/* Autor y saga de la ficha: buscan por ese término. */
+.data-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent-text) 55%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.data-link:hover {
+  color: var(--accent-text);
+}
+
 .book-data .link-accent {
   margin: 0;
 }
@@ -1061,6 +1074,10 @@
   background: none;
   color: var(--ink);
   text-align: left;
+}
+
+.hit-sort {
+  margin: 4px 0 6px;
 }
 
 .hits.compact .hit {
@@ -1943,4 +1960,53 @@
   right: 14px;
   bottom: 10px;
   font: 700 22px/1 var(--sans);
+}
+
+/* «Por revisar» en la Biblioteca: dudosos y datos incompletos */
+.check-notice {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--rule);
+  border-left: 4px solid var(--accent);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.check-notice span {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.check-notice .chev {
+  font: 700 18px/1 var(--sans);
+  color: var(--ink);
+}
+
+.check-tag {
+  color: var(--accent-text);
+}
+
+/* Aviso en la ficha: dudoso o con datos incompletos */
+.book-check {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-left: 4px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg));
+}
+
+.book-check p {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.book-check p + p {
+  margin-top: 4px;
+}
+
+.book-check .actions {
+  margin-top: 10px;
 }
