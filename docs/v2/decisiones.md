@@ -81,7 +81,10 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   user-scalable=no` y sin zoom por doble toque. Los textos ya tienen buen tamaño y se respeta el tamaño de letra del
   sistema.
 - **Orden en Buscar** (22-12-2026): Relevancia (la de Open Library, por defecto) · Año · Saga · A–Z. Si lo que buscas es
-  el nombre de una saga, se ordena solo por tomo.
+  el nombre de una saga, se ordena solo por tomo. La saga se busca para todos los resultados antes de abrirlos: primero
+  por enlace directo y, para los que falten, por título y autor (dos consultas a Wikidata en total).
+- **Órdenes reversibles** (22-12-2026, en Buscar y en los estantes): tocar otra vez el orden activo lo invierte, con una
+  flecha ↑/↓ que indica el sentido. Lo que no tiene el dato (año, saga) va siempre al final. La relevancia no se invierte.
 - **Autor y saga enlazados** en la ficha (22-12-2026): al tocarlos se busca por ese término.
 - **Libros por revisar** (22-12-2026, el usuario eligió «las dos cosas»): se marcan en la app los **dudosos** de la
   importación (sin revisar) y los que tienen **datos incompletos** (sin páginas o sin portada), cada uno con su aviso, y

@@ -1080,6 +1080,16 @@
   margin: 4px 0 6px;
 }
 
+.hit-sort .note {
+  margin-top: 6px;
+}
+
+/* Flecha del sentido del orden (toca otra vez para invertirlo). */
+.sort-dir {
+  margin-left: 4px;
+  font-weight: 700;
+}
+
 .hits.compact .hit {
   grid-template-columns: 36px 1fr auto;
 }

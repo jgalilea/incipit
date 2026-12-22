@@ -7,7 +7,7 @@ import { back } from '../../router'
 import { STATUS_PLURAL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
 import { ratingText } from '../../lib/rating'
-import { Segmented } from '../../ui/Segmented'
+import { SortControl, type SortOption } from '../../ui/SortControl'
 import { Link } from '../../ui/TabBar'
 
 type Sort = keyof typeof t.shelf.sorts
@@ -28,20 +28,30 @@ function dateOf(book: Book, readings: Reading[] | undefined): string {
 
 const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true })
 
-export function sortBooks(books: Book[], sort: Sort, readings: Map<string, Reading[]>): Book[] {
+/** `reversed`: al revés de lo normal (la fecha va de más reciente a más antiguo; el resto, ascendente). */
+export function sortBooks(books: Book[], sort: Sort, readings: Map<string, Reading[]>, reversed = false): Book[] {
+  const sign = reversed ? -1 : 1
   const by = {
-    added: (a: Book, b: Book) => dateOf(b, readings.get(b.id)).localeCompare(dateOf(a, readings.get(a.id))),
-    title: (a: Book, b: Book) => collator.compare(a.title, b.title),
-    author: (a: Book, b: Book) => collator.compare(surnameKey(a), surnameKey(b)) || collator.compare(a.title, b.title),
-    // Por saga y número; los libros sin saga, al final, por título.
+    added: (a: Book, b: Book) => sign * dateOf(b, readings.get(b.id)).localeCompare(dateOf(a, readings.get(a.id))),
+    title: (a: Book, b: Book) => sign * collator.compare(a.title, b.title),
+    author: (a: Book, b: Book) => sign * (collator.compare(surnameKey(a), surnameKey(b)) || collator.compare(a.title, b.title)),
+    // Por saga y número; los libros sin saga, siempre al final, por título.
     series: (a: Book, b: Book) =>
       Number(!a.series) - Number(!b.series) ||
-      collator.compare(a.series ?? '', b.series ?? '') ||
-      (Number(a.seriesIndex) || 0) - (Number(b.seriesIndex) || 0) ||
-      collator.compare(a.title, b.title),
+      sign *
+        (collator.compare(a.series ?? '', b.series ?? '') ||
+          (Number(a.seriesIndex) || 0) - (Number(b.seriesIndex) || 0) ||
+          collator.compare(a.title, b.title)),
   }[sort]
   return [...books].sort(by)
 }
+
+const SHELF_SORTS: SortOption<Sort>[] = [
+  { value: 'added', label: t.shelf.sorts.added, dir: 'desc', says: t.sortSays.date },
+  { value: 'title', label: t.shelf.sorts.title, dir: 'asc', says: t.sortSays.alpha },
+  { value: 'author', label: t.shelf.sorts.author, dir: 'asc', says: t.sortSays.alpha },
+  { value: 'series', label: t.shelf.sorts.series, dir: 'asc', says: t.sortSays.series },
+]
 
 const surnameKey = (b: Book) => {
   const name = b.authors[0] ?? ''
@@ -54,14 +64,15 @@ export function Shelf({ status }: { status: Status }) {
   const readings = useReadingsByBook()
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState<Sort>('added')
+  const [reversed, setReversed] = useState(false)
 
   const list = useMemo(() => {
     if (!books || !readings) return []
     const q = normalize(filter)
     const inShelf = books.filter((b) => b.status === status)
     const filtered = q ? inShelf.filter((b) => normalize(`${b.title} ${b.authors.join(' ')} ${b.series ?? ''}`).includes(q)) : inShelf
-    return sortBooks(filtered, sort, readings)
-  }, [books, readings, status, filter, sort])
+    return sortBooks(filtered, sort, readings, reversed)
+  }, [books, readings, status, filter, sort, reversed])
 
   const total = books?.filter((b) => b.status === status).length ?? 0
 
@@ -82,11 +93,12 @@ export function Shelf({ status }: { status: Status }) {
           placeholder={t.shelf.filterPlaceholder}
           aria-label={t.shelf.filter}
         />
-        <Segmented
+        <SortControl
           label={t.shelf.sort}
           value={sort}
-          onChange={setSort}
-          options={(Object.keys(t.shelf.sorts) as Sort[]).map((k) => ({ value: k, label: t.shelf.sorts[k] }))}
+          reversed={reversed}
+          onChange={(v, r) => (setSort(v), setReversed(r))}
+          options={SHELF_SORTS}
         />
       </div>
       {books && list.length === 0 && <p className="empty">{total ? t.shelf.noMatches : t.shelf.empty}</p>}

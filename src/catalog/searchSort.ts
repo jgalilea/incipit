@@ -52,18 +52,19 @@ export function sortHits(
   sort: HitSort,
   series: Record<string, WikidataSeries>,
   titles: Record<string, string> = {},
+  reversed = false,
 ): SearchHit[] {
   if (sort === 'relevance') return hits
   const title = (h: SearchHit) => titles[h.workId] ?? h.title
-  // Con empate, se respeta la relevancia (sort es estable).
+  const sign = reversed ? -1 : 1
+  // Lo que no tiene el dato (año, saga) va siempre al final; con empate, se respeta la relevancia (sort es estable).
+  const last = <V>(va: V | undefined, vb: V | undefined, cmp: (x: V, y: V) => number) =>
+    va === undefined || vb === undefined ? (va === undefined ? 1 : 0) - (vb === undefined ? 1 : 0) : sign * cmp(va, vb)
   const list = [...hits]
-  if (sort === 'title') return list.sort((a, b) => collator.compare(title(a), title(b)))
-  if (sort === 'year') return list.sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity))
-  // Saga: por nombre de saga y tomo; sin saga, al final (por relevancia).
-  return list.sort((a, b) => {
-    const sa = series[a.workId]
-    const sb = series[b.workId]
-    if (!sa || !sb) return sa ? -1 : sb ? 1 : 0
-    return collator.compare(sa.name, sb.name) || index(sa) - index(sb)
-  })
+  if (sort === 'title') return list.sort((a, b) => sign * collator.compare(title(a), title(b)))
+  if (sort === 'year') return list.sort((a, b) => last(a.year, b.year, (x, y) => x - y))
+  // Saga: por nombre de saga y tomo.
+  return list.sort((a, b) =>
+    last(series[a.workId], series[b.workId], (sa, sb) => collator.compare(sa.name, sb.name) || index(sa) - index(sb)),
+  )
 }

@@ -44,10 +44,35 @@ test('tiempos de navegación', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   for (let round = 1; round <= 2; round++) {
-    await timed(page, `${round}ª Biblioteca → Leídos`, () => page.getByRole('link', { name: /Leídos/ }).click(), () => page.locator('.book-item').first().waitFor())
-    await timed(page, `${round}ª Leídos → Ficha`, () => page.locator('.book-item').first().click(), () => page.locator('.book-title').waitFor())
-    await timed(page, `${round}ª Ficha → Buscar`, () => page.getByRole('link', { name: 'Buscar' }).click(), () => page.getByRole('searchbox').waitFor())
-    await timed(page, `${round}ª Buscar → Resumen`, () => page.getByRole('link', { name: 'Resumen' }).click(), () => page.locator('.summary-hero').waitFor())
-    await timed(page, `${round}ª Resumen → Biblioteca`, () => page.getByRole('link', { name: 'Biblioteca' }).click(), () => page.locator('.now-row').first().waitFor())
+    await timed(
+      page,
+      `${round}ª Biblioteca → Leídos`,
+      () => page.getByRole('link', { name: /Leídos/ }).click(),
+      () => page.locator('.book-item').first().waitFor(),
+    )
+    await timed(
+      page,
+      `${round}ª Leídos → Ficha`,
+      () => page.locator('.book-item').first().click(),
+      () => page.locator('.book-title').waitFor(),
+    )
+    await timed(
+      page,
+      `${round}ª Ficha → Buscar`,
+      () => page.getByRole('link', { name: 'Buscar' }).click(),
+      () => page.getByRole('searchbox').waitFor(),
+    )
+    await timed(
+      page,
+      `${round}ª Buscar → Resumen`,
+      () => page.getByRole('link', { name: 'Resumen' }).click(),
+      () => page.locator('.summary-hero').waitFor(),
+    )
+    await timed(
+      page,
+      `${round}ª Resumen → Biblioteca`,
+      () => page.getByRole('link', { name: 'Biblioteca' }).click(),
+      () => page.locator('.now-row').first().waitFor(),
+    )
   }
 })

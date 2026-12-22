@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { CatalogError } from '../../catalog/openLibrary'
 import { addFromSearch, search, type SearchHit } from '../../catalog/search'
 import { deleteBook } from '../../db/repo'
-import { seriesForWorks, type WikidataSeries } from '../../catalog/wikidata'
+import { seriesByTitle, seriesForWorks, type WikidataSeries } from '../../catalog/wikidata'
+import { splitTitle } from '../../catalog/text'
 import { isSeriesQuery, seriesOfHits, sortHits, type HitSort } from '../../catalog/searchSort'
-import { Segmented } from '../../ui/Segmented'
+import { SortControl, type SortOption } from '../../ui/SortControl'
 import { useBooks } from '../../db/hooks'
 import { today } from '../../lib/dates'
 import type { Status } from '../../lib/model'
@@ -14,6 +15,13 @@ import { navigate } from '../../router'
 import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
 import { useToast } from '../../ui/Toast'
+
+const HIT_SORTS: SortOption<HitSort>[] = [
+  { value: 'relevance', label: t.search.sorts.relevance },
+  { value: 'year', label: t.search.sorts.year, dir: 'asc', says: t.sortSays.date },
+  { value: 'series', label: t.search.sorts.series, dir: 'asc', says: t.sortSays.series },
+  { value: 'title', label: t.search.sorts.title, dir: 'asc', says: t.sortSays.alpha },
+]
 
 type State =
   { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; hits: SearchHit[]; total: number } | { kind: 'error'; offline: boolean }
@@ -31,6 +39,8 @@ export function Search({ initial }: { initial?: string }) {
   const [series, setSeries] = useState<Record<string, WikidataSeries>>({})
   // Orden elegido por el usuario para esta búsqueda (si no, relevancia, o saga si se busca una).
   const [userSort, setUserSort] = useState<HitSort | null>(null)
+  const [reversed, setReversed] = useState(false)
+  const [seriesLoading, setSeriesLoading] = useState(false)
   const books = useBooks()
   const toast = useToast()
   const abort = useRef<AbortController>(undefined)
@@ -46,13 +56,25 @@ export function Search({ initial }: { initial?: string }) {
       const { hits, total } = await search(term, { signal: ctrl.signal })
       if (ctrl.signal.aborted) return
       setState({ kind: 'done', hits, total })
-      // La saga de todos los resultados, en una sola consulta a Wikidata y sin frenar la lista.
-      seriesForWorks(
-        hits.map((h) => h.workId),
-        { signal: ctrl.signal },
-      )
-        .then((found) => !ctrl.signal.aborted && setSeries((s) => ({ ...s, ...Object.fromEntries(found) })))
-        .catch(() => undefined)
+      // La saga de todos los resultados, sin frenar la lista: primero por enlace directo y,
+      // para los que falten, por título y autor (cada pasada, una sola consulta a Wikidata).
+      setSeriesLoading(true)
+      void (async () => {
+        const direct = await seriesForWorks(
+          hits.map((h) => h.workId),
+          { signal: ctrl.signal },
+        ).catch(() => new Map<string, WikidataSeries>())
+        if (ctrl.signal.aborted) return
+        setSeries((s) => ({ ...s, ...Object.fromEntries(direct) }))
+        const rest = hits.filter((h) => !direct.has(h.workId))
+        const byTitle = await seriesByTitle(
+          rest.map((h) => ({ workId: h.workId, titles: [h.title, splitTitle(h.title).title], author: h.authors[0] })),
+          { signal: ctrl.signal },
+        ).catch(() => new Map<string, WikidataSeries>())
+        if (ctrl.signal.aborted) return
+        setSeries((s) => ({ ...Object.fromEntries(byTitle), ...s }))
+        setSeriesLoading(false)
+      })()
     } catch (e) {
       if (e instanceof CatalogError && e.kind === 'aborted') return
       setState({ kind: 'error', offline: e instanceof CatalogError && e.kind === 'offline' })
@@ -63,6 +85,7 @@ export function Search({ initial }: { initial?: string }) {
   useEffect(() => {
     const id = setTimeout(() => void run(q), 450)
     setUserSort(null)
+    setReversed(false)
     return () => clearTimeout(id)
   }, [q])
 
@@ -75,7 +98,7 @@ export function Search({ initial }: { initial?: string }) {
   const hits = state.kind === 'done' ? state.hits : []
   const hitSeries = seriesOfHits(hits, series)
   const sort: HitSort = userSort ?? (isSeriesQuery(q, hits, hitSeries) ? 'series' : 'relevance')
-  const sorted = sortHits(hits, sort, hitSeries, Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, v.title])))
+  const sorted = sortHits(hits, sort, hitSeries, Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, v.title])), reversed)
 
   const add = async (hit: SearchHit, status: Status, resolved: MatchResult | null) => {
     let book
@@ -135,12 +158,18 @@ export function Search({ initial }: { initial?: string }) {
 
       {hits.length > 1 && (
         <div className="hit-sort">
-          <Segmented
+          <SortControl
             label={t.search.sortLabel}
             value={sort}
-            onChange={setUserSort}
-            options={(Object.keys(t.search.sorts) as HitSort[]).map((k) => ({ value: k, label: t.search.sorts[k] }))}
+            reversed={reversed}
+            onChange={(v, r) => (setUserSort(v), setReversed(r))}
+            options={HIT_SORTS}
           />
+          {sort === 'series' && seriesLoading && (
+            <p className="note" role="status">
+              {t.search.seriesLoading}
+            </p>
+          )}
         </div>
       )}
 

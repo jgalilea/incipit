@@ -172,3 +172,53 @@ export async function seriesForWorks(workIds: string[], opts: FetchOptions = {})
   }
   return out
 }
+
+/**
+ * Segunda pasada para la lista de Buscar: las obras sin enlace directo en
+ * Wikidata se buscan por título (en español, multilingüe o inglés) y autor,
+ * todas en una consulta. Es lo que hacía la ficha previa al abrirla; así la
+ * saga está antes de ordenar.
+ */
+export async function seriesByTitle(
+  works: { workId: string; titles: string[]; author?: string }[],
+  opts: FetchOptions = {},
+): Promise<Map<string, WikidataSeries>> {
+  const out = new Map<string, WikidataSeries>()
+  const pairs = works.flatMap((w) =>
+    w.author
+      ? // Wikidata compara el título letra a letra: también en tipo oración («Palabras Radiantes», «CAMINO DE LOS REYES»).
+        [...new Set(w.titles.filter(Boolean).flatMap((t) => [t, t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()]))].map((t) => ({
+          workId: w.workId,
+          title: t,
+          author: w.author!.toLowerCase(),
+        }))
+      : [],
+  )
+  if (!pairs.length) return out
+  const lit = (s: string) => JSON.stringify(s)
+  const values = pairs.flatMap((p) => ['es', 'mul', 'en'].map((l) => `(${lit(p.title)}@${l} ${lit(p.author)})`)).join(' ')
+  const rows = await sparql(
+    `SELECT DISTINCT ?t ?au ?s ?ses ?smul ?sen ?n WHERE {
+      VALUES (?t ?au) { ${values} }
+      ?w rdfs:label ?t ; wdt:P50 ?a ; p:P179 ?st . ?a rdfs:label ?al . FILTER(LCASE(STR(?al)) = ?au)
+      ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
+      ${SERIES_LABELS} }`,
+    { persist: true, ...opts },
+  )
+  const byPair = new Map<string, Map<string, WikidataSeries>>()
+  for (const r of rows) {
+    const k = `${r.t?.value}|${r.au?.value}`
+    const s = qid(r.s?.value)
+    const label = seriesName(r)
+    if (!s || !label) continue
+    const list = byPair.get(k) ?? new Map<string, WikidataSeries>()
+    if (!list.has(s)) list.set(s, { item: s, ...label, index: r.n?.value })
+    byPair.set(k, list)
+  }
+  for (const p of pairs) {
+    const list = byPair.get(`${p.title}|${p.author}`)
+    const best = list && pickSeries([...list.values()])
+    if (best && !out.has(p.workId)) out.set(p.workId, best)
+  }
+  return out
+}

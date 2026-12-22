@@ -203,6 +203,7 @@ export const WORKS: W[] = [
     [
       ['OL6W', 'El camino de los reyes', 2010, 61],
       ['OL7W', 'Juramentada', 2017, 71],
+      ['OL9W', 'Palabras radiantes', 2014, 91],
       ['OL8W', 'Juramentada', 2023, 81],
     ] as const
   ).map(([id, title, year, n]) => ({
@@ -225,6 +226,11 @@ export const WORKS: W[] = [
 ]
 
 /** Wikidata simulado: obra de Open Library → ficha (Hail Mary no está, a propósito). */
+/** Sagas que solo se encuentran por título y autor (sin enlace directo a Open Library). */
+const TITLE_SERIES: Record<string, { item: string; name: string; n: string }> = {
+  'palabras radiantes|brandon sanderson': { item: 'QS6', name: 'El archivo de las tormentas', n: '2' },
+}
+
 export const WIKIDATA: Record<
   string,
   { item: string; es?: string; series?: { name: string; es: boolean; n?: string }; country: string; wiki?: string; summary?: string }
@@ -290,6 +296,18 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
     const q = new URL(route.request().url()).searchParams.get('query') ?? ''
     log.urls.push(`wikidata ${q.slice(0, 80)}`)
     const ent = (id: string) => ({ value: `http://www.wikidata.org/entity/${id}` })
+    // Segunda pasada de Buscar: por título y autor (para «Palabras radiantes», sin enlace directo).
+    const byTitle = q.match(/VALUES \(\?t \?au\) \{ (.+?) \} \?w/)
+    if (byTitle) {
+      const pairs = [...byTitle[1]!.matchAll(/\("([^"]+)"@(\w+) "([^"]+)"\)/g)].map((m) => ({ t: m[1]!, l: m[2]!, au: m[3]! }))
+      const bindings = pairs
+        .filter((p) => p.l === 'es' && TITLE_SERIES[`${p.t.toLowerCase()}|${p.au}`])
+        .map((p) => {
+          const sr = TITLE_SERIES[`${p.t.toLowerCase()}|${p.au}`]!
+          return { t: { value: p.t }, au: { value: p.au }, s: ent(sr.item), ses: { value: sr.name }, n: { value: sr.n } }
+        })
+      return json(route, { results: { bindings } })
+    }
     // Saga de varios resultados de Buscar a la vez.
     const many = q.match(/VALUES \?olid \{ ([^}]+) \}/)
     if (many) {

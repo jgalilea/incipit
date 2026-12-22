@@ -173,6 +173,7 @@ export const t = {
     addedTo: (s: string) => `Añadido a ${s}`,
     sortLabel: 'Ordenar resultados',
     sorts: { relevance: 'Relevancia', year: 'Año', series: 'Saga', title: 'A–Z' } as const,
+    seriesLoading: 'Buscando las sagas…',
     openBook: 'Abrir ficha',
   },
 
@@ -211,6 +212,13 @@ export const t = {
     average: 'Nota media',
     rereads: 'Relecturas',
   },
+
+  /** Cómo se lee cada sentido de un orden: [ascendente, descendente]. */
+  sortSays: {
+    date: ['de más antiguo a más reciente', 'de más reciente a más antiguo'],
+    alpha: ['de la A a la Z', 'de la Z a la A'],
+    series: ['del primer tomo al último', 'del último tomo al primero'],
+  } as const,
 
   check: {
     title: 'Por revisar',

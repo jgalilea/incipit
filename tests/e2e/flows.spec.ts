@@ -255,12 +255,24 @@ test('buscar: ordenar los resultados, saga heredada y estante tras añadir', asy
   await expect(sort.getByRole('button', { name: 'Relevancia' })).toHaveAttribute('aria-pressed', 'true')
   // La «Juramentada» repetida (sin enlace en Wikidata) hereda la saga de su gemela.
   await expect(page.locator('.hits li').filter({ hasText: '2023' })).toContainText('Saga · El archivo de las tormentas · 3')
+  // «Palabras radiantes» no tiene enlace directo: se encuentra por título y autor sin abrirla.
+  await expect(page.locator('.hits li').filter({ hasText: 'Palabras radiantes' })).toContainText('El archivo de las tormentas · 2')
   await sort.getByRole('button', { name: 'A–Z' }).click()
-  expect(await titles()).toEqual(['El camino de los reyes', 'Juramentada', 'Juramentada'])
+  expect(await titles()).toEqual(['El camino de los reyes', 'Juramentada', 'Juramentada', 'Palabras radiantes'])
+  // Tocar otra vez el orden activo lo invierte.
+  await sort.getByRole('button', { name: /A–Z/ }).click()
+  await expect(sort.getByRole('button', { name: 'A–Z, de la Z a la A' })).toBeVisible()
+  expect(await titles()).toEqual(['Palabras radiantes', 'Juramentada', 'Juramentada', 'El camino de los reyes'])
   await sort.getByRole('button', { name: 'Año' }).click()
   await expect(page.locator('.hits li').first()).toContainText('2010')
+  await sort.getByRole('button', { name: /Año/ }).click()
+  await expect(page.locator('.hits li').first()).toContainText('2023')
   await sort.getByRole('button', { name: 'Saga' }).click()
-  await expect(page.locator('.hits li').first()).toContainText('El camino de los reyes')
+  expect(await titles()).toEqual(['El camino de los reyes', 'Palabras radiantes', 'Juramentada', 'Juramentada'])
+  await sort.getByRole('button', { name: /Saga/ }).click()
+  await expect(page.locator('.hits li').first()).toContainText('Juramentada')
+  await expect(page.locator('.hits li').last()).toContainText('El camino de los reyes')
+  await sort.getByRole('button', { name: /Saga/ }).click()
 
   // Tras añadir y cerrar el detalle, el resultado dice en qué estante está (sin recargar).
   const first = page.getByRole('button', { name: /^El camino de los reyes/ })
