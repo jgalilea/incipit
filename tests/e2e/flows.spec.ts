@@ -26,6 +26,7 @@ test('buscar, añadir, anotar el progreso y terminar un libro', async ({ page })
   await page.getByRole('link', { name: 'Biblioteca' }).click()
 
   // La edición principal es la española de Planeta: ni la catalana (Columna) ni la de CreateSpace.
+  // Las páginas, de la BNE (569), que corrige las de Open Library (576).
   const row = page.locator('.now-row').filter({ hasText: 'La sombra del viento' })
   await expect(row).toBeVisible()
   await expect(row.getByText('Desde 21.12')).toBeVisible()
@@ -38,12 +39,12 @@ test('buscar, añadir, anotar el progreso y terminar un libro', async ({ page })
     })
     db.close()
     return books.map((b) => `${b.title}|${b.publisher}|${b.pages}`)
-  })).toEqual(['La sombra del viento|Planeta|576'])
+  })).toEqual(['La sombra del viento|Planeta|569'])
 
   // Progreso sin abrir el libro: «+», luego +5 %, luego escribir 62.
   await row.getByRole('button', { name: 'Anotar por dónde vas' }).click()
   await row.getByRole('button', { name: /avanzar/ }).click()
-  await expect(row.getByRole('slider', { name: 'Por dónde vas' })).toHaveAttribute('aria-valuetext', '5 %, página 29 de 576')
+  await expect(row.getByRole('slider', { name: 'Por dónde vas' })).toHaveAttribute('aria-valuetext', '5 %, página 28 de 569')
   await row.getByRole('spinbutton', { name: 'Porcentaje' }).fill('62')
   await expect(row.getByRole('slider', { name: 'Por dónde vas' })).toHaveAttribute('aria-valuenow', '62')
   // Con el teclado, de punto en punto.
@@ -51,17 +52,17 @@ test('buscar, añadir, anotar el progreso y terminar un libro', async ({ page })
   await expect(row.getByRole('slider', { name: 'Por dónde vas' })).toHaveAttribute('aria-valuenow', '63')
   // En páginas, ±10.
   await row.getByRole('button', { name: 'Pág.' }).click()
-  await expect(row.getByRole('spinbutton', { name: 'Página' })).toHaveValue('363')
+  await expect(row.getByRole('spinbutton', { name: 'Página' })).toHaveValue('358')
   await row.getByRole('button', { name: /avanzar/ }).click()
-  await expect(row.getByRole('spinbutton', { name: 'Página' })).toHaveValue('373')
+  await expect(row.getByRole('spinbutton', { name: 'Página' })).toHaveValue('368')
   await row.getByRole('button', { name: 'Listo' }).click()
   await expect(row.getByRole('button', { name: /Actualizar por dónde vas \(65 %\)/ })).toBeVisible()
-  await expect(row.getByText('Pág. 373 de 576')).toBeVisible()
+  await expect(row.getByText('Pág. 368 de 569')).toBeVisible()
 
   // Se guarda: sobrevive a recargar.
   await page.waitForTimeout(700)
   await page.reload()
-  await expect(page.locator('.now-row').getByText('Pág. 373 de 576')).toBeVisible()
+  await expect(page.locator('.now-row').getByText('Pág. 368 de 569')).toBeVisible()
 
   // «Lo terminé» pide la puntuación en la misma fila.
   await page.getByRole('button', { name: /Actualizar por dónde vas/ }).click()
@@ -123,7 +124,7 @@ test('ficha: estados, lecturas, deshacer y puntuación', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Leído' })).toHaveAttribute('aria-pressed', 'true')
 
   // Sinopsis del catálogo.
-  await expect(page.getByText('Arrakis, el planeta desierto.')).toBeVisible()
+  await expect(page.getByText('Dune es una novela de ciencia ficción de Frank Herbert')).toBeVisible()
 })
 
 test('ajustes: acento y tema sin parpadeo al recargar', async ({ page }) => {
@@ -181,7 +182,9 @@ test('buscar: ficha previa con sinopsis y páginas antes de añadir', async ({ p
   const preview = page.locator('.hit-preview')
   // …y al abrirla, la cabecera pasa a ser la de la edición que se guardará.
   await expect(hit.locator('b')).toHaveText('Nada')
-  await expect(preview).toContainText('Andrea llega a Barcelona en 1939')
+  // Sinopsis en español de la Wikipedia, por delante de la de Open Library.
+  await expect(preview).toContainText('ganadora del primer premio Nadal')
+  await expect(preview).toContainText('Fuente: Wikipedia')
   await expect(preview).toContainText('Destino, 2020')
   await expect(preview).toContainText('312')
   await expect(preview).toContainText('1945')
@@ -190,5 +193,6 @@ test('buscar: ficha previa con sinopsis y páginas antes de añadir', async ({ p
   await page.getByRole('button', { name: 'Abrir' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Nada' })).toBeVisible()
   await expect(page.getByText('Destino, 2020')).toBeVisible()
-  await expect(page.getByText('312', { exact: true })).toBeVisible()
+  // Y al guardarlo, la BNE corrige las páginas.
+  await expect(page.getByText('320', { exact: true })).toBeVisible()
 })

@@ -51,7 +51,9 @@ export async function applyMatch(
   opts: { reviewed?: boolean; confidence?: MatchConfidence } = {},
 ): Promise<string> {
   const work = toWork(m.work, m.authors)
-  await db.works.put(work)
+  // Se conservan los datos de Wikidata que ya hubiera (los renueva luego el enriquecimiento).
+  const old = await db.works.get(work.id)
+  await db.works.put({ ...work, wikidataId: old?.wikidataId, titleEs: old?.titleEs, wikipediaEs: old?.wikipediaEs })
   if (m.main) await db.editions.put(toEdition(m.main.edition, m.workId))
 
   return db.transaction('rw', db.books, db.readings, async () => {
@@ -67,6 +69,8 @@ export async function applyMatch(
       authors: m.authors.length ? m.authors : book.authors,
       originalYear: book.originalYear ?? work.firstPublishYear,
       language: m.fellBackToOriginal ? 'original' : book.language,
+      // Edición nueva: hay que volver a completarla con Wikidata y la BNE.
+      enrichedAt: undefined,
       match: {
         ...book.match,
         state: 'matched',

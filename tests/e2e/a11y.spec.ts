@@ -42,7 +42,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await check(page, 'estante')
       await page.getByRole('link', { name: /La sombra del viento/ }).click()
-      await expect(page.getByText(/Barcelona, 1945/)).toBeVisible()
+      await expect(page.getByText(/novela del escritor español Carlos Ruiz Zafón/)).toBeVisible()
       await page.locator('.reading-row').first().click()
       await check(page, 'ficha')
 
@@ -75,7 +75,7 @@ test.describe('escritorio', () => {
     await check(page, 'biblioteca (escritorio)')
     await page.goto('/estante/leidos')
     await page.getByRole('link', { name: /La sombra del viento/ }).click()
-    await expect(page.getByText(/Barcelona, 1945/)).toBeVisible()
+    await expect(page.getByText(/novela del escritor español Carlos Ruiz Zafón/)).toBeVisible()
     await check(page, 'ficha (escritorio)')
     await page.goto('/buscar')
     await page.getByRole('searchbox').fill('nada laforet')

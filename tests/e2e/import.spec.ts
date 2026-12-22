@@ -32,6 +32,11 @@ function dump(page: Page) {
       language: b.language as string,
       goodreadsIds: b.goodreadsIds as string[],
       review: b.imported?.review as string | undefined,
+      series: b.series as string | undefined,
+      seriesIndex: b.seriesIndex as string | undefined,
+      pages: b.pages as number | undefined,
+      countries: b.countries as string[] | undefined,
+      enriched: !!b.enrichedAt,
       readings: readings
         .filter((r) => r.bookId === b.id)
         .map((r) => `${r.start ?? '?'}→${r.end ?? '?'}:${r.result}`)
@@ -84,7 +89,7 @@ test('importar el CSV de Goodreads: al momento, en segundo plano y con revisión
   await expect(page.locator('.review-list li.done')).toHaveCount(1)
 
   // Idioma por saga: pasar «El cementerio…» al idioma original.
-  const saga = page.getByRole('switch', { name: /El cementerio de los libros olvidados/ })
+  const saga = page.getByRole("switch", { name: /El cementerio de los libros olvidados/i })
   await expect(saga).toHaveAttribute('aria-checked', 'false')
   await saga.click()
   await expect(saga).toHaveAttribute('aria-checked', 'true')
@@ -136,4 +141,33 @@ test('importar el JSON de la v1', async ({ page }) => {
   const file = await (await download).path()
   await page.getByLabel(/Importar copia/).setInputFiles(file)
   await expect(page.getByRole('status')).toContainText('0 libros nuevos, 2 ya estaban')
+})
+
+test('después de emparejar, Wikidata y la BNE completan los libros', async ({ page }) => {
+  await setup(page)
+  await page.goto('/importar')
+  await page.getByLabel('Elegir el CSV de Goodreads').setInputFiles(CSV)
+  await page.getByRole('button', { name: 'Importar 6 libros' }).click()
+  await expect(page.locator('.facts')).toContainText('Sin encontrar1', { timeout: 15_000 })
+  // Se completan en segundo plano, sin hacer nada.
+  await expect
+    .poll(async () => (await dump(page)).filter((b) => b.enriched).length, { timeout: 20_000 })
+    .toBeGreaterThanOrEqual(4)
+  const books = await dump(page)
+  const sombra = books.find((b) => b.goodreadsIds.includes('101'))!
+  // Saga en español de Wikidata (Goodreads la tenía en minúsculas), páginas de la BNE y país del autor.
+  expect(sombra).toMatchObject({ series: 'El Cementerio de los Libros Olvidados', seriesIndex: '1', pages: 569, countries: ['España'] })
+  const dune = books.find((b) => b.goodreadsIds.includes('102'))!
+  expect(dune).toMatchObject({ series: 'Crónicas de Dune', pages: 784, countries: ['Estados Unidos'] })
+  // Hail Mary no está en Wikidata ni en la BNE: se queda como estaba.
+  expect(books.find((b) => b.goodreadsIds.includes('103'))).toMatchObject({ title: 'Proyecto Hail Mary', series: undefined, countries: undefined })
+
+  // La ficha: sinopsis de la Wikipedia en español, y la de Open Library a un toque.
+  await page.goto('/estante/leidos')
+  await page.getByRole('link', { name: /La sombra del viento/ }).click()
+  await expect(page.getByText('es una novela del escritor español Carlos Ruiz Zafón')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Wikipedia' })).toHaveAttribute('href', 'https://es.wikipedia.org/wiki/La_sombra_del_viento')
+  await page.getByRole('button', { name: 'Ver la sinopsis de Open Library' }).click()
+  await expect(page.getByText('Barcelona, 1945.')).toBeVisible()
+  await expect(page.getByText('El Cementerio de los Libros Olvidados, 1')).toBeVisible()
 })

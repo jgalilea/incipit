@@ -55,6 +55,10 @@ async function resumeMatching() {
   if (await db.books.where('match.state').equals('pending').count()) {
     const { startMatchQueue } = await import('./import/queue')
     void startMatchQueue()
+  } else if ((await db.books.where('deleted').equals(0).filter((b) => !b.enrichedAt && !!(b.workId || b.isbn)).count()) > 0) {
+    // Libros sin completar con Wikidata y la BNE (los que ya había, o si falló la red).
+    const { startEnrichment } = await import('./catalog/enrichQueue')
+    void startEnrichment()
   }
 }
 

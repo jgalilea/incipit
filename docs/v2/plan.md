@@ -124,13 +124,16 @@ en inglés. Hay que medir, con la biblioteca real y el mismo método que la prue
   comunidad, casi siempre en inglés y con pocos tomos). Medir con la biblioteca real qué fuente da saga, número y nombre
   en español: Wikidata (saga y número de tomo), Google Books, BNE. **Medido:** Wikidata da saga en 118 de 209 obras (100 con
   número, 95 con nombre en español); la BNE no tiene sagas. Resultados en [analisis.md](analisis.md) §9.
-- [ ] Con los resultados, decidir con el usuario qué fuentes se combinan, en qué orden y en qué fase.
+- [x] Con los resultados, decidir con el usuario qué fuentes se combinan, en qué orden y en qué fase. **Decidido el
+  22-12-2026: Wikidata y BNE ya; Google Books, cuando haya clave y se mida.**
+- [x] **Wikidata y BNE en la app** (`src/catalog/wikidata.ts`, `bne.ts`, `enrich.ts`, `enrichQueue.ts`): al emparejar o
+  añadir, y en segundo plano para los libros que ya había.
 
 ### Saga en la app (después de la investigación)
 
-- [ ] Rellenar la saga y el número al añadir o emparejar un libro, con la fuente que resulte mejor, y pasar al español
-  el nombre de la saga que viene de Goodreads cuando exista.
-- [ ] Mostrarla en más sitios: «Leyendo ahora», la ficha previa de Buscar y la ficha («Otros libros de la saga», con los
+- [x] Rellenar la saga y el número al añadir o emparejar un libro, con la fuente que resulte mejor, y pasar al español
+  el nombre de la saga que viene de Goodreads cuando exista. (Wikidata; la saga escrita a mano no se toca.)
+- [x] Mostrarla en más sitios: «Leyendo ahora», la ficha previa de Buscar y la ficha («Otros libros de la saga», con los
   tomos que tenga el usuario y su estado). Hoy solo sale en la ficha y en los estantes (con orden por saga).
 
 ---

@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { applyMatch } from '../../catalog/apply'
+import { enrichBook } from '../../catalog/enrich'
 import { resolveWork } from '../../catalog/search'
 import { normalize } from '../../catalog/text'
 import { db } from '../../db/db'
@@ -110,7 +111,7 @@ export function Review() {
                     const m = await resolveWork(hit.workId, b.language)
                     if (!m) throw new Error('Sin obra')
                     setSeen((s) => [...s, b.id])
-                    await applyMatch(b.id, m, { reviewed: true, confidence: 'high' })
+                    void enrichBook(await applyMatch(b.id, m, { reviewed: true, confidence: 'high' })).catch(() => undefined)
                     setPicking(null)
                   }}
                 />

@@ -14,6 +14,7 @@ import { BookForm } from './BookForm'
 import { EditionPicker } from './EditionPicker'
 import { Readings } from './Readings'
 import { Synopsis } from './Synopsis'
+import { SeriesBooks, useSeriesBooks } from './SeriesBooks'
 
 export function BookDetail({ id }: { id: string }) {
   const book = useBook(id)
@@ -21,6 +22,7 @@ export function BookDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState(false)
   const [editions, setEditions] = useState(false)
   const toast = useToast()
+  const siblings = useSeriesBooks(book ?? ({ id: '' } as Book))
 
   if (book === undefined || readings === undefined) return <main className="screen" aria-busy="true" />
   if (book === null) {
@@ -41,7 +43,8 @@ export function BookDetail({ id }: { id: string }) {
           submitLabel={t.save}
           onCancel={() => setEditing(false)}
           onSubmit={async (f) => {
-            const undo = await updateBook(book.id, f)
+            const seriesChanged = (f.series ?? '') !== (book.series ?? '') || (f.seriesIndex ?? '') !== (book.seriesIndex ?? '')
+            const undo = await updateBook(book.id, seriesChanged ? { ...f, seriesSource: 'manual' } : f)
             setEditing(false)
             toast({ message: 'Datos guardados', undo: () => restore({ book: undo.book, readings: undo.readings }) })
           }}
@@ -144,6 +147,13 @@ export function BookDetail({ id }: { id: string }) {
 
           <Section n={5} title={t.book.synopsis} />
           <Synopsis workId={book.workId} />
+
+        {siblings.length > 0 && (
+          <>
+            <Section n={6} title={t.book.otherInSeries} aside={book.series} />
+            <SeriesBooks books={siblings} />
+          </>
+        )}
         </div>
       </div>
     </main>

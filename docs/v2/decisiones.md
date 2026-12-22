@@ -166,5 +166,14 @@ Detalles de implementación que no cambian ninguna decisión anterior. Se pueden
 - **Transición de la portada** (decidido con el usuario el 21-12-2026): al abrir un libro su portada vuela de la lista a la
   ficha y vuelve al ir atrás (API de transiciones de vista, 250 ms, sin rebotes). Solo se mueve la portada; el resto de
   la pantalla cambia al instante. Sin soporte o con «reducir movimiento», cambio instantáneo.
+- **Wikidata y BNE** (decidido con el usuario el 22-12-2026, medido en analisis.md §9). Tras emparejar con Open Library,
+  cada libro se completa en segundo plano:
+  - **Wikidata:** saga y número (con el nombre en español si existe; si solo está en inglés, se queda la de Goodreads), país
+    del autor, título en español y artículo de la Wikipedia en español. De varias sagas, la concreta (no el «universo»).
+  - **Wikipedia en español:** su resumen es la sinopsis principal, con la fuente enlazada (CC BY-SA); la de Open Library
+    queda a un toque.
+  - **BNE:** título y páginas de las ediciones de España. El título solo se acepta si la mayoría de sus palabras están en
+    algún título conocido del libro (a veces el ISBN apunta a otro libro).
+  - La saga escrita a mano no la cambia nadie. Si una fuente falla por la red, se reintenta en otra pasada.
 - **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en
   cada build en `dist/_headers`.

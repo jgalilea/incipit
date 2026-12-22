@@ -1,0 +1,127 @@
+/**
+ * Wikidata: lo que Open Library no tiene bien. Medido con la biblioteca real
+ * (analisis.md §9): cubre el 82 % de las obras.
+ *  - Saga y número de tomo, con el nombre de la saga en español si existe.
+ *  - Título de la obra en español.
+ *  - País del autor (lo necesita el resumen anual).
+ *  - Su artículo de la Wikipedia en español (sinopsis en español).
+ *
+ * Se llega a la obra por su «Open Library ID» (P648) y, si no lo tiene, por el
+ * autor (Open Library guarda a menudo su id de Wikidata) y el título.
+ * Solo se envían ids de Open Library y de Wikidata.
+ */
+import { catalogFetch, type FetchOptions } from './openLibrary'
+import { normalize } from './text'
+
+const SPARQL = 'https://query.wikidata.org/sparql'
+
+interface Binding {
+  [k: string]: { value: string } | undefined
+}
+
+async function sparql(query: string, opts: FetchOptions): Promise<Binding[]> {
+  const url = `${SPARQL}?format=json&query=${encodeURIComponent(query.replace(/\s+/g, ' ').trim())}`
+  const res = await catalogFetch<{ results: { bindings: Binding[] } }>(url, {
+    ...opts,
+    headers: { Accept: 'application/sparql-results+json' },
+  })
+  return res?.results.bindings ?? []
+}
+
+const qid = (uri?: string) => uri?.split('/').pop()
+
+export interface WikidataSeries {
+  item: string
+  name: string
+  /** Nombre en español (si no, el inglés). */
+  spanish: boolean
+  index?: string
+}
+
+export interface WikidataInfo {
+  item: string
+  titleEs?: string
+  series?: WikidataSeries
+  /** Países de los autores, en español. */
+  countries: string[]
+  /** Título del artículo de la Wikipedia en español. */
+  wikipediaEs?: string
+}
+
+/** Las sagas tipo «universo» (Cosmere, universo Metro…) son demasiado amplias si hay otra más concreta. */
+const UNIVERSE = /univers|cosmere|multivers|mundo de|world of|saga completa/i
+
+/** De varias sagas, la más útil: con número, con nombre en español y que no sea un universo. */
+export function pickSeries(list: WikidataSeries[]): WikidataSeries | undefined {
+  const score = (s: WikidataSeries) => (s.index ? 4 : 0) + (s.spanish ? 2 : 0) + (UNIVERSE.test(s.name) ? -5 : 0)
+  return [...list].sort((a, b) => score(b) - score(a))[0]
+}
+
+const DETAILS = (values: string) => `SELECT ?w ?es ?s ?ses ?sen ?n ?wiki ?country WHERE {
+  VALUES ?w { ${values} }
+  OPTIONAL { ?w rdfs:label ?es FILTER(lang(?es) = "es") }
+  OPTIONAL { ?w p:P179 ?st . ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
+             OPTIONAL { ?s rdfs:label ?ses FILTER(lang(?ses) = "es") }
+             OPTIONAL { ?s rdfs:label ?sen FILTER(lang(?sen) = "en") } }
+  OPTIONAL { ?wiki schema:about ?w ; schema:isPartOf <https://es.wikipedia.org/> }
+  OPTIONAL { ?w wdt:P50 ?a . ?a wdt:P27 ?c . ?c rdfs:label ?country FILTER(lang(?country) = "es") }
+}`
+
+export function parseDetails(rows: Binding[]): WikidataInfo | null {
+  if (!rows.length) return null
+  const series = new Map<string, WikidataSeries>()
+  const countries = new Set<string>()
+  let titleEs: string | undefined
+  let wiki: string | undefined
+  for (const r of rows) {
+    titleEs ??= r.es?.value
+    wiki ??= r.wiki?.value
+    if (r.country) countries.add(r.country.value)
+    const s = qid(r.s?.value)
+    const name = r.ses?.value ?? r.sen?.value
+    if (s && name && !series.has(s)) series.set(s, { item: s, name, spanish: !!r.ses, index: r.n?.value })
+  }
+  return {
+    item: qid(rows[0]!.w?.value)!,
+    titleEs,
+    series: pickSeries([...series.values()]),
+    countries: [...countries],
+    wikipediaEs: wiki ? decodeURIComponent(wiki.split('/wiki/')[1] ?? '').replace(/_/g, ' ') : undefined,
+  }
+}
+
+/**
+ * La obra en Wikidata. `authorQids`: ids de Wikidata de sus autores (vienen
+ * en la ficha del autor de Open Library); `titles`: títulos con los que
+ * buscarla entre las obras del autor si no hay enlace directo.
+ */
+export async function findWikidata(
+  workId: string,
+  authorQids: string[],
+  titles: string[],
+  opts: FetchOptions = {},
+): Promise<WikidataInfo | null> {
+  const o: FetchOptions = { persist: true, retries: 2, ...opts }
+  let item = qid((await sparql(`SELECT ?w WHERE { ?w wdt:P648 "${workId}" } LIMIT 1`, o))[0]?.w?.value)
+  if (!item && authorQids.length) {
+    const wanted = new Set(titles.map(normalize).filter(Boolean))
+    const rows = await sparql(
+      `SELECT ?w ?l WHERE { VALUES ?a { ${authorQids.map((q) => `wd:${q}`).join(' ')} } ?w wdt:P50 ?a . ?w rdfs:label ?l
+       FILTER(lang(?l) IN ("es","en","fr","de","it","pt","ja","ru")) }`,
+      o,
+    )
+    item = qid(rows.find((r) => wanted.has(normalize(r.l?.value ?? '')))?.w?.value)
+  }
+  if (!item) return null
+  return parseDetails(await sparql(DETAILS(`wd:${item}`), o))
+}
+
+/** Resumen del artículo de la Wikipedia en español (su primer apartado). */
+export async function wikipediaSummary(title: string, opts: FetchOptions = {}): Promise<string | null> {
+  const res = await catalogFetch<{ extract?: string; type?: string }>(
+    `https://es.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`,
+    { persist: true, retries: 2, ...opts },
+  )
+  if (!res?.extract || res.type === 'disambiguation') return null
+  return res.extract
+}

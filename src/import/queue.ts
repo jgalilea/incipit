@@ -15,6 +15,7 @@ import { originalLanguage, publisherKey, rankEditions } from '../catalog/edition
 import { matchBook } from '../catalog/match'
 import { getEditions } from '../catalog/openLibrary'
 import { normalize } from '../catalog/text'
+import { startEnrichment } from '../catalog/enrichQueue'
 import type { Book } from '../lib/model'
 
 const WORKERS = 4
@@ -57,6 +58,7 @@ async function run(): Promise<void> {
     queue = await pendingBooks()
   }
   await unifySeries(touchedSeries)
+  void startEnrichment()
 }
 
 export async function processBook(book: Book): Promise<void> {

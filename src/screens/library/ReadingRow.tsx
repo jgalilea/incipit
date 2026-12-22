@@ -96,6 +96,7 @@ export function ReadingRow({
           <Link to={{ name: 'book', id: book.id }}>{book.title}</Link>
         </h3>
         <p>{book.authors.join(', ')}</p>
+        {book.series && <p className="now-series caps">{t.book.seriesLine(book.series, book.seriesIndex)}</p>}
         {meta && <p className="now-meta caps num">{meta}</p>}
       </div>
       {fraction > 0 ? (

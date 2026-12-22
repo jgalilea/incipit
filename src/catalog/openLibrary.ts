@@ -26,6 +26,10 @@ export interface FetchOptions {
   /** Antigüedad máxima de lo guardado (30 días por defecto). */
   maxAge?: number
   retries?: number
+  /** Leer la respuesta como texto (la BNE responde en XML). */
+  text?: boolean
+  /** Cabeceras extra (Wikidata pide un Accept concreto). */
+  headers?: Record<string, string>
 }
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -37,7 +41,10 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     })
   })
 
-/** JSON de Open Library; null si no existe (404). */
+/**
+ * JSON (o texto) de un catálogo: Open Library, Wikidata, Wikipedia o la BNE.
+ * null si no existe (404). Con `persist`, la respuesta se guarda en IndexedDB.
+ */
 export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Promise<T | null> {
   const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${OL}${pathOrUrl}`
   const maxAge = opts.maxAge ?? 30 * 86_400_000
@@ -54,7 +61,7 @@ export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Pro
     try {
       const timeout = AbortSignal.timeout(20_000)
       res = await fetch(url, {
-        headers: { Accept: 'application/json' },
+        headers: { Accept: 'application/json', ...opts.headers },
         signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout,
       })
     } catch (err) {
@@ -74,7 +81,7 @@ export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Pro
       continue
     }
     if (!res.ok) throw new CatalogError(`Open Library respondió ${res.status}`, 'server')
-    const body = (await res.json()) as T
+    const body = (opts.text ? await res.text() : await res.json()) as T
     if (opts.persist) await db.http.put({ url, body, fetchedAt: Date.now() })
     return body
   }
@@ -134,6 +141,7 @@ export interface OLEdition {
 }
 
 export interface OLAuthor {
+  remote_ids?: { wikidata?: string }
   name?: string
   personal_name?: string
   fuller_name?: string
@@ -203,3 +211,6 @@ export async function getEditions(workId: string, opts: FetchOptions & { max?: n
 export const idOf = (key: string) => key.replace(/^\/(works|books|authors)\//, '')
 
 export const descriptionOf = (d: OLWork['description']) => (typeof d === 'string' ? d : d?.value)
+
+/** Alias con nombre general: sirve para cualquier catálogo, no solo Open Library. */
+export const catalogFetch = olJson

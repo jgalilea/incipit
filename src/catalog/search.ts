@@ -5,6 +5,7 @@ import { addBook } from '../db/repo'
 import { db } from '../db/db'
 import type { Book, IsoDate, Status } from '../lib/model'
 import { applyMatch } from './apply'
+import { enrichBook } from './enrich'
 import { checkCover } from './covers'
 import { originalLanguage, pickMainEdition } from './edition'
 import type { MatchResult } from './match'
@@ -71,12 +72,14 @@ export async function addFromSearch(hit: SearchHit, status: Status, today: IsoDa
     status,
     today,
   )
+  const complete = (id: string) => void enrichBook(id).catch(() => undefined)
   if (resolved) {
-    await applyMatch(book.id, resolved, { reviewed: true })
-    return (await db.books.get(book.id)) ?? book
+    const id = await applyMatch(book.id, resolved, { reviewed: true })
+    complete(id)
+    return (await db.books.get(id)) ?? book
   }
   void resolveWork(hit.workId)
-    .then((m) => m && applyMatch(book.id, m, { reviewed: true }))
+    .then(async (m) => m && complete(await applyMatch(book.id, m, { reviewed: true })))
     .catch(() => undefined)
   return book
 }

@@ -4,6 +4,8 @@ import { splitTitle } from '../../catalog/text'
 import type { MatchResult } from '../../catalog/match'
 import { descriptionOf, getWork, type OLWork } from '../../catalog/openLibrary'
 import { resolveWork, type SearchHit } from '../../catalog/search'
+import { wikidataForWork } from '../../catalog/enrich'
+import { wikipediaSummary, type WikidataInfo } from '../../catalog/wikidata'
 import { STATUSES, type Status } from '../../lib/model'
 import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
@@ -27,6 +29,8 @@ export function HitPreview({
 }) {
   const [work, setWork] = useState<OLWork | null | undefined>(undefined)
   const [resolved, setResolved] = useState<MatchResult | null | undefined>(undefined)
+  // Wikidata: saga y sinopsis en español (de la Wikipedia), si las hay.
+  const [wd, setWd] = useState<{ info: WikidataInfo | null; summary: string | null } | undefined>(undefined)
 
   useEffect(() => {
     let alive = true
@@ -36,6 +40,15 @@ export function HitPreview({
     resolveWork(hit.workId)
       .then((m) => alive && setResolved(m))
       .catch(() => alive && setResolved(null))
+    // Si Wikidata tarda más de 4 s, se sigue sin ella (y si llega luego, se añade).
+    const giveUp = setTimeout(() => alive && setWd((v) => v ?? { info: null, summary: null }), 4000)
+    wikidataForWork(hit.workId, [hit.title])
+      .then(async (info) => {
+        const summary = info?.wikipediaEs ? await wikipediaSummary(info.wikipediaEs).catch(() => null) : null
+        if (alive) setWd({ info, summary })
+      })
+      .catch(() => alive && setWd((v) => v ?? { info: null, summary: null }))
+      .finally(() => clearTimeout(giveUp))
     return () => {
       alive = false
     }
@@ -64,6 +77,12 @@ export function HitPreview({
             <dt className="caps">{t.book.author}</dt>
             <dd>{hit.authors.slice(0, 3).join(', ') || '—'}</dd>
           </div>
+          {wd?.info?.series && (
+            <div>
+              <dt className="caps">{t.book.series}</dt>
+              <dd>{t.book.seriesLine(wd.info.series.name, wd.info.series.index)}</dd>
+            </div>
+          )}
           {hit.year && (
             <div>
               <dt className="caps">{t.search.preview.firstPublished}</dt>
@@ -101,8 +120,13 @@ export function HitPreview({
 
       <div className="hit-preview-synopsis">
         <p className="caps muted">{t.book.synopsis}</p>
-        {work === undefined ? (
+        {work === undefined || wd === undefined ? (
           <p className="note">{t.book.loadingSynopsis}</p>
+        ) : wd.summary ? (
+          <>
+            <Description text={wd.summary} threshold={420} />
+            <p className="source caps">{t.book.source('Wikipedia')} · CC BY-SA</p>
+          </>
         ) : text ? (
           <Description text={text} threshold={420} />
         ) : (

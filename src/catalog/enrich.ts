@@ -1,0 +1,94 @@
+/**
+ * Completa un libro con Wikidata y la BNE, después de emparejarlo con Open
+ * Library (decidido con el usuario el 22-12-2026; medido en analisis.md §9):
+ *  - Wikidata: saga y número (nombre en español si existe), país del autor,
+ *    título en español y artículo de la Wikipedia en español.
+ *  - BNE: título y páginas de las ediciones de España, más fiables que los de
+ *    Open Library.
+ * Todo es opcional: si una fuente falla o no tiene el libro, se sigue igual.
+ */
+import { db } from '../db/db'
+import { stamp } from '../db/repo'
+import type { Book } from '../lib/model'
+import { toWork } from './apply'
+import { bneByIsbn, bneTitleFits } from './bne'
+import { isSpanishIsbn } from './language'
+import { getAuthor, getWork, type FetchOptions } from './openLibrary'
+import { splitTitle } from './text'
+import { findWikidata, type WikidataInfo } from './wikidata'
+
+/** La obra en Wikidata a partir de la de Open Library (con sus autores). */
+export async function wikidataForWork(workId: string, titles: string[], opts: FetchOptions = {}): Promise<WikidataInfo | null> {
+  const o = { persist: true, ...opts }
+  const work = await getWork(workId, o)
+  const keys = (work?.authors ?? []).map((a) => a.author?.key).filter((k): k is string => !!k).slice(0, 3)
+  const authors = await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null)))
+  const qids = authors.map((a) => a?.remote_ids?.wikidata).filter((q): q is string => !!q)
+  return findWikidata(workId, qids, [...titles, work?.title ?? ''], o)
+}
+
+/** Los cambios que aportan las fuentes a un libro (sin escribir nada). */
+export async function enrichment(
+  book: Book,
+  opts: FetchOptions = {},
+): Promise<{ patch: Partial<Book>; wd: WikidataInfo | null; failed: boolean }> {
+  const titles = [book.title, book.match?.sourceTitle ? splitTitle(book.match.sourceTitle).title : ''].filter(Boolean)
+  // Un fallo de red no es «no está»: se marca para volver a intentarlo otro día.
+  let failed = false
+  const soft = <T,>(p: Promise<T>) =>
+    p.catch(() => {
+      failed = true
+      return null
+    })
+  const [wd, bne] = await Promise.all([
+    book.workId ? soft(wikidataForWork(book.workId, titles, opts)) : null,
+    book.isbn && isSpanishIsbn(book.isbn) ? soft(bneByIsbn(book.isbn, opts)) : null,
+  ])
+  const patch: Partial<Book> = {}
+
+  if (bne) {
+    const work = book.workId ? await db.works.get(book.workId) : undefined
+    if (bneTitleFits(bne.title, [...titles, work?.title ?? '', wd?.titleEs ?? ''])) {
+      patch.title = splitTitle(bne.title).title || bne.title
+    }
+    if (bne.pages) patch.pages = bne.pages
+    if (!book.year && bne.year) patch.year = bne.year
+    if (!book.publisher && bne.publisher) patch.publisher = bne.publisher
+  }
+
+  if (wd) {
+    if (wd.countries.length) patch.countries = wd.countries
+    // La saga que escribió el usuario no se toca. La de Wikidata manda si está en
+    // español; si solo está en inglés, se queda la de Goodreads si la había.
+    if (wd.series && book.seriesSource !== 'manual' && (wd.series.spanish || !book.series)) {
+      patch.series = wd.series.name
+      patch.seriesIndex = wd.series.index ?? book.seriesIndex
+      patch.seriesSource = 'wikidata'
+    }
+    // Sin edición en el catálogo, el título en español de la obra es mejor que el de Goodreads.
+    if (!book.editionId && book.language === 'es' && wd.titleEs && !patch.title) patch.title = wd.titleEs
+  }
+  return { patch, wd, failed }
+}
+
+/** Completa un libro y lo guarda. Devuelve si cambió algo. */
+export async function enrichBook(bookId: string, opts: FetchOptions = {}): Promise<boolean> {
+  const book = await db.books.get(bookId)
+  if (!book || book.deleted) return false
+  const { patch, wd, failed } = await enrichment(book, opts)
+  if (wd && book.workId) {
+    const work = (await db.works.get(book.workId)) ?? (await getWork(book.workId, { persist: true }).then((w) => (w ? toWork(w, book.authors) : null)))
+    if (work) await db.works.put({ ...work, wikidataId: wd.item, titleEs: wd.titleEs, wikipediaEs: wd.wikipediaEs })
+  }
+  return db.transaction('rw', db.books, async () => {
+    // Se relee: el usuario puede haber cambiado el libro mientras tanto.
+    const current = await db.books.get(bookId)
+    if (!current || current.deleted) return false
+    const fresh: Partial<Book> = {}
+    for (const [k, v] of Object.entries(patch) as [keyof Book, unknown][]) {
+      if (JSON.stringify(current[k]) !== JSON.stringify(v)) (fresh as Record<string, unknown>)[k] = v
+    }
+    await db.books.put({ ...current, ...fresh, enrichedAt: failed ? current.enrichedAt : Date.now(), updatedAt: stamp() })
+    return Object.keys(fresh).length > 0
+  })
+}

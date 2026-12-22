@@ -25,7 +25,8 @@ export function contentSecurityPolicy(html: string): string {
     // React pone estilos en línea (anchos de barras, colores de los acentos).
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${covers}`,
-    `connect-src 'self' https://openlibrary.org ${covers}`,
+    // Catálogos: Open Library, Wikidata, Wikipedia en español y la BNE.
+    `connect-src 'self' https://openlibrary.org ${covers} https://query.wikidata.org https://es.wikipedia.org https://catalogo.bne.es`,
     "font-src 'self'",
     "manifest-src 'self'",
     "worker-src 'self'",

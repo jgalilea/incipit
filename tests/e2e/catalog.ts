@@ -93,6 +93,27 @@ export const WORKS: W[] = [
   },
 ]
 
+/** Wikidata simulado: obra de Open Library → ficha (Hail Mary no está, a propósito). */
+export const WIKIDATA: Record<string, { item: string; es?: string; series?: { name: string; es: boolean; n?: string }; country: string; wiki?: string; summary?: string }> = {
+  OL1W: {
+    item: 'Q1',
+    es: 'La sombra del viento',
+    series: { name: 'El Cementerio de los Libros Olvidados', es: true, n: '1' },
+    country: 'España',
+    wiki: 'La sombra del viento',
+    summary: 'La sombra del viento es una novela del escritor español Carlos Ruiz Zafón, publicada en 2001. Es la primera de la tetralogía del Cementerio de los Libros Olvidados.',
+  },
+  OL2W: { item: 'Q2', es: 'Dune', series: { name: 'Crónicas de Dune', es: true, n: '1' }, country: 'Estados Unidos', wiki: 'Dune (novela)', summary: 'Dune es una novela de ciencia ficción de Frank Herbert, publicada en 1965.' },
+  OL5W: { item: 'Q5', es: 'Nada', country: 'España', wiki: 'Nada (novela)', summary: 'Nada es la primera novela de la escritora española Carmen Laforet, ganadora del primer premio Nadal en 1944.' },
+}
+
+/** BNE simulada, por ISBN: corrige páginas (y el título, si hiciera falta). */
+export const BNE: Record<string, { title: string; pages: number; publisher: string; year: number }> = {
+  '9788408163435': { title: 'La sombra del viento', pages: 569, publisher: 'Planeta', year: 2016 },
+  '9788466353779': { title: 'Dune', pages: 784, publisher: 'Debolsillo', year: 2019 },
+  '9788423357000': { title: 'Nada', pages: 320, publisher: 'Destino', year: 2020 },
+}
+
 const COLORS = ['#2347ff', '#e3260f', '#00875a', '#6b3cf5', '#ff6b1a', '#111111']
 
 function coverSvg(id: number): string {
@@ -115,6 +136,43 @@ export interface CatalogLog {
 /** Intercepta Open Library y sus portadas. Devuelve el registro de peticiones. */
 export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
   const log: CatalogLog = { urls: [] }
+  await page.route('https://query.wikidata.org/**', (route) => {
+    const q = new URL(route.request().url()).searchParams.get('query') ?? ''
+    log.urls.push(`wikidata ${q.slice(0, 80)}`)
+    const ent = (id: string) => ({ value: `http://www.wikidata.org/entity/${id}` })
+    const direct = q.match(/wdt:P648 "(OL\d+W)"/)
+    if (direct) {
+      const d = WIKIDATA[direct[1]!]
+      return json(route, { results: { bindings: d ? [{ w: ent(d.item) }] : [] } })
+    }
+    const values = q.match(/VALUES \?w \{ wd:(Q\d+) \}/)
+    if (values) {
+      const d = Object.values(WIKIDATA).find((x) => x.item === values[1])
+      if (!d) return json(route, { results: { bindings: [] } })
+      const row: Record<string, { value: string }> = { w: ent(d.item), country: { value: d.country } }
+      if (d.es) row.es = { value: d.es }
+      if (d.wiki) row.wiki = { value: `https://es.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g, '_'))}` }
+      if (d.series) Object.assign(row, { s: ent(`S${d.item}`), [d.series.es ? 'ses' : 'sen']: { value: d.series.name }, ...(d.series.n ? { n: { value: d.series.n } } : {}) })
+      return json(route, { results: { bindings: [row] } })
+    }
+    return json(route, { results: { bindings: [] } })
+  })
+  await page.route('https://es.wikipedia.org/api/rest_v1/page/summary/**', (route) => {
+    const title = decodeURIComponent(route.request().url().split('/summary/')[1]!).replace(/_/g, ' ')
+    const d = Object.values(WIKIDATA).find((x) => x.wiki === title)
+    return d?.summary ? json(route, { type: 'standard', title, extract: d.summary }) : json(route, { title: 'Not found' }, 404)
+  })
+  await page.route('https://catalogo.bne.es/**', (route) => {
+    const isbn = new URL(route.request().url()).searchParams.get('query')?.replace('alma.isbn=', '') ?? ''
+    log.urls.push(`bne ${isbn}`)
+    const b = BNE[isbn]
+    const df = (tag: string, subs: Record<string, string>) =>
+      `<datafield tag="${tag}" ind1=" " ind2=" ">${Object.entries(subs).map(([c, v]) => `<subfield code="${c}">${v}</subfield>`).join('')}</datafield>`
+    const body = b
+      ? `<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData><record xmlns="http://www.loc.gov/MARC21/slim">${df('245', { a: `${b.title} /` })}${df('264', { b: `${b.publisher},`, c: String(b.year) })}${df('300', { a: `${b.pages} páginas` })}</record></recordData></record></records></searchRetrieveResponse>`
+      : '<searchRetrieveResponse><numberOfRecords>0</numberOfRecords></searchRetrieveResponse>'
+    return route.fulfill({ status: 200, contentType: 'text/xml', headers: { 'access-control-allow-origin': '*' }, body })
+  })
   await page.route('https://covers.openlibrary.org/**', (route) => {
     const id = Number(route.request().url().match(/\/b\/id\/(\d+)-/)?.[1])
     return route.fulfill({ status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: coverSvg(id) })

@@ -992,6 +992,29 @@
   text-align: center;
 }
 
+.now-text .now-series {
+  margin-top: 6px;
+  color: var(--ink-3);
+  font-size: 9.5px;
+}
+
+.series-books {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.series-n {
+  margin-right: 8px;
+  color: var(--accent-text);
+}
+
+.synopsis-alt {
+  margin-top: 12px;
+  padding-left: 12px;
+  border-left: 2px solid var(--rule-soft);
+}
+
 .book-item-text small.caps {
   color: var(--ink-3);
   font-size: 9.5px;

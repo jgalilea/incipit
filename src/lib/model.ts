@@ -91,6 +91,12 @@ export interface Book extends Syncable {
   match?: MatchInfo
   /** Cómic o manga detectado al importar. */
   isComic?: boolean
+  /** De dónde sale la saga: la que escribe el usuario no la cambia nadie. */
+  seriesSource?: 'goodreads' | 'wikidata' | 'manual'
+  /** Países de los autores, en español (Wikidata): los usa el resumen anual. */
+  countries?: string[]
+  /** Cuándo se completó con Wikidata y la BNE (si falta, está pendiente). */
+  enrichedAt?: number
 }
 
 /** Una anotación de progreso: por dónde ibas tal día (0-1 del libro). */
@@ -147,6 +153,11 @@ export interface Work {
   description?: string
   subjects?: string[]
   fetchedAt: number
+  /** Datos de Wikidata (ver src/catalog/wikidata.ts). */
+  wikidataId?: string
+  titleEs?: string
+  /** Título del artículo de la Wikipedia en español: de ahí sale la sinopsis en español. */
+  wikipediaEs?: string
 }
 
 export interface Edition {
