@@ -84,6 +84,9 @@ export async function enrichBook(bookId: string, opts: FetchOptions = {}): Promi
     // Se relee: el usuario puede haber cambiado el libro mientras tanto.
     const current = await db.books.get(bookId)
     if (!current || current.deleted) return false
+    // Si mientras tanto cambió la edición u obra (re-emparejado, cambio de idioma),
+    // estos datos son de la anterior: se descartan y se completará de nuevo.
+    if (current.editionId !== book.editionId || current.workId !== book.workId || current.isbn !== book.isbn) return false
     const fresh: Partial<Book> = {}
     for (const [k, v] of Object.entries(patch) as [keyof Book, unknown][]) {
       if (JSON.stringify(current[k]) !== JSON.stringify(v)) (fresh as Record<string, unknown>)[k] = v

@@ -1709,3 +1709,45 @@
     animation: none !important;
   }
 }
+
+/* ------------------------------------------------- resumen: exportación */
+.facts-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.export-preview {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  margin-top: 16px;
+  border: 1px solid var(--rule-soft);
+}
+
+.favorite-pick {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.favorite-pick button {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 84px;
+  padding: 4px;
+  border: 2px solid transparent;
+  background: none;
+  color: var(--ink);
+  font: 600 12px/1.2 var(--sans);
+  text-align: left;
+}
+
+.favorite-pick button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.summary-covers {
+  margin-top: 24px;
+}
