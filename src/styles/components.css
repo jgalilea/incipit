@@ -1092,6 +1092,15 @@
   font-size: 9.5px;
 }
 
+/* La saga llega después que el resultado (Wikidata): entra con un fundido. */
+.hit small.hit-series {
+  display: block;
+  color: var(--ink-3);
+  font-size: 12px;
+  animation: swap-in 0.35s ease-out;
+}
+
+
 .hit[aria-current='true'] b {
   color: var(--accent-text);
 }

@@ -133,6 +133,8 @@ en inglés. Hay que medir, con la biblioteca real y el mismo método que la prue
 
 - [x] Rellenar la saga y el número al añadir o emparejar un libro, con la fuente que resulte mejor, y pasar al español
   el nombre de la saga que viene de Goodreads cuando exista. (Wikidata; la saga escrita a mano no se toca.)
+- [x] En la **lista de resultados de Buscar** (pedido el 22-12-2026): una sola consulta a Wikidata por los ids de Open
+  Library de todos los resultados; la saga aparece bajo el autor al llegar, sin frenar la lista.
 - [x] Mostrarla en más sitios: «Leyendo ahora», la ficha previa de Buscar y la ficha («Otros libros de la saga», con los
   tomos que tenga el usuario y su estado). Hoy solo sale en la ficha y en los estantes (con orden por saga).
 

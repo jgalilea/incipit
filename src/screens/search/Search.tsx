@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CatalogError } from '../../catalog/openLibrary'
 import { addFromSearch, search, type SearchHit } from '../../catalog/search'
 import { deleteBook } from '../../db/repo'
+import { seriesForWorks, type WikidataSeries } from '../../catalog/wikidata'
 import { useBooks } from '../../db/hooks'
 import { today } from '../../lib/dates'
 import type { Status } from '../../lib/model'
@@ -24,6 +25,8 @@ export function Search({ initial }: { initial?: string }) {
   const [chosen, setChosen] = useState<Record<string, { title: string; coverId?: number }>>({})
   // Lo añadido desde aquí (obra → libro y estado): su detalle sigue abierto con la confirmación.
   const [added, setAdded] = useState<Record<string, { id: string; status: Status }>>({})
+  // Saga de cada resultado (de Wikidata), según va llegando.
+  const [series, setSeries] = useState<Record<string, WikidataSeries>>({})
   const books = useBooks()
   const toast = useToast()
   const abort = useRef<AbortController>(undefined)
@@ -37,7 +40,15 @@ export function Search({ initial }: { initial?: string }) {
     setState({ kind: 'loading' })
     try {
       const { hits, total } = await search(term, { signal: ctrl.signal })
-      if (!ctrl.signal.aborted) setState({ kind: 'done', hits, total })
+      if (ctrl.signal.aborted) return
+      setState({ kind: 'done', hits, total })
+      // La saga de todos los resultados, en una sola consulta a Wikidata y sin frenar la lista.
+      seriesForWorks(
+        hits.map((h) => h.workId),
+        { signal: ctrl.signal },
+      )
+        .then((found) => !ctrl.signal.aborted && setSeries((s) => ({ ...s, ...Object.fromEntries(found) })))
+        .catch(() => undefined)
     } catch (e) {
       if (e instanceof CatalogError && e.kind === 'aborted') return
       setState({ kind: 'error', offline: e instanceof CatalogError && e.kind === 'offline' })
@@ -143,6 +154,11 @@ export function Search({ initial }: { initial?: string }) {
                       {h.authors.slice(0, 2).join(', ')}
                       {h.year ? ` · ${h.year}` : ''}
                     </small>
+                    {series[h.workId] && (
+                      <small className="hit-series">
+                        {t.book.series} · {t.book.seriesLine(series[h.workId]!.name, series[h.workId]!.index)}
+                      </small>
+                    )}
                     {(mine || justAdded) && (
                       <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[(mine ?? justAdded)!.status])}</small>
                     )}

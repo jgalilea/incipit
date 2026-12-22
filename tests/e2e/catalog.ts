@@ -37,10 +37,41 @@ export const WORKS: W[] = [
     year: 2001,
     description: 'Barcelona, 1945. Una madrugada, el librero Sempere lleva a su hijo Daniel al Cementerio de los Libros Olvidados.',
     editions: [
-      ed(11, { title: 'La sombra del viento', publishers: ['Planeta'], publish_date: '2016', isbn_13: ['9788408163435'], number_of_pages: 576, covers: [1001], physical_format: 'Tapa blanda' }),
-      ed(12, { title: "L'ombra del vent", publishers: ['Columna'], publish_date: '2017', isbn_13: ['9788466422000'], number_of_pages: 560, covers: [1002] }),
-      ed(13, { title: 'The Shadow of the Wind', publishers: ['Penguin'], publish_date: '2005', isbn_13: ['9780143034902'], number_of_pages: 487, covers: [1003], languages: [{ key: '/languages/eng' }] }),
-      ed(14, { title: 'La sombra del viento (Spanish Edition)', publishers: ['CreateSpace Independent Publishing'], publish_date: '2019', isbn_13: ['9781234567897'], number_of_pages: 600, covers: [1004], languages: [{ key: '/languages/spa' }] }),
+      ed(11, {
+        title: 'La sombra del viento',
+        publishers: ['Planeta'],
+        publish_date: '2016',
+        isbn_13: ['9788408163435'],
+        number_of_pages: 576,
+        covers: [1001],
+        physical_format: 'Tapa blanda',
+      }),
+      ed(12, {
+        title: "L'ombra del vent",
+        publishers: ['Columna'],
+        publish_date: '2017',
+        isbn_13: ['9788466422000'],
+        number_of_pages: 560,
+        covers: [1002],
+      }),
+      ed(13, {
+        title: 'The Shadow of the Wind',
+        publishers: ['Penguin'],
+        publish_date: '2005',
+        isbn_13: ['9780143034902'],
+        number_of_pages: 487,
+        covers: [1003],
+        languages: [{ key: '/languages/eng' }],
+      }),
+      ed(14, {
+        title: 'La sombra del viento (Spanish Edition)',
+        publishers: ['CreateSpace Independent Publishing'],
+        publish_date: '2019',
+        isbn_13: ['9781234567897'],
+        number_of_pages: 600,
+        covers: [1004],
+        languages: [{ key: '/languages/spa' }],
+      }),
     ],
   },
   {
@@ -50,9 +81,33 @@ export const WORKS: W[] = [
     year: 1965,
     description: 'Arrakis, el planeta desierto.',
     editions: [
-      ed(21, { title: 'Dune', publishers: ['Debolsillo'], publish_date: '2019', isbn_13: ['9788466353779'], number_of_pages: 784, covers: [2001], physical_format: 'Tapa blanda' }),
-      ed(22, { title: 'Dune (edición ilustrada)', publishers: ['Nova'], publish_date: '2021', isbn_13: ['9788418037009'], number_of_pages: 800, covers: [2002], physical_format: 'Tapa dura' }),
-      ed(23, { title: 'Dune', publishers: ['Ace'], publish_date: '1990', isbn_13: ['9780441172719'], number_of_pages: 535, covers: [2003], languages: [{ key: '/languages/eng' }] }),
+      ed(21, {
+        title: 'Dune',
+        publishers: ['Debolsillo'],
+        publish_date: '2019',
+        isbn_13: ['9788466353779'],
+        number_of_pages: 784,
+        covers: [2001],
+        physical_format: 'Tapa blanda',
+      }),
+      ed(22, {
+        title: 'Dune (edición ilustrada)',
+        publishers: ['Nova'],
+        publish_date: '2021',
+        isbn_13: ['9788418037009'],
+        number_of_pages: 800,
+        covers: [2002],
+        physical_format: 'Tapa dura',
+      }),
+      ed(23, {
+        title: 'Dune',
+        publishers: ['Ace'],
+        publish_date: '1990',
+        isbn_13: ['9780441172719'],
+        number_of_pages: 535,
+        covers: [2003],
+        languages: [{ key: '/languages/eng' }],
+      }),
     ],
   },
   {
@@ -62,7 +117,14 @@ export const WORKS: W[] = [
     year: 1955,
     description: 'Vine a Comala porque me dijeron que acá vivía mi padre.',
     editions: [
-      ed(31, { title: 'Pedro Páramo', publishers: ['Cátedra'], publish_date: '2015', isbn_13: ['9788437604183'], number_of_pages: 130, covers: [3001] }),
+      ed(31, {
+        title: 'Pedro Páramo',
+        publishers: ['Cátedra'],
+        publish_date: '2015',
+        isbn_13: ['9788437604183'],
+        number_of_pages: 130,
+        covers: [3001],
+      }),
     ],
   },
   {
@@ -74,10 +136,40 @@ export const WORKS: W[] = [
       '*Nada* es la primera novela de **Carmen Laforet**. Andrea llega a Barcelona en 1939, recién terminada la guerra, para estudiar Letras. Se instala en el piso de la calle de Aribau, con su abuela y sus tíos, una casa en ruinas donde la tensión y la miseria lo impregnan todo.\n\nGanó el primer [premio Nadal](https://es.wikipedia.org/wiki/Premio_Nadal) y retrata con una voz fresca y sombría la posguerra española y el despertar de una joven a la vida adulta. ([source][1])\n\n[1]: https://www.example.org/nada\n\n----------\nContains:\n- [Nada](https://openlibrary.org/works/OL5W)',
     editions: [
       // El buscador devuelve primero esta (como pasó con «Jurassic Park»); la principal es la de Destino.
-      ed(52, { title: 'Nada. Edición escolar', publishers: ['Austral'], publish_date: '2010', isbn_13: ['9788423342000'], number_of_pages: 295, covers: [5002] }),
-      ed(51, { title: 'Nada', publishers: ['Destino'], publish_date: '2020', isbn_13: ['9788423357000'], number_of_pages: 312, covers: [5001], physical_format: 'Tapa blanda' }),
-      ed(54, { title: 'Nada', publishers: ['Booket'], publish_date: '2015', isbn_13: ['9788423350001'], number_of_pages: 304, physical_format: 'Bolsillo' }),
-      ed(53, { title: 'Nada', publishers: ['Modern Library'], publish_date: '2008', isbn_13: ['9780812975000'], number_of_pages: 244, covers: [5003], languages: [{ key: '/languages/eng' }] }),
+      ed(52, {
+        title: 'Nada. Edición escolar',
+        publishers: ['Austral'],
+        publish_date: '2010',
+        isbn_13: ['9788423342000'],
+        number_of_pages: 295,
+        covers: [5002],
+      }),
+      ed(51, {
+        title: 'Nada',
+        publishers: ['Destino'],
+        publish_date: '2020',
+        isbn_13: ['9788423357000'],
+        number_of_pages: 312,
+        covers: [5001],
+        physical_format: 'Tapa blanda',
+      }),
+      ed(54, {
+        title: 'Nada',
+        publishers: ['Booket'],
+        publish_date: '2015',
+        isbn_13: ['9788423350001'],
+        number_of_pages: 304,
+        physical_format: 'Bolsillo',
+      }),
+      ed(53, {
+        title: 'Nada',
+        publishers: ['Modern Library'],
+        publish_date: '2008',
+        isbn_13: ['9780812975000'],
+        number_of_pages: 244,
+        covers: [5003],
+        languages: [{ key: '/languages/eng' }],
+      }),
     ],
   },
   {
@@ -87,24 +179,56 @@ export const WORKS: W[] = [
     year: 2021,
     description: 'Ryland Grace despierta solo en una nave.',
     editions: [
-      ed(41, { title: 'Project Hail Mary', publishers: ['Ballantine'], publish_date: '2021', isbn_13: ['9780593135204'], number_of_pages: 496, covers: [4001], languages: [{ key: '/languages/eng' }] }),
-      ed(42, { title: 'Proyecto Hail Mary', publishers: ['Nova'], publish_date: '2021', isbn_13: ['9788418037122'], number_of_pages: 512, covers: [4002] }),
+      ed(41, {
+        title: 'Project Hail Mary',
+        publishers: ['Ballantine'],
+        publish_date: '2021',
+        isbn_13: ['9780593135204'],
+        number_of_pages: 496,
+        covers: [4001],
+        languages: [{ key: '/languages/eng' }],
+      }),
+      ed(42, {
+        title: 'Proyecto Hail Mary',
+        publishers: ['Nova'],
+        publish_date: '2021',
+        isbn_13: ['9788418037122'],
+        number_of_pages: 512,
+        covers: [4002],
+      }),
     ],
   },
 ]
 
 /** Wikidata simulado: obra de Open Library → ficha (Hail Mary no está, a propósito). */
-export const WIKIDATA: Record<string, { item: string; es?: string; series?: { name: string; es: boolean; n?: string }; country: string; wiki?: string; summary?: string }> = {
+export const WIKIDATA: Record<
+  string,
+  { item: string; es?: string; series?: { name: string; es: boolean; n?: string }; country: string; wiki?: string; summary?: string }
+> = {
   OL1W: {
     item: 'Q1',
     es: 'La sombra del viento',
     series: { name: 'El Cementerio de los Libros Olvidados', es: true, n: '1' },
     country: 'España',
     wiki: 'La sombra del viento',
-    summary: 'La sombra del viento es una novela del escritor español Carlos Ruiz Zafón, publicada en 2001. Es la primera de la tetralogía del Cementerio de los Libros Olvidados.',
+    summary:
+      'La sombra del viento es una novela del escritor español Carlos Ruiz Zafón, publicada en 2001. Es la primera de la tetralogía del Cementerio de los Libros Olvidados.',
   },
-  OL2W: { item: 'Q2', es: 'Dune', series: { name: 'Crónicas de Dune', es: true, n: '1' }, country: 'Estados Unidos', wiki: 'Dune (novela)', summary: 'Dune es una novela de ciencia ficción de Frank Herbert, publicada en 1965.' },
-  OL5W: { item: 'Q5', es: 'Nada', country: 'España', wiki: 'Nada (novela)', summary: 'Nada es la primera novela de la escritora española Carmen Laforet, ganadora del primer premio Nadal en 1944.' },
+  OL2W: {
+    item: 'Q2',
+    es: 'Dune',
+    series: { name: 'Crónicas de Dune', es: true, n: '1' },
+    country: 'Estados Unidos',
+    wiki: 'Dune (novela)',
+    summary: 'Dune es una novela de ciencia ficción de Frank Herbert, publicada en 1965.',
+  },
+  OL5W: {
+    item: 'Q5',
+    es: 'Nada',
+    country: 'España',
+    wiki: 'Nada (novela)',
+    summary: 'Nada es la primera novela de la escritora española Carmen Laforet, ganadora del primer premio Nadal en 1944.',
+  },
 }
 
 /** BNE simulada, por ISBN: corrige páginas (y el título, si hiciera falta). */
@@ -140,6 +264,24 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
     const q = new URL(route.request().url()).searchParams.get('query') ?? ''
     log.urls.push(`wikidata ${q.slice(0, 80)}`)
     const ent = (id: string) => ({ value: `http://www.wikidata.org/entity/${id}` })
+    // Saga de varios resultados de Buscar a la vez.
+    const many = q.match(/VALUES \?olid \{ ([^}]+) \}/)
+    if (many) {
+      const ids = [...many[1]!.matchAll(/"(OL\d+W)"/g)].map((m) => m[1]!)
+      const bindings = ids.flatMap((id) => {
+        const d = WIKIDATA[id]
+        if (!d?.series) return []
+        return [
+          {
+            olid: { value: id },
+            s: ent(`S${d.item}`),
+            [d.series.es ? 'ses' : 'sen']: { value: d.series.name },
+            ...(d.series.n ? { n: { value: d.series.n } } : {}),
+          },
+        ]
+      })
+      return json(route, { results: { bindings } })
+    }
     const direct = q.match(/wdt:P648 "(OL\d+W)"/)
     if (direct) {
       const d = WIKIDATA[direct[1]!]
@@ -152,7 +294,12 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
       const row: Record<string, { value: string }> = { w: ent(d.item), country: { value: d.country } }
       if (d.es) row.es = { value: d.es }
       if (d.wiki) row.wiki = { value: `https://es.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g, '_'))}` }
-      if (d.series) Object.assign(row, { s: ent(`S${d.item}`), [d.series.es ? 'ses' : 'sen']: { value: d.series.name }, ...(d.series.n ? { n: { value: d.series.n } } : {}) })
+      if (d.series)
+        Object.assign(row, {
+          s: ent(`S${d.item}`),
+          [d.series.es ? 'ses' : 'sen']: { value: d.series.name },
+          ...(d.series.n ? { n: { value: d.series.n } } : {}),
+        })
       return json(route, { results: { bindings: [row] } })
     }
     return json(route, { results: { bindings: [] } })
@@ -167,14 +314,21 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
     log.urls.push(`bne ${isbn}`)
     const b = BNE[isbn]
     const df = (tag: string, subs: Record<string, string>) =>
-      `<datafield tag="${tag}" ind1=" " ind2=" ">${Object.entries(subs).map(([c, v]) => `<subfield code="${c}">${v}</subfield>`).join('')}</datafield>`
+      `<datafield tag="${tag}" ind1=" " ind2=" ">${Object.entries(subs)
+        .map(([c, v]) => `<subfield code="${c}">${v}</subfield>`)
+        .join('')}</datafield>`
     const body = b
       ? `<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData><record xmlns="http://www.loc.gov/MARC21/slim">${df('245', { a: `${b.title} /` })}${df('264', { b: `${b.publisher},`, c: String(b.year) })}${df('300', { a: `${b.pages} páginas` })}</record></recordData></record></records></searchRetrieveResponse>`
       : '<searchRetrieveResponse><numberOfRecords>0</numberOfRecords></searchRetrieveResponse>'
     return route.fulfill({ status: 200, contentType: 'text/xml', headers: { 'access-control-allow-origin': '*' }, body })
   })
   await page.route('https://covers.openlibrary.org/**', (route) => {
-    const id = Number(route.request().url().match(/\/b\/id\/(\d+)-/)?.[1])
+    const id = Number(
+      route
+        .request()
+        .url()
+        .match(/\/b\/id\/(\d+)-/)?.[1],
+    )
     return route.fulfill({ status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: coverSvg(id) })
   })
   await page.route('https://openlibrary.org/**', (route) => {
@@ -200,7 +354,12 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
             first_publish_year: w.year,
             edition_count: w.editions.length,
             cover_i: w.editions[0]!.covers?.[0],
-            editions: { numFound: 1, docs: [{ key: es.key, title: es.title, cover_i: es.covers?.[0], isbn: es.isbn_13, publisher: es.publishers, language: ['spa'] }] },
+            editions: {
+              numFound: 1,
+              docs: [
+                { key: es.key, title: es.title, cover_i: es.covers?.[0], isbn: es.isbn_13, publisher: es.publishers, language: ['spa'] },
+              ],
+            },
           }
         }),
       })
@@ -209,13 +368,23 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
     if (m) {
       const w = WORKS.find((x) => x.id === m![1])
       const offset = Number(url.searchParams.get('offset') ?? 0)
-      return json(route, { size: w?.editions.length ?? 0, entries: offset ? [] : (w?.editions ?? []).map((e) => ({ ...e, works: [{ key: `/works/${w!.id}` }] })) })
+      return json(route, {
+        size: w?.editions.length ?? 0,
+        entries: offset ? [] : (w?.editions ?? []).map((e) => ({ ...e, works: [{ key: `/works/${w!.id}` }] })),
+      })
     }
     m = p.match(/^\/works\/(OL\d+W)\.json$/)
     if (m) {
       const w = WORKS.find((x) => x.id === m![1])
       if (!w) return json(route, { error: 'notfound' }, 404)
-      return json(route, { key: `/works/${w.id}`, title: w.title, authors: [{ author: { key: w.author.key } }], description: w.description, first_publish_date: String(w.year), covers: w.editions[0]!.covers })
+      return json(route, {
+        key: `/works/${w.id}`,
+        title: w.title,
+        authors: [{ author: { key: w.author.key } }],
+        description: w.description,
+        first_publish_date: String(w.year),
+        covers: w.editions[0]!.covers,
+      })
     }
     m = p.match(/^\/authors\/(OL\d+A)\.json$/)
     if (m) {

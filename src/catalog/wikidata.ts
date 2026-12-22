@@ -125,3 +125,37 @@ export async function wikipediaSummary(title: string, opts: FetchOptions = {}): 
   if (!res?.extract || res.type === 'disambiguation') return null
   return res.extract
 }
+
+/**
+ * La saga de varias obras de una vez (para la lista de resultados de Buscar):
+ * una sola consulta por sus ids de Open Library (P648). Las que no tengan
+ * enlace directo no salen aquí; la ficha previa las busca también por autor.
+ */
+export async function seriesForWorks(workIds: string[], opts: FetchOptions = {}): Promise<Map<string, WikidataSeries>> {
+  const ids = workIds.filter((id) => /^OL\d+W$/.test(id))
+  const out = new Map<string, WikidataSeries>()
+  if (!ids.length) return out
+  const rows = await sparql(
+    `SELECT ?olid ?s ?ses ?sen ?n WHERE {
+      VALUES ?olid { ${ids.map((id) => `"${id}"`).join(' ')} }
+      ?w wdt:P648 ?olid ; p:P179 ?st . ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
+      OPTIONAL { ?s rdfs:label ?ses FILTER(lang(?ses) = "es") }
+      OPTIONAL { ?s rdfs:label ?sen FILTER(lang(?sen) = "en") } }`,
+    { persist: true, ...opts },
+  )
+  const byWork = new Map<string, Map<string, WikidataSeries>>()
+  for (const r of rows) {
+    const work = r.olid?.value
+    const s = qid(r.s?.value)
+    const name = r.ses?.value ?? r.sen?.value
+    if (!work || !s || !name) continue
+    const list = byWork.get(work) ?? new Map<string, WikidataSeries>()
+    if (!list.has(s)) list.set(s, { item: s, name, spanish: !!r.ses, index: r.n?.value })
+    byWork.set(work, list)
+  }
+  for (const [work, list] of byWork) {
+    const best = pickSeries([...list.values()])
+    if (best) out.set(work, best)
+  }
+  return out
+}

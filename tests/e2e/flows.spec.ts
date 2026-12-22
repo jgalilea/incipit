@@ -219,3 +219,11 @@ test('sin zoom, como una app nativa', async ({ page }) => {
   expect(await page.locator('meta[name=viewport]').getAttribute('content')).toContain('user-scalable=no')
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe('manipulation')
 })
+
+test('buscar: la saga sale en la lista de resultados (una sola consulta a Wikidata)', async ({ page }) => {
+  const log = await setup(page)
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('dune herbert')
+  await expect(page.getByRole('button', { name: /^Dune/ })).toContainText('Saga · Crónicas de Dune · 1')
+  expect(log.urls.filter((u) => u.includes('?olid'))).toHaveLength(1)
+})
