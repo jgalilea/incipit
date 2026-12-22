@@ -109,20 +109,21 @@ Park*: la ficha de la edición de Debolsillo dice «Parque Jurásico» y su port
 en inglés. Hay que medir, con la biblioteca real y el mismo método que la prueba de Open Library
 (`src/catalog/real-match.test.ts`), qué aporta cada fuente:
 
-- [ ] **Google Books** (con clave propia; sin clave da cuota agotada): ediciones españolas, portadas y, sobre todo,
+- [ ] **Google Books** (pendiente: hace falta una clave propia; sin clave da cuota agotada): ediciones españolas, portadas y, sobre todo,
   **sinopsis en español**. Medir cobertura y calidad, y el consumo frente a la cuota de 1.000 consultas al día. La clave
   iría como secreto del Worker. Si compensa, adelantar a la fase 2 el respaldo previsto en la fase 4.
-- [ ] **BNE** (datos.bne.es): catálogo oficial español. Fiabilidad, velocidad, CORS y qué datos da (títulos y editoriales
+- [x] **BNE** (datos.bne.es): catálogo oficial español. Fiabilidad, velocidad, CORS y qué datos da (títulos y editoriales
   de las ediciones españolas; sin portadas ni sinopsis).
-- [ ] **Wikidata y Wikipedia en español:** título en español, saga y orden, país del autor (lo necesita el resumen) y
+- [x] **Wikidata y Wikipedia en español:** título en español, saga y orden, país del autor (lo necesita el resumen) y
   resúmenes en español de las obras conocidas.
-- [ ] **Otras:** ISBNdb (de pago), Hardcover (API abierta, centrada en inglés) y las librerías (Casa del Libro,
+- [x] **Otras:** ISBNdb (de pago), Hardcover (API abierta, centrada en inglés) y las librerías (Casa del Libro,
   Todostuslibros), que no tienen API pública utilizable. Descartar o confirmar.
 - [ ] **Saga y número de tomo** (pedido por el usuario el 21-12-2026). Hoy solo la tienen los libros importados de
   Goodreads (que la lleva en el título, a menudo en inglés: «Mistborn») y los que se editan a mano; los añadidos desde
   Buscar no la traen, porque Open Library no tiene un dato fiable de saga (su campo `series` es una etiqueta de la
   comunidad, casi siempre en inglés y con pocos tomos). Medir con la biblioteca real qué fuente da saga, número y nombre
-  en español: Wikidata (saga y número de tomo), Google Books, BNE.
+  en español: Wikidata (saga y número de tomo), Google Books, BNE. **Medido:** Wikidata da saga en 118 de 209 obras (100 con
+  número, 95 con nombre en español); la BNE no tiene sagas. Resultados en [analisis.md](analisis.md) §9.
 - [ ] Con los resultados, decidir con el usuario qué fuentes se combinan, en qué orden y en qué fase.
 
 ### Saga en la app (después de la investigación)

@@ -187,3 +187,51 @@ a libro queda en `datos/importacion-goodreads/resultado-3-app.json` (fuera de gi
 - axe (WCAG 2.2 AA) sin errores en las pantallas principales, en claro y oscuro, con el acento azul y el amarillo.
 - JavaScript al arrancar: 112 KB gzip (React 19 ~62 KB, Dexie ~30 KB, la app ~20 KB). El resto se carga bajo demanda y el
   service worker lo precarga para que funcione sin conexión.
+
+## 9. Investigación de fuentes además de Open Library (22-12-2026)
+
+Medido con la biblioteca real (solo libros, sin cómics). Herramientas en `herramientas/fuentes/`; resultados libro a libro
+en `datos/fuentes/` (fuera de git). Solo se envían ids de Open Library e ISBN.
+
+### Wikidata (`herramientas/fuentes/wikidata.mjs`)
+
+Consultable desde el navegador (CORS) con SPARQL. Se llega a la obra por su «Open Library ID» (P648) y, si no lo tiene,
+por el autor (Open Library guarda a menudo su id de Wikidata) y el título.
+
+| De 209 obras emparejadas | |
+|---|---|
+| En Wikidata | **171 (82 %)**: 105 por enlace directo, 66 por autor y título |
+| Título en español | 152 |
+| Artículo en la Wikipedia en español (resumen en español) | **127** |
+| País del autor (lo necesita el resumen anual) | 171 |
+| Saga | **118** (Goodreads tenía 144; 14 solo en Wikidata) |
+| …con número de tomo | 100 |
+| …con el nombre de la saga en español | 95 («Crónica del asesino de reyes», «El legado», «Leyendas de los Otori») |
+| Varias sagas a la vez (saga y universo, como Cosmere) | 9: hay que quedarse con la más concreta |
+
+Una muestra revisada a mano de las encontradas por autor y título: todas correctas. Algunas sagas solo tienen nombre en
+inglés («The Expanse») y la numeración puede diferir de Goodreads (#0.5 frente a #1).
+
+### BNE (`herramientas/fuentes/bne.mjs`)
+
+`datos.bne.es` ya no deja consultar (403). El catálogo nuevo tiene **SRU** por ISBN (`catalogo.bne.es/view/sru/34BNE_INST`),
+con CORS y respuesta en MARC.
+
+| De 178 ediciones de España elegidas | |
+|---|---|
+| En la BNE | **155 (87 %)** |
+| Con páginas | 121 (26 que Open Library no tenía; 17 con más de 10 de diferencia) |
+| Título distinto del de Open Library | 16: casi siempre acierta la BNE («El principito» frente a «Principito», «Jurassic Park» frente a «Parque Jurásico»); en 2 el ISBN parece de otro libro |
+| Con resumen | 7 (no sirve para sinopsis) |
+| Portadas | no tiene |
+
+Sus «series» (campo 490) son colecciones de la editorial (Bestseller, Biblioteca Michael Crichton), no sagas.
+
+### Google Books
+
+Sin clave responde 429 (cuota a cero), igual que el 20-12-2026. **Pendiente de medir con una clave propia.**
+
+### Otras
+
+- **ISBNdb:** de pago. **Hardcover:** API abierta pero centrada en libros en inglés. **Casa del Libro, Todostuslibros:** sin
+  API pública. Descartadas por ahora.
