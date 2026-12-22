@@ -208,6 +208,7 @@ export const t = {
 
   toast: {
     added: (title: string, s: string) => `«${title}» añadido a ${s}`,
+    addFailed: 'No se ha podido añadir el libro. Inténtalo de nuevo.',
     progressSaved: 'Progreso guardado',
   },
 }

@@ -1,6 +1,18 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from './db'
-import { addBook, deleteBook, editReadingDates, finishBook, getBook, liveReadings, restore, setProgress, setStatus, updateBook } from './repo'
+import {
+  addBook,
+  deleteBook,
+  editReadingDates,
+  finishBook,
+  getBook,
+  liveReadings,
+  newId,
+  restore,
+  setProgress,
+  setStatus,
+  updateBook,
+} from './repo'
 import { currentFraction } from '../lib/progress'
 
 const TODAY = '2026-12-21'
@@ -10,7 +22,8 @@ beforeEach(async () => {
   await db.open()
 })
 
-const sombra = () => addBook({ title: 'La sombra del viento', authors: ['Carlos Ruiz Zafón'], pages: 576, source: 'manual' }, 'toRead', TODAY)
+const sombra = () =>
+  addBook({ title: 'La sombra del viento', authors: ['Carlos Ruiz Zafón'], pages: 576, source: 'manual' }, 'toRead', TODAY)
 
 describe('repositorio', () => {
   it('cada registro lleva UUID, updatedAt y marca de borrado', async () => {
@@ -72,5 +85,21 @@ describe('repositorio', () => {
     expect(await getBook(b.id)).toBeUndefined()
     await restore(c.undo)
     expect((await getBook(b.id))!.title).toBe('La sombra del viento')
+  })
+})
+
+describe('identificadores', () => {
+  it('sin crypto.randomUUID (página no segura) se generan igual, con formato UUID v4', async () => {
+    const real = globalThis.crypto
+    vi.stubGlobal('crypto', { getRandomValues: (a: Uint8Array<ArrayBuffer>) => real.getRandomValues(a) })
+    try {
+      const ids = new Set(Array.from({ length: 50 }, newId))
+      expect(ids.size).toBe(50)
+      for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+      const b = await addBook({ title: 'Nada', authors: ['Carmen Laforet'], source: 'manual' }, 'toRead', TODAY)
+      expect((await getBook(b.id))!.title).toBe('Nada')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -12,7 +12,19 @@ import { changeStatus, deleteReading, editReading, openReading, type EditError, 
 import { withProgress } from '../lib/progress'
 import { clampRating } from '../lib/rating'
 
-export const newId = (): string => crypto.randomUUID()
+/**
+ * Identificador UUID v4. `crypto.randomUUID` solo existe en páginas seguras
+ * (HTTPS o localhost): abierta desde la IP de la red, se genera a mano con
+ * `getRandomValues`, que sí está siempre.
+ */
+export function newId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6]! & 0x0f) | 0x40
+  b[8] = (b[8]! & 0x3f) | 0x80
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
 
 let lastStamp = 0
 /** Marca de tiempo estrictamente creciente (dos escrituras seguidas nunca empatan). */
@@ -33,7 +45,10 @@ export interface Change {
   undo: Snapshot
 }
 
-export type NewBook = Omit<Book, 'id' | 'updatedAt' | 'deleted' | 'status' | 'rating' | 'notes' | 'progressUnit' | 'editionPinned' | 'language' | 'addedAt'> &
+export type NewBook = Omit<
+  Book,
+  'id' | 'updatedAt' | 'deleted' | 'status' | 'rating' | 'notes' | 'progressUnit' | 'editionPinned' | 'language' | 'addedAt'
+> &
   Partial<Pick<Book, 'rating' | 'notes' | 'progressUnit' | 'editionPinned' | 'language' | 'addedAt' | 'id'>>
 
 export async function getBook(id: string): Promise<Book | undefined> {

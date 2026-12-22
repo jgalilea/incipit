@@ -11,7 +11,8 @@ import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
 import { useToast } from '../../ui/Toast'
 
-type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; hits: SearchHit[]; total: number } | { kind: 'error'; offline: boolean }
+type State =
+  { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; hits: SearchHit[]; total: number } | { kind: 'error'; offline: boolean }
 
 /** Buscar en el catálogo (Open Library, con preferencia por las ediciones en español) y añadir a un estado. */
 export function Search({ initial }: { initial?: string }) {
@@ -54,9 +55,20 @@ export function Search({ initial }: { initial?: string }) {
   const inLibrary = new Map((books ?? []).filter((b) => b.workId).map((b) => [b.workId!, b]))
 
   const add = async (hit: SearchHit, status: Status, resolved: MatchResult | null) => {
-    const book = await addFromSearch(hit, status, today(), resolved)
+    let book
+    try {
+      book = await addFromSearch(hit, status, today(), resolved)
+    } catch (e) {
+      // Antes fallaba en silencio: el botón parecía no hacer nada.
+      console.error(e)
+      return toast({ message: t.toast.addFailed })
+    }
     setOpen(null)
-    toast({ message: t.toast.added(book.title, STATUS_LABEL[status]), undo: () => navigate({ name: 'book', id: book.id }), actionLabel: t.search.open })
+    toast({
+      message: t.toast.added(book.title, STATUS_LABEL[status]),
+      undo: () => navigate({ name: 'book', id: book.id }),
+      actionLabel: t.search.open,
+    })
   }
 
   return (
@@ -71,7 +83,15 @@ export function Search({ initial }: { initial?: string }) {
           input.current?.blur()
         }}
       >
-        <input ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.search.placeholder} aria-label={t.search.label} enterKeyHint="search" />
+        <input
+          ref={input}
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={t.search.placeholder}
+          aria-label={t.search.label}
+          enterKeyHint="search"
+        />
       </form>
 
       <div aria-live="polite" className="search-status">
