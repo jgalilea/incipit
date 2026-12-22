@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest'
+import type { Book, Reading } from './model'
+import { pagesByDay, periodRange, summarize } from './stats'
+
+let n = 0
+const book = (title: string, pages: number | undefined, rating = 0, extra: Partial<Book> = {}): Book => ({
+  id: `b${++n}`,
+  updatedAt: 0,
+  deleted: 0,
+  editionPinned: false,
+  language: 'es',
+  title,
+  authors: ['X'],
+  pages,
+  status: 'read',
+  rating,
+  notes: '',
+  progressUnit: null,
+  addedAt: '2020-01-01',
+  source: 'manual',
+  ...extra,
+})
+const reading = (bookId: string, start: string | null, end: string | null, extra: Partial<Reading> = {}): Reading => ({
+  id: `r${++n}`,
+  bookId,
+  start,
+  end,
+  result: 'finished',
+  progress: [],
+  updatedAt: 0,
+  deleted: 0,
+  ...extra,
+})
+const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0)
+
+describe('páginas por día', () => {
+  it('reparte a partes iguales entre los días, contando el primero y el último', () => {
+    const d = pagesByDay(reading('b', '2026-09-07', '2026-10-12'), 360)
+    expect(d.size).toBe(36)
+    expect(d.get('2026-09-07')).toBeCloseTo(10)
+    expect(sum(d)).toBeCloseTo(360)
+  })
+
+  it('sin fecha de inicio, todo al día del fin', () => {
+    expect([...pagesByDay(reading('b', null, '2026-03-01'), 200)]).toEqual([['2026-03-01', 200]])
+  })
+
+  it('con progreso anotado, sigue el ritmo real', () => {
+    // 1-10 de marzo: hasta el 5 solo el 10 %; del 6 al 10, el 90 % restante.
+    const d = pagesByDay(reading('b', '2026-03-01', '2026-03-10', { progress: [{ date: '2026-03-05', fraction: 0.1 }] }), 100)
+    expect(d.get('2026-03-01')).toBeCloseTo(2) // 10 páginas entre 5 días
+    expect(d.get('2026-03-06')).toBeCloseTo(18) // 90 entre 5 días
+    expect(sum(d)).toBeCloseTo(100)
+  })
+
+  it('un progreso corregido a la baja no resta', () => {
+    const d = pagesByDay(
+      reading('b', '2026-03-01', '2026-03-03', {
+        progress: [
+          { date: '2026-03-01', fraction: 0.6 },
+          { date: '2026-03-02', fraction: 0.4 },
+        ],
+      }),
+      100,
+    )
+    expect(sum(d)).toBeCloseTo(100)
+    expect([...d.values()].every((v) => v >= 0)).toBe(true)
+  })
+})
+
+describe('periodos', () => {
+  it('año, mes (con bisiestos), verano, rango y desde siempre', () => {
+    expect(periodRange({ kind: 'year', year: 2026 })).toEqual({ from: '2026-01-01', to: '2026-12-31' })
+    expect(periodRange({ kind: 'month', year: 2028, month: 2 })).toEqual({ from: '2028-02-01', to: '2028-02-29' })
+    expect(periodRange({ kind: 'summer', year: 2026 })).toEqual({ from: '2026-06-01', to: '2026-08-31' })
+    expect(periodRange({ kind: 'range', from: '2026-05-10', to: '2026-01-01' })).toEqual({ from: '2026-01-01', to: '2026-05-10' })
+    expect(periodRange({ kind: 'all' }, '2015-04-09', '2026-12-21')).toEqual({ from: '2015-04-09', to: '2026-12-21' })
+  })
+})
+
+describe('resumen', () => {
+  const sombra = book('La sombra del viento', 576, 9, { countries: ['España'] })
+  const paramo = book('Pedro Páramo', 130, 10, { countries: ['México'] })
+  const ficciones = book('Ficciones', 196, 10, { countries: ['Argentina'] })
+  const casa = book('La casa de los espíritus', 453, 8, { countries: ['Chile'] })
+  const sinPaginas = book('Sin páginas', undefined, 0, { countries: ['España'] })
+  const pendiente = book('Pendiente', 300, 0, { status: 'toRead' })
+  const books = [sombra, paramo, ficciones, casa, sinPaginas, pendiente]
+  const readings = new Map<string, Reading[]>([
+    // Relectura: leído en 2015 y en enero de 2026.
+    [sombra.id, [reading(sombra.id, '2015-03-12', '2015-04-09'), reading(sombra.id, '2026-01-02', '2026-01-14')]],
+    [paramo.id, [reading(paramo.id, '2026-01-16', '2026-01-17')]],
+    // Relectura de una lectura importada sin fechas.
+    [ficciones.id, [reading(ficciones.id, null, null), reading(ficciones.id, '2026-07-03', '2026-07-25')]],
+    // Empezado en septiembre, terminado en octubre.
+    [casa.id, [reading(casa.id, '2026-09-07', '2026-10-12')]],
+    [sinPaginas.id, [reading(sinPaginas.id, null, '2026-12-06')]],
+    // Empezado en diciembre de 2025: cuenta en 2026, pero sus páginas de 2025 no salen en las barras.
+    [pendiente.id, [reading(pendiente.id, '2025-12-17', '2026-01-15', { result: 'abandoned' })]],
+  ])
+  const s = summarize(books, readings, { kind: 'year', year: 2026 }, '2026-12-21')
+
+  it('cuenta las lecturas terminadas en el año', () => {
+    expect(s.entries.map((e) => e.book.title)).toEqual(['La sombra del viento', 'Pedro Páramo', 'Ficciones', 'La casa de los espíritus', 'Sin páginas'])
+    expect(s.books).toBe(5)
+    expect(s.pages).toBe(576 + 130 + 196 + 453)
+    expect(s.withoutPages).toBe(1)
+  })
+
+  it('nota media, favoritos empatados, relecturas y países', () => {
+    expect(s.average).toBeCloseTo((9 + 10 + 10 + 8) / 4)
+    expect(s.favorites.map((b) => b.title)).toEqual(['Pedro Páramo', 'Ficciones'])
+    expect(s.rereads).toBe(2)
+    expect(s.countries).toEqual(['Argentina', 'Chile', 'España', 'México'])
+  })
+
+  it('páginas por mes y mejor mes', () => {
+    expect(s.months).toHaveLength(12)
+    const m = (k: number) => s.months[k - 1]!.pages
+    expect(m(1)).toBe(576 + 130)
+    expect(m(7)).toBe(196)
+    // 453 páginas en 36 días: 24 en septiembre y 12 en octubre.
+    expect(m(9)).toBe(Math.round((453 / 36) * 24))
+    expect(m(10)).toBe(Math.round((453 / 36) * 12))
+    expect(s.bestMonth).toMatchObject({ month: 1, pages: 706 })
+  })
+
+  it('el verano y los meses del periodo', () => {
+    const v = summarize(books, readings, { kind: 'summer', year: 2026 }, '2026-12-21')
+    expect(v.entries.map((e) => e.book.title)).toEqual(['Ficciones'])
+    expect(v.months.map((x) => x.month)).toEqual([6, 7, 8])
+  })
+
+  it('desde siempre incluye la primera lectura', () => {
+    const all = summarize(books, readings, { kind: 'all' }, '2026-12-21')
+    expect(all.from).toBe('2015-04-09')
+    expect(all.books).toBe(5)
+    expect(all.entries).toHaveLength(6)
+  })
+})
