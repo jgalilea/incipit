@@ -10,11 +10,12 @@ export const normalize = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-const STOP = new Set(
-  'el la los las un una de del y o a en the of and an to or le les des du et der die das und'.split(' '),
-)
+const STOP = new Set('el la los las un una de del y o a en the of and an to or le les des du et der die das und'.split(' '))
 
-export const tokens = (s: string) => normalize(s).split(' ').filter((w) => w && !STOP.has(w))
+export const tokens = (s: string) =>
+  normalize(s)
+    .split(' ')
+    .filter((w) => w && !STOP.has(w))
 
 /** Parecido entre títulos (0-1): palabras compartidas sobre las del más largo. */
 export function similarity(a: string, b: string): number {

@@ -82,7 +82,11 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   sistema.
 - **Orden en Buscar** (22-12-2026): Relevancia (la de Open Library, por defecto) · Año · Saga · A–Z. Si lo que buscas es
   el nombre de una saga, se ordena solo por tomo. La saga se busca para todos los resultados antes de abrirlos: primero
-  por enlace directo y, para los que falten, por título y autor (dos consultas a Wikidata en total).
+  por enlace directo y, para los que falten, por título y autor (dos consultas a Wikidata en total). **Si se busca una
+  saga, se completa** con los tomos que Open Library no devuelve (su ficha no lleva el nombre de la saga, como «El ritmo
+  de la guerra»): la lista de tomos sale de Wikidata, con su título en español y sin repetir números que ya estén.
+- **Autor y saga enlazados también en el detalle de los resultados de Buscar** (23-12-2026). Buscar guarda lo que se
+  escribe en la dirección, así que «atrás» vuelve a la búsqueda anterior (también al volver de una ficha).
 - **Órdenes reversibles** (22-12-2026, en Buscar y en los estantes): tocar otra vez el orden activo lo invierte, con una
   flecha ↑/↓ que indica el sentido. Lo que no tiene el dato (año, saga) va siempre al final. La relevancia no se invierte.
 - **Autor y saga enlazados** en la ficha (22-12-2026): al tocarlos se busca por ese término.

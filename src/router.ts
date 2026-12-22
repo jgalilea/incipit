@@ -114,6 +114,15 @@ export function navigate(to: Route | string, opts: NavigateOptions = {}): void {
   withCoverTransition(bookId, update, opts.cover)
 }
 
+/**
+ * Cambia la dirección sin navegar ni repintar (Buscar guarda ahí lo que se
+ * escribe): así «atrás» vuelve a esa búsqueda. No avisa a la app a propósito.
+ */
+export function replaceUrlSilently(to: Route): void {
+  const url = href(to)
+  if (url !== location.pathname + location.search) history.replaceState(history.state, '', url)
+}
+
 /** Vuelve atrás si se llegó desde la app; si se entró por un enlace directo, va a la ruta indicada. */
 export function back(fallback: Route): void {
   if (depth() > 0) history.back()

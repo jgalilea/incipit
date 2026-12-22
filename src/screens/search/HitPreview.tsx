@@ -9,6 +9,7 @@ import { wikipediaSummary, type WikidataInfo, type WikidataSeries } from '../../
 import { STATUSES, type Status } from '../../lib/model'
 import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
+import { Link } from '../../ui/TabBar'
 import { Description } from '../../ui/Description'
 
 /**
@@ -25,6 +26,7 @@ export function HitPreview({
   onUndo,
   onEdition,
   onSeries,
+  knownSeries,
 }: {
   hit: SearchHit
   /** Si ya se añadió desde aquí: el detalle sigue abierto con la confirmación. */
@@ -36,6 +38,8 @@ export function HitPreview({
   onEdition?: (e: { title: string; coverId?: number }) => void
   /** Avisa de la saga que ha encontrado (por autor y título), para que la lista la muestre también. */
   onSeries?: (s: WikidataSeries) => void
+  /** La saga que ya encontró la lista (si la ficha previa no la encuentra por su cuenta). */
+  knownSeries?: WikidataSeries
 }) {
   const [work, setWork] = useState<OLWork | null | undefined>(undefined)
   const addRef = useRef<HTMLDivElement>(null)
@@ -71,6 +75,7 @@ export function HitPreview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wd?.info?.series?.item])
 
+  const series = wd?.info?.series ?? knownSeries
   const edition = resolved?.main ? toEdition(resolved.main.edition, hit.workId) : undefined
 
   useEffect(() => {
@@ -92,12 +97,29 @@ export function HitPreview({
         <dl className="book-data">
           <div>
             <dt className="caps">{t.book.author}</dt>
-            <dd>{hit.authors.slice(0, 3).join(', ') || '—'}</dd>
+            <dd>
+              {/* Autor y saga: al tocarlos se busca por ese término (como en la ficha). */}
+              {hit.authors.length
+                ? hit.authors.slice(0, 3).map((a, i) => (
+                    <span key={a}>
+                      {i > 0 && ', '}
+                      <Link className="data-link" to={{ name: 'search', q: a }}>
+                        {a}
+                      </Link>
+                    </span>
+                  ))
+                : '—'}
+            </dd>
           </div>
-          {wd?.info?.series && (
+          {series && (
             <div>
               <dt className="caps">{t.book.series}</dt>
-              <dd>{t.book.seriesLine(wd.info.series.name, wd.info.series.index)}</dd>
+              <dd>
+                <Link className="data-link" to={{ name: 'search', q: series.name }}>
+                  {series.name}
+                </Link>
+                {series.index ? ` · ${series.index}` : ''}
+              </dd>
             </div>
           )}
           {hit.year && (

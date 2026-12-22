@@ -29,17 +29,26 @@ export function seriesOfHits(hits: SearchHit[], found: Record<string, WikidataSe
   return out
 }
 
-/** ¿Lo buscado es el nombre de una saga de los resultados (con al menos dos tomos)? */
-export function isSeriesQuery(q: string, hits: SearchHit[], series: Record<string, WikidataSeries>): boolean {
+/** La saga que se está buscando, si lo buscado es su nombre (y tiene al menos dos tomos entre los resultados). */
+export function querySeries(q: string, hits: SearchHit[], series: Record<string, WikidataSeries>): WikidataSeries | null {
   const nq = normalize(q)
-  if (nq.length < 4) return false
-  const counts = new Map<string, number>()
+  if (nq.length < 4) return null
+  const counts = new Map<string, { s: WikidataSeries; n: number }>()
   for (const h of hits) {
     const s = series[h.workId]
-    if (s) counts.set(normalize(s.name), (counts.get(normalize(s.name)) ?? 0) + 1)
+    if (!s) continue
+    const c = counts.get(s.item) ?? { s, n: 0 }
+    c.n++
+    counts.set(s.item, c)
   }
-  return [...counts].some(([name, n]) => n >= 2 && (name.includes(nq) || nq.includes(name)))
+  const best = [...counts.values()]
+    .filter(({ s, n }) => n >= 2 && (normalize(s.name).includes(nq) || nq.includes(normalize(s.name))))
+    .sort((a, b) => b.n - a.n)[0]
+  return best?.s ?? null
 }
+
+/** ¿Lo buscado es el nombre de una saga de los resultados? */
+export const isSeriesQuery = (q: string, hits: SearchHit[], series: Record<string, WikidataSeries>) => !!querySeries(q, hits, series)
 
 const index = (s?: WikidataSeries) => {
   const n = parseFloat((s?.index ?? '').replace(',', '.'))

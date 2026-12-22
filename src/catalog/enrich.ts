@@ -21,7 +21,10 @@ import { findWikidata, type WikidataInfo } from './wikidata'
 export async function wikidataForWork(workId: string, titles: string[], opts: FetchOptions = {}): Promise<WikidataInfo | null> {
   const o = { persist: true, ...opts }
   const work = await getWork(workId, o)
-  const keys = (work?.authors ?? []).map((a) => a.author?.key).filter((k): k is string => !!k).slice(0, 3)
+  const keys = (work?.authors ?? [])
+    .map((a) => a.author?.key)
+    .filter((k): k is string => !!k)
+    .slice(0, 3)
   const authors = await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null)))
   const qids = authors.map((a) => a?.remote_ids?.wikidata).filter((q): q is string => !!q)
   return findWikidata(workId, qids, [...titles, work?.title ?? ''], o)
@@ -35,7 +38,7 @@ export async function enrichment(
   const titles = [book.title, book.match?.sourceTitle ? splitTitle(book.match.sourceTitle).title : ''].filter(Boolean)
   // Un fallo de red no es «no está»: se marca para volver a intentarlo otro día.
   let failed = false
-  const soft = <T,>(p: Promise<T>) =>
+  const soft = <T>(p: Promise<T>) =>
     p.catch(() => {
       failed = true
       return null
@@ -77,7 +80,8 @@ export async function enrichBook(bookId: string, opts: FetchOptions = {}): Promi
   if (!book || book.deleted) return false
   const { patch, wd, failed } = await enrichment(book, opts)
   if (wd && book.workId) {
-    const work = (await db.works.get(book.workId)) ?? (await getWork(book.workId, { persist: true }).then((w) => (w ? toWork(w, book.authors) : null)))
+    const work =
+      (await db.works.get(book.workId)) ?? (await getWork(book.workId, { persist: true }).then((w) => (w ? toWork(w, book.authors) : null)))
     if (work) await db.works.put({ ...work, wikidataId: wd.item, titleEs: wd.titleEs, wikipediaEs: wd.wikipediaEs })
   }
   return db.transaction('rw', db.books, async () => {

@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { CatalogError } from '../../catalog/openLibrary'
-import { addFromSearch, search, type SearchHit } from '../../catalog/search'
+import { addFromSearch, hitsByIds, search, type SearchHit } from '../../catalog/search'
 import { deleteBook } from '../../db/repo'
-import { seriesByTitle, seriesForWorks, type WikidataSeries } from '../../catalog/wikidata'
+import { seriesByTitle, seriesForWorks, seriesMembers, type WikidataSeries } from '../../catalog/wikidata'
 import { splitTitle } from '../../catalog/text'
-import { isSeriesQuery, seriesOfHits, sortHits, type HitSort } from '../../catalog/searchSort'
+import { isSeriesQuery, querySeries, seriesOfHits, sortHits, type HitSort } from '../../catalog/searchSort'
 import { SortControl, type SortOption } from '../../ui/SortControl'
 import { useBooks } from '../../db/hooks'
 import { today } from '../../lib/dates'
 import type { Status } from '../../lib/model'
 import type { MatchResult } from '../../catalog/match'
 import { HitPreview } from './HitPreview'
-import { navigate } from '../../router'
+import { navigate, replaceUrlSilently } from '../../router'
 import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
 import { useToast } from '../../ui/Toast'
@@ -73,6 +73,37 @@ export function Search({ initial }: { initial?: string }) {
         ).catch(() => new Map<string, WikidataSeries>())
         if (ctrl.signal.aborted) return
         setSeries((s) => ({ ...Object.fromEntries(byTitle), ...s }))
+        // Si lo buscado es una saga, sus tomos que Open Library no devolvió (su ficha no
+        // lleva el nombre de la saga: «El ritmo de la guerra»), sacados de Wikidata.
+        const wanted = querySeries(term, hits, seriesOfHits(hits, { ...Object.fromEntries(byTitle), ...Object.fromEntries(direct) }))
+        if (wanted) {
+          const members = await seriesMembers(wanted.item, { signal: ctrl.signal }).catch(() => [])
+          const have = new Set(hits.map((h) => h.workId))
+          // Los números de tomo que ya están (Open Library repite obras: no se añade otra copia).
+          const known = seriesOfHits(hits, { ...Object.fromEntries(byTitle), ...Object.fromEntries(direct) })
+          const indexes = new Set(
+            Object.values(known)
+              .filter((x) => x.item === wanted.item && x.index)
+              .map((x) => x.index),
+          )
+          const missing = members.filter((m) => m.workId && !have.has(m.workId) && !(m.index && indexes.has(m.index)))
+          const extra = await hitsByIds(
+            missing.map((m) => m.workId!),
+            { signal: ctrl.signal },
+          ).catch(() => [])
+          if (ctrl.signal.aborted) return
+          // Con el título en español de Wikidata: Open Library puede no tener edición en español
+          // y devolver otra («Rytm Wojny I» por «El ritmo de la guerra»).
+          const member = (h: SearchHit) => missing.find((m) => m.workId === h.workId)
+          const added = extra.filter((h) => !have.has(h.workId)).map((h) => (member(h)?.spanish ? { ...h, title: member(h)!.title } : h))
+          if (added.length) {
+            setState((st) => (st.kind === 'done' ? { ...st, hits: [...st.hits, ...added] } : st))
+            setSeries((s) => ({
+              ...s,
+              ...Object.fromEntries(added.map((h) => [h.workId, { ...wanted, index: member(h)?.index }] as const)),
+            }))
+          }
+        }
         setSeriesLoading(false)
       })()
     } catch (e) {
@@ -83,7 +114,10 @@ export function Search({ initial }: { initial?: string }) {
 
   // Búsqueda mientras se escribe, con una pausa para no saturar Open Library.
   useEffect(() => {
-    const id = setTimeout(() => void run(q), 450)
+    const id = setTimeout(() => {
+      void run(q)
+      replaceUrlSilently({ name: 'search', q: q.trim() || undefined })
+    }, 450)
     setUserSort(null)
     setReversed(false)
     return () => clearTimeout(id)
@@ -222,6 +256,7 @@ export function Search({ initial }: { initial?: string }) {
                     onOpen={() => justAdded && navigate({ name: 'book', id: justAdded.id })}
                     onUndo={() => void undo(h.workId)}
                     onEdition={(e) => setChosen((c) => ({ ...c, [h.workId]: e }))}
+                    knownSeries={hitSeries[h.workId]}
                     onSeries={(found) => setSeries((s) => (s[h.workId] ? s : { ...s, [h.workId]: found }))}
                   />
                 )}

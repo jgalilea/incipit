@@ -25,6 +25,8 @@ interface W {
   year: number
   description: string
   editions: Ed[]
+  /** Más texto en el que busca el buscador simulado (por ejemplo, el nombre de la saga). */
+  keywords?: string
 }
 
 const ed = (n: number, e: Omit<Ed, 'key'>): Ed => ({ key: `/books/OL${n}M`, ...e })
@@ -201,14 +203,20 @@ export const WORKS: W[] = [
   // Una saga con la misma obra repetida en Open Library (como «Juramentada»): la 2.ª no tiene enlace en Wikidata.
   ...(
     [
-      ['OL6W', 'El camino de los reyes', 2010, 61],
-      ['OL7W', 'Juramentada', 2017, 71],
-      ['OL9W', 'Palabras radiantes', 2014, 91],
-      ['OL8W', 'Juramentada', 2023, 81],
+      ['OL6W', 'El camino de los reyes', 2010, 61, true],
+      ['OL7W', 'Juramentada', 2017, 71, true],
+      ['OL9W', 'Palabras radiantes', 2014, 91, true],
+      ['OL8W', 'Juramentada', 2023, 81, true],
+      // Como en Open Library: su ficha no lleva el nombre de la saga y la búsqueda no lo devuelve.
+      // …y sin edición en español: llega con el título de otra (como «Rytm Wojny I»).
+      ['OL10W', 'Rytm Wojny I', 2020, 101, false],
+      // La misma obra que «Palabras radiantes», repetida: no se debe añadir otra vez.
+      ['OL11W', 'Words of Radiance', 2014, 111, false],
     ] as const
-  ).map(([id, title, year, n]) => ({
+  ).map(([id, title, year, n, inSaga]) => ({
     id,
     title,
+    keywords: inSaga ? 'El archivo de las tormentas' : undefined,
     author: { key: '/authors/OL6A', name: 'Brandon Sanderson' },
     year,
     description: `${title}, de Brandon Sanderson.`,
@@ -228,15 +236,22 @@ export const WORKS: W[] = [
 /** Wikidata simulado: obra de Open Library → ficha (Hail Mary no está, a propósito). */
 /** Sagas que solo se encuentran por título y autor (sin enlace directo a Open Library). */
 const TITLE_SERIES: Record<string, { item: string; name: string; n: string }> = {
-  'palabras radiantes|brandon sanderson': { item: 'QS6', name: 'El archivo de las tormentas', n: '2' },
+  'palabras radiantes|brandon sanderson': { item: 'Q900', name: 'El archivo de las tormentas', n: '2' },
 }
 
 export const WIKIDATA: Record<
   string,
-  { item: string; es?: string; series?: { name: string; es: boolean; n?: string }; country: string; wiki?: string; summary?: string }
+  {
+    item: string
+    es?: string
+    series?: { name: string; es: boolean; n?: string; item?: string }
+    country: string
+    wiki?: string
+    summary?: string
+  }
 > = {
-  OL6W: { item: 'Q6', series: { name: 'El archivo de las tormentas', es: true, n: '1' }, country: 'Estados Unidos' },
-  OL7W: { item: 'Q7', series: { name: 'El archivo de las tormentas', es: true, n: '3' }, country: 'Estados Unidos' },
+  OL6W: { item: 'Q6', series: { name: 'El archivo de las tormentas', es: true, n: '1', item: 'Q900' }, country: 'Estados Unidos' },
+  OL7W: { item: 'Q7', series: { name: 'El archivo de las tormentas', es: true, n: '3', item: 'Q900' }, country: 'Estados Unidos' },
   OL1W: {
     item: 'Q1',
     es: 'La sombra del viento',
@@ -296,6 +311,25 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
     const q = new URL(route.request().url()).searchParams.get('query') ?? ''
     log.urls.push(`wikidata ${q.slice(0, 80)}`)
     const ent = (id: string) => ({ value: `http://www.wikidata.org/entity/${id}` })
+    // Todos los tomos de una saga.
+    const members = q.match(/ps:P179 wd:(Q\d+)/)
+    if (members && q.includes('?olid')) {
+      const tomos =
+        members[1] === 'Q900'
+          ? [
+              ['OL6W', 'El camino de los reyes', '1'],
+              ['OL9W', 'Palabras radiantes', '2'],
+              ['OL7W', 'Juramentada', '3'],
+              ['OL10W', 'El ritmo de la guerra', '4'],
+              ['OL11W', 'Palabras radiantes', '2'],
+            ]
+          : []
+      return json(route, {
+        results: {
+          bindings: tomos.map(([olid, t, n]) => ({ w: ent(`Q${olid}`), olid: { value: olid }, n: { value: n }, les: { value: t } })),
+        },
+      })
+    }
     // Segunda pasada de Buscar: por título y autor (para «Palabras radiantes», sin enlace directo).
     const byTitle = q.match(/VALUES \(\?t \?au\) \{ (.+?) \} \?w/)
     if (byTitle) {
@@ -318,7 +352,7 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
         return [
           {
             olid: { value: id },
-            s: ent(`S${d.item}`),
+            s: ent(d.series.item ?? `S${d.item}`),
             [d.series.es ? 'ses' : 'sen']: { value: d.series.name },
             ...(d.series.n ? { n: { value: d.series.n } } : {}),
           },
@@ -340,7 +374,7 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
       if (d.wiki) row.wiki = { value: `https://es.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g, '_'))}` }
       if (d.series)
         Object.assign(row, {
-          s: ent(`S${d.item}`),
+          s: ent(d.series.item ?? `S${d.item}`),
           [d.series.es ? 'ses' : 'sen']: { value: d.series.name },
           ...(d.series.n ? { n: { value: d.series.n } } : {}),
         })
@@ -380,10 +414,15 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
     log.urls.push(url.pathname + url.search)
     const p = url.pathname
     if (p === '/search.json') {
-      const q = norm(url.searchParams.get('q') ?? '')
+      const raw = url.searchParams.get('q') ?? ''
+      const q = norm(raw)
+      const keys = raw.startsWith('key:') ? [...raw.matchAll(/\/works\/(OL\d+W)/g)].map((k) => k[1]!) : null
       const hits = WORKS.filter((w) => {
+        if (keys) return keys.includes(w.id)
         const words = q.split(/\s+/).filter((x) => x.length > 2)
-        const hay = norm(`${w.title} ${w.author.name} ${w.editions.map((e) => `${e.title} ${e.isbn_13?.join(' ')}`).join(' ')}`)
+        const hay = norm(
+          `${w.title} ${w.author.name} ${w.keywords ?? ''} ${w.editions.map((e) => `${e.title} ${e.isbn_13?.join(' ')}`).join(' ')}`,
+        )
         return words.length > 0 && words.every((x) => hay.includes(x.replace(/^isbn/, '')))
       })
       return json(route, {

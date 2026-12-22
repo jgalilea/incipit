@@ -17,7 +17,12 @@ export interface BneRecord {
 }
 
 const unescape = (s: string) =>
-  s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'")
+  s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
 
 /** Primer registro MARC de la respuesta SRU (sin DOMParser: funciona también en las pruebas). */
 export function parseMarc(xml: string): BneRecord | null {

@@ -258,20 +258,50 @@ test('buscar: ordenar los resultados, saga heredada y estante tras añadir', asy
   // «Palabras radiantes» no tiene enlace directo: se encuentra por título y autor sin abrirla.
   await expect(page.locator('.hits li').filter({ hasText: 'Palabras radiantes' })).toContainText('El archivo de las tormentas · 2')
   await sort.getByRole('button', { name: 'A–Z' }).click()
-  expect(await titles()).toEqual(['El camino de los reyes', 'Juramentada', 'Juramentada', 'Palabras radiantes'])
+  expect(await titles()).toEqual([
+    'El camino de los reyes',
+    'Juramentada',
+    'Juramentada',
+    'Palabras radiantes',
+    'Rytm Wojny I',
+    'Words of Radiance',
+  ])
   // Tocar otra vez el orden activo lo invierte.
   await sort.getByRole('button', { name: /A–Z/ }).click()
   await expect(sort.getByRole('button', { name: 'A–Z, de la Z a la A' })).toBeVisible()
-  expect(await titles()).toEqual(['Palabras radiantes', 'Juramentada', 'Juramentada', 'El camino de los reyes'])
+  expect(await titles()).toEqual([
+    'Words of Radiance',
+    'Rytm Wojny I',
+    'Palabras radiantes',
+    'Juramentada',
+    'Juramentada',
+    'El camino de los reyes',
+  ])
   await sort.getByRole('button', { name: 'Año' }).click()
   await expect(page.locator('.hits li').first()).toContainText('2010')
   await sort.getByRole('button', { name: /Año/ }).click()
   await expect(page.locator('.hits li').first()).toContainText('2023')
   await sort.getByRole('button', { name: 'Saga' }).click()
-  expect(await titles()).toEqual(['El camino de los reyes', 'Palabras radiantes', 'Juramentada', 'Juramentada'])
+  // (Aquí los dos últimos no tienen saga: no se busca la saga, sino el autor. Van al final.)
+  expect(await titles()).toEqual([
+    'El camino de los reyes',
+    'Palabras radiantes',
+    'Juramentada',
+    'Juramentada',
+    'Rytm Wojny I',
+    'Words of Radiance',
+  ])
   await sort.getByRole('button', { name: /Saga/ }).click()
   await expect(page.locator('.hits li').first()).toContainText('Juramentada')
-  await expect(page.locator('.hits li').last()).toContainText('El camino de los reyes')
+  // Sin saga, siempre al final, también al revés.
+  expect(await titles()).toEqual([
+    'Juramentada',
+    'Juramentada',
+    'Palabras radiantes',
+    'El camino de los reyes',
+    'Rytm Wojny I',
+    'Words of Radiance',
+  ])
   await sort.getByRole('button', { name: /Saga/ }).click()
 
   // Tras añadir y cerrar el detalle, el resultado dice en qué estante está (sin recargar).
@@ -348,4 +378,43 @@ test('importación: los dudosos y los de datos incompletos se marcan y llevan a 
   // Revisar: el dudoso sigue ahí.
   await page.goto('/revisar')
   await expect(page.locator('.review-list').first()).toContainText('Dudoso')
+})
+
+test('buscar una saga la completa con los tomos que Open Library no devuelve', async ({ page }) => {
+  await setup(page)
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('el archivo de las tormentas')
+  // Se ordena solo por tomo, y aparece el 4 (que la búsqueda no devolvía), sacado de Wikidata, con su
+  // título en español (Open Library solo tenía la polaca) y sin repetir el 2 («Words of Radiance»).
+  await expect(page.getByRole('group', { name: 'Ordenar resultados' }).getByRole('button', { name: /Saga/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  const ritmo = page.locator('.hits li').filter({ hasText: 'El ritmo de la guerra' })
+  await expect(ritmo).toContainText('El archivo de las tormentas · 4')
+  await expect(page.locator('.hits .hit b')).toHaveText([
+    'El camino de los reyes',
+    'Palabras radiantes',
+    'Juramentada',
+    'Juramentada',
+    'El ritmo de la guerra',
+  ])
+})
+
+test('buscar: el autor y la saga del detalle de un resultado buscan por ese término, y «atrás» vuelve', async ({ page }) => {
+  await setup(page)
+  await page.goto('/buscar')
+  const box = page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' })
+  await box.fill('juramentada')
+  await page.locator('.hits .hit').first().click()
+  const preview = page.locator('.hit-preview')
+  await preview.getByRole('link', { name: 'El archivo de las tormentas' }).click()
+  await expect(box).toHaveValue('El archivo de las tormentas')
+  await expect(page.locator('.hits li').filter({ hasText: 'El ritmo de la guerra' })).toBeVisible()
+  await page.goBack()
+  await expect(box).toHaveValue('juramentada')
+  await page.locator('.hits .hit').first().click()
+  await page.locator('.hit-preview').getByRole('link', { name: 'Brandon Sanderson' }).click()
+  await expect(box).toHaveValue('Brandon Sanderson')
+  await expect(page.locator('.hits li')).toHaveCount(6)
 })

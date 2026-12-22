@@ -97,7 +97,12 @@ export async function mergeDuplicates(book: Book): Promise<string> {
   const target = all[0]!
   const others = all.slice(1)
 
-  const moved = (await db.readings.where('bookId').anyOf(others.map((b) => b.id)).toArray()).filter((r) => !r.deleted)
+  const moved = (
+    await db.readings
+      .where('bookId')
+      .anyOf(others.map((b) => b.id))
+      .toArray()
+  ).filter((r) => !r.deleted)
   // Solo puede quedar una lectura abierta: las demás pasan a abandonadas.
   const own = (await db.readings.where('bookId').equals(target.id).toArray()).filter((r) => !r.deleted)
   let open = own.some((r) => r.result === 'ongoing')
@@ -113,10 +118,25 @@ export async function mergeDuplicates(book: Book): Promise<string> {
 
   const readings = [...own, ...moved]
   const statuses = all.map((b) => b.status)
-  const current = statuses.includes('reading') ? 'reading' : statuses.includes('read') ? 'read' : statuses.includes('abandoned') ? 'abandoned' : 'toRead'
-  const notes = all.map((b) => b.notes).filter(Boolean).join('\n\n')
-  const review = all.map((b) => b.imported?.review).filter(Boolean).join('\n\n')
-  const privateNotes = all.map((b) => b.imported?.privateNotes).filter(Boolean).join('\n\n')
+  const current = statuses.includes('reading')
+    ? 'reading'
+    : statuses.includes('read')
+      ? 'read'
+      : statuses.includes('abandoned')
+        ? 'abandoned'
+        : 'toRead'
+  const notes = all
+    .map((b) => b.notes)
+    .filter(Boolean)
+    .join('\n\n')
+  const review = all
+    .map((b) => b.imported?.review)
+    .filter(Boolean)
+    .join('\n\n')
+  const privateNotes = all
+    .map((b) => b.imported?.privateNotes)
+    .filter(Boolean)
+    .join('\n\n')
   await db.books.put({
     ...target,
     status: deduceStatus(current, readings),

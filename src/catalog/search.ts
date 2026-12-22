@@ -9,7 +9,7 @@ import { enrichBook } from './enrich'
 import { checkCover } from './covers'
 import { originalLanguage, pickMainEdition } from './edition'
 import type { MatchResult } from './match'
-import { getAuthor, getEditions, getWork, idOf, searchWorks, type FetchOptions, type OLSearchDoc } from './openLibrary'
+import { getAuthor, getEditions, getWork, idOf, searchWorks, searchWorksByIds, type FetchOptions, type OLSearchDoc } from './openLibrary'
 import { cleanTitle, splitTitle } from './text'
 
 export interface SearchHit {
@@ -36,6 +36,11 @@ export function toHit(d: OLSearchDoc): SearchHit {
   }
 }
 
+/** Obras concretas como resultados de búsqueda (los tomos de una saga que la búsqueda no devolvió). */
+export async function hitsByIds(workIds: string[], opts: FetchOptions = {}): Promise<SearchHit[]> {
+  return (await searchWorksByIds(workIds, opts)).map(toHit)
+}
+
 export async function search(q: string, opts: FetchOptions & { offset?: number } = {}) {
   const { total, docs } = await searchWorks(q, { ...opts, limit: 20 })
   return { total, hits: docs.map(toHit) }
@@ -46,8 +51,13 @@ export async function resolveWork(workId: string, language: Book['language'] = '
   const o = { persist: true, ...opts }
   const work = await getWork(workId, o)
   if (!work) return null
-  const keys = (work.authors ?? []).map((a) => a.author?.key).filter((k): k is string => !!k).slice(0, 3)
-  const authors = (await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null)))).map((a) => a?.name).filter((n): n is string => !!n)
+  const keys = (work.authors ?? [])
+    .map((a) => a.author?.key)
+    .filter((k): k is string => !!k)
+    .slice(0, 3)
+  const authors = (await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null))))
+    .map((a) => a?.name)
+    .filter((n): n is string => !!n)
   const editions = await getEditions(workId, o)
   const original = originalLanguage(editions)
   let main = await pickMainEdition(editions, language === 'original' ? (original ?? 'eng') : 'spa', checkCover)
@@ -68,7 +78,15 @@ export async function addFromSearch(hit: SearchHit, status: Status, today: IsoDa
   const existing = (await db.books.where('workId').equals(hit.workId).toArray()).find((b) => !b.deleted)
   if (existing) return existing
   const book = await addBook(
-    { title: hit.title, authors: hit.authors, coverId: hit.coverId, isbn: hit.isbn, originalYear: hit.year, workId: hit.workId, source: 'search' },
+    {
+      title: hit.title,
+      authors: hit.authors,
+      coverId: hit.coverId,
+      isbn: hit.isbn,
+      originalYear: hit.year,
+      workId: hit.workId,
+      source: 'search',
+    },
     status,
     today,
   )

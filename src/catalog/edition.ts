@@ -68,9 +68,7 @@ export function mostCommonTitle(editions: OLEdition[]): string | null {
 
 /** Ediciones del idioma pedido, de la mejor a la peor. */
 export function rankEditions(editions: OLEdition[], language: LangCode = 'spa'): Candidate[] {
-  const inLanguage = editions
-    .map((edition) => ({ edition, language: editionLanguage(edition) }))
-    .filter((x) => x.language === language)
+  const inLanguage = editions.map((edition) => ({ edition, language: editionLanguage(edition) })).filter((x) => x.language === language)
   const common = mostCommonTitle(inLanguage.map((x) => x.edition))
   return inLanguage
     .map((x) => ({ ...x, ...scoreEdition(x.edition, common) }))

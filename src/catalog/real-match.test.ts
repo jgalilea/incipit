@@ -35,7 +35,10 @@ function installFetch() {
       const f = new URL(key, dir)
       if (existsSync(f)) {
         const body = readFileSync(f, 'utf8')
-        return new Response(body === 'null' ? '{}' : body, { status: body === 'null' ? 404 : 200, headers: { 'content-type': 'application/json' } })
+        return new Response(body === 'null' ? '{}' : body, {
+          status: body === 'null' ? 404 : 200,
+          headers: { 'content-type': 'application/json' },
+        })
       }
     }
     const res = await real(url, { headers: { Accept: 'application/json', 'User-Agent': 'Incipit/2.0 (pruebas)' } })
@@ -72,7 +75,13 @@ describe.skipIf(!enabled)('emparejador con la biblioteca real', () => {
       for (let i = next++; i < rows.length; i = next++) {
         const r = rows[i]!
         try {
-          const m = await matchBook({ title: r.title, author: r.authors[0] ?? '', isbn: r.isbn, originalYear: r.originalYear, seriesIndex: r.seriesIndex })
+          const m = await matchBook({
+            title: r.title,
+            author: r.authors[0] ?? '',
+            isbn: r.isbn,
+            originalYear: r.originalYear,
+            seriesIndex: r.seriesIndex,
+          })
           results[i] = m.found
             ? {
                 titulo: r.rawTitle,
@@ -81,7 +90,13 @@ describe.skipIf(!enabled)('emparejador con la biblioteca real', () => {
                 confianza: m.confidence,
                 idioma: m.main ? editionLanguage(m.main.edition) : null,
                 original: m.fellBackToOriginal,
-                edicion: m.main && { titulo: m.main.edition.title, editorial: m.main.edition.publishers?.[0], isbn: m.main.edition.isbn_13?.[0] ?? m.main.edition.isbn_10?.[0], portada: m.main.edition.covers?.[0] ?? null, avisos: m.main.flags },
+                edicion: m.main && {
+                  titulo: m.main.edition.title,
+                  editorial: m.main.edition.publishers?.[0],
+                  isbn: m.main.edition.isbn_13?.[0] ?? m.main.edition.isbn_10?.[0],
+                  portada: m.main.edition.covers?.[0] ?? null,
+                  avisos: m.main.flags,
+                },
               }
             : { titulo: r.rawTitle, obra: null }
         } catch (e) {
@@ -92,7 +107,9 @@ describe.skipIf(!enabled)('emparejador con la biblioteca real', () => {
     await Promise.all(Array.from({ length: 4 }, worker))
     writeFileSync(OUT, JSON.stringify(results, null, 1))
 
-    const books = rows.map((r, i) => ({ r, ref: ref[i]!, res: results[i] as Record<string, any> })).filter((x) => !isComic(x.r.comicHints) && !x.ref.comic)
+    const books = rows
+      .map((r, i) => ({ r, ref: ref[i]!, res: results[i] as Record<string, any> }))
+      .filter((x) => !isComic(x.r.comicHints) && !x.ref.comic)
     const spa = books.filter((x) => x.res.idioma === 'spa')
     const refSpa = books.filter((x) => x.ref.principal)
     const sameWork = books.filter((x) => x.ref.obra && x.res.obra && `/works/${x.res.obra}` === x.ref.obra.key).length
@@ -106,8 +123,14 @@ describe.skipIf(!enabled)('emparejador con la biblioteca real', () => {
       libros: books.length,
       mismaObraQueElPrototipo: sameWork,
       conEdicionEspanola: { app: spa.length, prototipo: refSpa.length },
-      conPortada: { app: spa.filter((x) => x.res.edicion?.portada).length, prototipo: refSpa.filter((x) => x.ref.principal?.portada).length },
-      deEspana: { app: spa.filter((x) => /^97884|^84/.test(x.res.edicion?.isbn ?? '')).length, prototipo: refSpa.filter((x) => /^97884|^84/.test(x.ref.principal?.isbn ?? '')).length },
+      conPortada: {
+        app: spa.filter((x) => x.res.edicion?.portada).length,
+        prototipo: refSpa.filter((x) => x.ref.principal?.portada).length,
+      },
+      deEspana: {
+        app: spa.filter((x) => /^97884|^84/.test(x.res.edicion?.isbn ?? '')).length,
+        prototipo: refSpa.filter((x) => /^97884|^84/.test(x.ref.principal?.isbn ?? '')).length,
+      },
       enCatalan: { app: catalanNow, prototipo: catalanBefore },
       autoediciones: { app: selfPubNow, prototipo: selfPubBefore },
       enIdiomaOriginal: books.filter((x) => x.res.original).length,

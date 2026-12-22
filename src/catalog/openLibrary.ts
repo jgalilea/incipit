@@ -149,7 +149,11 @@ export interface OLAuthor {
 }
 
 /** Escapa lo que rompería la sintaxis de búsqueda (Solr). */
-export const cleanQuery = (s: string) => s.replace(/["\\:()[\]{}^~*?!/]/g, ' ').replace(/\s+/g, ' ').trim()
+export const cleanQuery = (s: string) =>
+  s
+    .replace(/["\\:()[\]{}^~*?!/]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 const SEARCH_FIELDS = [
   'key',
@@ -188,6 +192,20 @@ export async function searchWorks(q: string, opts: FetchOptions & { limit?: numb
   return { total: res?.numFound ?? 0, docs: (res?.docs ?? []).filter((d) => d.key && d.title) }
 }
 
+/** Varias obras por su id, con los mismos campos que la búsqueda (para completar una saga). */
+export async function searchWorksByIds(workIds: string[], opts: FetchOptions = {}) {
+  const ids = workIds.filter((id) => /^OL\d+W$/.test(id))
+  if (!ids.length) return []
+  const params = new URLSearchParams({
+    q: `key:(${ids.map((id) => `/works/${id}`).join(' OR ')})`,
+    lang: 'es',
+    fields: SEARCH_FIELDS,
+    limit: String(ids.length),
+  })
+  const res = await olJson<{ docs: OLSearchDoc[] }>(`/search.json?${params}`, opts)
+  return (res?.docs ?? []).filter((d) => d.key && d.title)
+}
+
 export const getWork = (workId: string, opts?: FetchOptions) => olJson<OLWork>(`/works/${workId}.json`, opts)
 export const getEditionByIsbn = (isbn: string, opts?: FetchOptions) => olJson<OLEdition>(`/isbn/${isbn}.json`, opts)
 export const getAuthor = (key: string, opts?: FetchOptions) => olJson<OLAuthor>(`${key}.json`, opts)
@@ -197,10 +215,7 @@ export async function getEditions(workId: string, opts: FetchOptions & { max?: n
   const all: OLEdition[] = []
   const max = opts.max ?? 1200
   for (let offset = 0; offset < max; offset += 200) {
-    const page = await olJson<{ entries?: OLEdition[]; size?: number }>(
-      `/works/${workId}/editions.json?limit=200&offset=${offset}`,
-      opts,
-    )
+    const page = await olJson<{ entries?: OLEdition[]; size?: number }>(`/works/${workId}/editions.json?limit=200&offset=${offset}`, opts)
     const entries = page?.entries ?? []
     all.push(...entries)
     if (entries.length < 200) break

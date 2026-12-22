@@ -222,3 +222,32 @@ export async function seriesByTitle(
   }
   return out
 }
+
+export interface SeriesMember {
+  workId?: string
+  title: string
+  /** El título es el español (y no el multilingüe o el inglés). */
+  spanish: boolean
+  index?: string
+}
+
+/** Todos los tomos de una saga en Wikidata, con su número y su id de Open Library (si lo tienen). */
+export async function seriesMembers(seriesItem: string, opts: FetchOptions = {}): Promise<SeriesMember[]> {
+  if (!/^Q\d+$/.test(seriesItem)) return []
+  const rows = await sparql(
+    `SELECT DISTINCT ?w ?olid ?n ?les ?lmul ?len WHERE {
+      ?w p:P179 ?st . ?st ps:P179 wd:${seriesItem} . OPTIONAL { ?st pq:P1545 ?n } OPTIONAL { ?w wdt:P648 ?olid }
+      OPTIONAL { ?w rdfs:label ?les FILTER(lang(?les) = "es") }
+      OPTIONAL { ?w rdfs:label ?lmul FILTER(lang(?lmul) = "mul") }
+      OPTIONAL { ?w rdfs:label ?len FILTER(lang(?len) = "en") } }`,
+    { persist: true, ...opts },
+  )
+  const byItem = new Map<string, SeriesMember>()
+  for (const r of rows) {
+    const w = qid(r.w?.value)
+    const title = r.les?.value ?? r.lmul?.value ?? r.len?.value
+    if (!w || !title || byItem.has(w)) continue
+    byItem.set(w, { workId: r.olid?.value, title, spanish: !!r.les, index: r.n?.value })
+  }
+  return [...byItem.values()]
+}
