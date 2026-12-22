@@ -1076,6 +1076,11 @@
   text-align: left;
 }
 
+.edition-change {
+  display: block;
+  margin-top: 4px;
+}
+
 .hit-sort {
   margin: 4px 0 6px;
 }

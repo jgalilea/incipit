@@ -418,3 +418,28 @@ test('buscar: el autor y la saga del detalle de un resultado buscan por ese tér
   await expect(box).toHaveValue('Brandon Sanderson')
   await expect(page.locator('.hits li')).toHaveCount(6)
 })
+
+test('buscar: elegir la edición en el detalle antes de añadirla', async ({ page }) => {
+  await setup(page)
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('nada laforet')
+  await page.getByRole('button', { name: /^Nada/ }).click()
+  const preview = page.locator('.hit-preview')
+  await expect(preview).toContainText('Destino, 2020')
+  await preview.getByRole('button', { name: 'Cambiar edición' }).click()
+  await preview.locator('.edition-picker .hit').filter({ hasText: 'Booket' }).click()
+  // La ficha previa pasa a ser la de la edición elegida…
+  await expect(preview).toContainText('Booket, 2015')
+  await expect(preview).toContainText('304')
+  await expect(preview).toContainText('Edición elegida por ti')
+  // …se puede volver a la automática…
+  await preview.getByRole('button', { name: 'Volver a la automática' }).click()
+  await expect(preview).toContainText('Destino, 2020')
+  await preview.getByRole('button', { name: 'Cambiar edición' }).click()
+  await preview.locator('.edition-picker .hit').filter({ hasText: 'Booket' }).click()
+  // …y al añadir se guarda esa, fijada (la BNE no la cambia: no tiene su ISBN).
+  await preview.getByRole('button', { name: 'Leído', exact: true }).click()
+  await preview.getByRole('button', { name: 'Abrir ficha' }).click()
+  await expect(page.getByText('Booket, 2015')).toBeVisible()
+  await expect(page.getByText('Edición elegida por ti')).toBeVisible()
+})

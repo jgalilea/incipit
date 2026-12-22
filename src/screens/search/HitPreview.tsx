@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { toEdition } from '../../catalog/edition'
+import { toEdition, type Candidate } from '../../catalog/edition'
 import { splitTitle } from '../../catalog/text'
 import type { MatchResult } from '../../catalog/match'
 import { descriptionOf, getWork, type OLWork } from '../../catalog/openLibrary'
@@ -11,6 +11,7 @@ import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
 import { Link } from '../../ui/TabBar'
 import { Description } from '../../ui/Description'
+import { EditionList } from '../book/EditionPicker'
 
 /**
  * Ficha previa de un resultado de búsqueda: lo que hace falta para decidir
@@ -31,7 +32,8 @@ export function HitPreview({
   hit: SearchHit
   /** Si ya se añadió desde aquí: el detalle sigue abierto con la confirmación. */
   added?: Status
-  onAdd: (status: Status, resolved: MatchResult | null) => void
+  /** `pinned`: la edición la eligió el usuario aquí. */
+  onAdd: (status: Status, resolved: MatchResult | null, pinned: boolean) => void
   onOpen: () => void
   onUndo: () => void
   /** Avisa de la edición que se guardaría, para que la cabecera del resultado muestre la misma. */
@@ -45,6 +47,9 @@ export function HitPreview({
   const addRef = useRef<HTMLDivElement>(null)
   const [addHeight, setAddHeight] = useState<number | null>(null)
   const [resolved, setResolved] = useState<MatchResult | null | undefined>(undefined)
+  // Edición elegida aquí, antes de añadir (si no, la automática).
+  const [picked, setPicked] = useState<Candidate | null>(null)
+  const [picking, setPicking] = useState(false)
   // Wikidata: saga y sinopsis en español (de la Wikipedia), si las hay.
   const [wd, setWd] = useState<{ info: WikidataInfo | null; summary: string | null } | undefined>(undefined)
 
@@ -76,7 +81,14 @@ export function HitPreview({
   }, [wd?.info?.series?.item])
 
   const series = wd?.info?.series ?? knownSeries
-  const edition = resolved?.main ? toEdition(resolved.main.edition, hit.workId) : undefined
+  const main = picked ?? resolved?.main
+  const edition = main ? toEdition(main.edition, hit.workId) : undefined
+  // Lo que se guarda al añadir: con la edición elegida, si la hay (y en su idioma).
+  const toSave: MatchResult | null = resolved
+    ? picked
+      ? { ...resolved, main: picked, fellBackToOriginal: picked.language ? picked.language !== 'spa' : resolved.fellBackToOriginal }
+      : resolved
+    : null
 
   useEffect(() => {
     if (edition) onEdition?.({ title: splitTitle(edition.title).title || edition.title, coverId: edition.coverId ?? hit.coverId })
@@ -138,6 +150,20 @@ export function HitPreview({
               ) : (
                 t.search.preview.noSpanish
               )}
+              {/* Elegir la edición antes de añadirla (como «Cambiar edición» en la ficha). */}
+              {/* Tras añadir ya no se cambia aquí (sino en la ficha); sigue ocupando su sitio para que nada salte. */}
+              {resolved && (
+                <button
+                  style={added ? { visibility: 'hidden' } : undefined}
+                  tabIndex={added ? -1 : undefined}
+                  type="button"
+                  className="link-accent caps edition-change"
+                  aria-expanded={picking}
+                  onClick={() => setPicking(!picking)}
+                >
+                  {t.book.changeEdition}
+                </button>
+              )}
             </dd>
           </div>
           <div>
@@ -157,8 +183,43 @@ export function HitPreview({
         </dl>
       </div>
 
-      {edition && (
-        <p className="hit-edition-note">{resolved?.fellBackToOriginal ? t.search.preview.savesOriginal : t.search.preview.savesSpanish}</p>
+      {picking && (
+        <div className="edition-picker">
+          <EditionList
+            workId={hit.workId}
+            authors={hit.authors}
+            language="es"
+            currentId={edition?.id}
+            onChoose={(c) => {
+              setPicked(c)
+              setPicking(false)
+            }}
+          />
+        </div>
+      )}
+
+      {edition && !picking && (
+        <p className="hit-edition-note" key={edition.id}>
+          {picked
+            ? t.search.preview.savesPicked
+            : resolved?.fellBackToOriginal
+              ? t.search.preview.savesOriginal
+              : t.search.preview.savesSpanish}
+          {picked && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="link-accent"
+                style={added ? { visibility: 'hidden' } : undefined}
+                tabIndex={added ? -1 : undefined}
+                onClick={() => setPicked(null)}
+              >
+                {t.editions.automatic}
+              </button>
+            </>
+          )}
+        </p>
       )}
 
       <div className="hit-preview-synopsis">
@@ -205,7 +266,7 @@ export function HitPreview({
                 onClick={() => {
                   // La confirmación ocupa lo mismo (si los botones iban en dos filas, también).
                   setAddHeight(addRef.current?.offsetHeight ?? null)
-                  onAdd(s, resolved ?? null)
+                  onAdd(s, toSave, !!picked)
                 }}
               >
                 {STATUS_LABEL[s]}

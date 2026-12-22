@@ -134,10 +134,10 @@ export function Search({ initial }: { initial?: string }) {
   const sort: HitSort = userSort ?? (isSeriesQuery(q, hits, hitSeries) ? 'series' : 'relevance')
   const sorted = sortHits(hits, sort, hitSeries, Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, v.title])), reversed)
 
-  const add = async (hit: SearchHit, status: Status, resolved: MatchResult | null) => {
+  const add = async (hit: SearchHit, status: Status, resolved: MatchResult | null, pinned: boolean) => {
     let book
     try {
-      book = await addFromSearch(hit, status, today(), resolved)
+      book = await addFromSearch(hit, status, today(), resolved, { pinned })
     } catch (e) {
       // Antes fallaba en silencio: el botón parecía no hacer nada.
       console.error(e)
@@ -252,7 +252,7 @@ export function Search({ initial }: { initial?: string }) {
                   <HitPreview
                     hit={h}
                     added={justAdded?.status}
-                    onAdd={(status, resolved) => add(h, status, resolved)}
+                    onAdd={(status, resolved, pinned) => add(h, status, resolved, pinned)}
                     onOpen={() => justAdded && navigate({ name: 'book', id: justAdded.id })}
                     onUndo={() => void undo(h.workId)}
                     onEdition={(e) => setChosen((c) => ({ ...c, [h.workId]: e }))}

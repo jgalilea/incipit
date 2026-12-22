@@ -74,7 +74,14 @@ export async function resolveWork(workId: string, language: Book['language'] = '
  * previa ya trajo la edición principal, se aplica en el acto, y si no, se
  * busca después (si falla, se queda con los datos del resultado).
  */
-export async function addFromSearch(hit: SearchHit, status: Status, today: IsoDate, resolved?: MatchResult | null): Promise<Book> {
+export async function addFromSearch(
+  hit: SearchHit,
+  status: Status,
+  today: IsoDate,
+  resolved?: MatchResult | null,
+  /** La edición la eligió el usuario en la ficha previa: queda fijada, como al cambiarla en la ficha. */
+  opts: { pinned?: boolean } = {},
+): Promise<Book> {
   const existing = (await db.books.where('workId').equals(hit.workId).toArray()).find((b) => !b.deleted)
   if (existing) return existing
   const book = await addBook(
@@ -93,6 +100,7 @@ export async function addFromSearch(hit: SearchHit, status: Status, today: IsoDa
   const complete = (id: string) => void enrichBook(id).catch(() => undefined)
   if (resolved) {
     const id = await applyMatch(book.id, resolved, { reviewed: true })
+    if (opts.pinned) await db.books.update(id, { editionPinned: true })
     complete(id)
     return (await db.books.get(id)) ?? book
   }

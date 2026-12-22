@@ -85,6 +85,9 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   por enlace directo y, para los que falten, por título y autor (dos consultas a Wikidata en total). **Si se busca una
   saga, se completa** con los tomos que Open Library no devuelve (su ficha no lleva el nombre de la saga, como «El ritmo
   de la guerra»): la lista de tomos sale de Wikidata, con su título en español y sin repetir números que ya estén.
+- **Elegir la edición en Buscar antes de añadir** (23-12-2026): «Cambiar edición» en el detalle del resultado, con la
+  misma lista que en la ficha. La cabecera y los datos pasan a ser los de la elegida, se puede volver a la automática y,
+  al añadir, se guarda fijada (como al cambiarla en la ficha).
 - **Autor y saga enlazados también en el detalle de los resultados de Buscar** (23-12-2026). Buscar guarda lo que se
   escribe en la dirección, así que «atrás» vuelve a la búsqueda anterior (también al volver de una ficha).
 - **Órdenes reversibles** (22-12-2026, en Buscar y en los estantes): tocar otra vez el orden activo lo invierte, con una
