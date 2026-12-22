@@ -143,27 +143,32 @@ en inglés. Hay que medir, con la biblioteca real y el mismo método que la prue
 **Terminada cuando:** el usuario genera y comparte su resumen de 2026 en 9:16, 4:5 y 1:1 desde el móvil, y se ve nítido al
 hacer zoom.
 
-- [ ] **Worker de Cloudflare:**
+- [ ] **Worker de Cloudflare:** *(a revisar con el usuario: las portadas de Open Library sí tienen CORS, comprobado el
+  21-12-2026, y ya se dibujan en el canvas sin proxy)*
   - `/api/portada`: proxy con caché; sin él no se pueden dibujar las portadas en un canvas;
   - `/api/libros`: caché de las respuestas de Open Library;
   - sin cálculo pesado, por el límite de 10 ms de CPU.
-- [ ] **Estadísticas** (con pruebas):
+- [x] **Estadísticas** (con pruebas, `src/lib/stats.ts`):
   - libros y páginas;
   - nota media;
   - **páginas por mes** repartidas entre los días de cada lectura (usando el progreso si lo hay; sin inicio, todo al mes del fin), y el mejor mes sacado de esa línea;
   - favorito (si hay empate, lo elige el usuario);
   - relecturas;
   - **países de los autores** (Wikidata, con caché).
-- [ ] **Periodos:** año, mes, verano, rango libre y «desde siempre». Falta diseñar el selector.
+- [ ] **Periodos:** año, mes, verano, rango libre y «desde siempre». La lógica está hecha y probada (el verano, del 1 de
+  junio al 31 de agosto). **Selector: dos variantes en `bocetos/f-resumen.html`, pendiente de elegir.**
 - [ ] **Pantalla Resumen** y **aviso en Biblioteca** solo del 1 de diciembre al 15 de enero.
-- [ ] **Exportación** en 9:16, 4:5 y 1:1:
+- [x] **Exportación** en 9:16, 4:5 y 1:1 (plantilla E, `src/export/render.ts`):
   - a **2160 px** de ancho;
   - portada M o L según el tamaño real de cada una;
   - mosaico con todas las portadas y el espacio sobrante centrado;
   - la imagen no depende del tema de la app.
-  - Técnica: Satori + resvg en el navegador, o canvas 2D (decidirlo con una prueba de calidad y de peso).
-- [ ] Compartir con la Web Share API (archivo) en el móvil; descargar en el ordenador.
-- [ ] Más plantillas llamativas (pendiente de diseñar).
+  - Técnica: Satori + resvg en el navegador, o canvas 2D (decidirlo con una prueba de calidad y de peso). **Prueba hecha
+    el 22-12-2026:** Satori + resvg pesan 1,8 MB comprimidos; canvas 2D, 5 KB, nítido a 2160 px y 4 s como mucho por
+    imagen con 120 portadas reales (`tests/e2e/export-samples.spec.ts`). Pendiente de confirmar con el usuario.
+- [x] Compartir con la Web Share API (archivo) en el móvil; descargar en el ordenador.
+- [ ] Más plantillas llamativas: **tres propuestas en `bocetos/f-resumen.html`** (tipográfica, muro de portadas y
+  calendario), pendientes de elegir.
 
 ---
 

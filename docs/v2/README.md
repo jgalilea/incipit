@@ -59,8 +59,10 @@ npm run dev                     # para probarla en el navegador
 
 1. Que el usuario instale la app en el móvil, importe su CSV real, revise los dudosos y la use a diario. Con eso, la fase 1
    está terminada. Lo que salga de ese uso, se corrige.
-2. **Investigar otras fuentes de datos** (Google Books, BNE, Wikidata…): ver «Investigación pendiente» en [plan.md](plan.md).
-3. Después, la **fase 2** (resumen anual, exportaciones y el Worker de portadas).
+2. ~~Investigar otras fuentes de datos~~: hecho; Wikidata y BNE ya completan los libros. Google Books, pendiente de clave.
+3. **Fase 2 en marcha:** estadísticas y exportación de la plantilla E hechas. Pendiente de elegir con el usuario el
+   selector de periodos y las plantillas extra (`bocetos/f-resumen.html`), confirmar canvas 2D y decidir si el Worker
+   de portadas sigue haciendo falta.
 
 Para desplegar: push a `main` (Workers Builds construye y publica). A mano, `npm run deploy` con la sesión de
 `npx cf auth login`. En ambos casos, pregunta antes al usuario.
