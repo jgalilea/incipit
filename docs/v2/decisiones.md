@@ -15,7 +15,8 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 ## Arquitectura
 
 - **Primero local, sincronización opcional.** IndexedDB (Dexie) es la copia principal y la interfaz nunca espera a la red.
-- **Todo en Cloudflare:** un Worker sirve la PWA y la API (`/api/sync`, `/api/libros`, `/api/portada`, `/api/auth`). D1 para los datos de las cuentas.
+- **Todo en Cloudflare:** un Worker sirve la PWA y, en la fase 3, la API (`/api/sync`, `/api/auth`). D1 para los datos de
+  las cuentas. (`/api/libros` y `/api/portada` se descartaron el 22-12-2026: no hacen falta.)
 - **Dirección:** **https://incipit.jgalilea.workers.dev** (sin dominio propio por ahora). Se despliega con el CLI `cf`.
 - **Cuentas:** clave anónima con QR (también sirve de recuperación) y passkeys. Sin email hasta que haya dominio propio, porque enviar correo gratis lo exige.
 - **El Worker solo reenvía las peticiones y guarda las respuestas en caché**, porque el plan gratuito da 10 ms de CPU por petición. Emparejamientos, estadísticas e imágenes exportadas se calculan en el navegador.
@@ -67,6 +68,16 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 - **Mosaico:** todas las portadas, al mayor tamaño que quepa. Si sobra espacio, se reparte arriba y abajo.
 - **Formatos:** 9:16, 4:5 y 1:1. Se generan al **doble de la resolución de las redes** (2160 px de ancho) y con la portada en el tamaño adecuado para que aguanten el zoom. La imagen no depende del tema de la app.
 - **Aviso en Biblioteca:** solo del 1 de diciembre al 15 de enero. El resto del año, el resumen sigue en la pestaña Resumen.
+- **Periodos** (decidido el 22-12-2026, boceto F, variante A): control segmentado Año · Mes · Verano · Fechas · Siempre,
+  con flechas ‹ › para ir al anterior y dos campos de fecha para «Fechas». El verano, del 1 de junio al 31 de agosto. Con
+  periodos largos, las barras van por año. La imagen se exporta del periodo elegido.
+- **Plantillas de la imagen** (decidido el 22-12-2026, boceto F): la E y tres más: **tipográfica** (cartel sin portadas),
+  **muro de portadas** (a sangre, con una placa del acento) y **calendario** (los meses con sus portadas y páginas).
+- **Técnica de la imagen** (decidido el 22-12-2026 tras la prueba): canvas 2D. Satori + resvg pesaban 1,8 MB comprimidos;
+  canvas, 5 KB, nítido a 2160 px.
+- **Sin Worker de portadas** (decidido el 22-12-2026): las portadas de Open Library tienen CORS y se dibujan en el canvas
+  sin proxy. El despliegue sigue siendo solo de archivos. Se recuperaría con muchos usuarios o para esconder la clave de
+  Google Books.
 
 ## Catálogo y ediciones
 

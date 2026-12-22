@@ -60,16 +60,7 @@ npm run dev                     # para probarla en el navegador
 1. Que el usuario instale la app en el móvil, importe su CSV real, revise los dudosos y la use a diario. Con eso, la fase 1
    está terminada. Lo que salga de ese uso, se corrige.
 2. ~~Investigar otras fuentes de datos~~: hecho; Wikidata y BNE ya completan los libros. Google Books, pendiente de clave.
-3. **Fase 2 en marcha:** estadísticas y exportación de la plantilla E hechas. Pendiente de elegir con el usuario el
-   selector de periodos y las plantillas extra (`bocetos/f-resumen.html`), confirmar canvas 2D y decidir si el Worker
-   de portadas sigue haciendo falta.
-
-Para desplegar: push a `main` (Workers Builds construye y publica). A mano, `npm run deploy` con la sesión de
-`npx cf auth login`. En ambos casos, pregunta antes al usuario.
-
-## Cómo retomar
-
-1. Lee este archivo, [decisiones.md](decisiones.md) y [plan.md](plan.md).
-2. Abre `bocetos/e-propuesta.html` en el navegador: es la referencia visual y de comportamiento. Todo se puede tocar (progreso, puntuación, estados, lecturas, ajustes de acento y tema, formatos de exportación).
-3. Las herramientas se usan como se explica en [`herramientas/README.md`](../../herramientas/README.md).
+3. **Fase 2 hecha en la rama `fuentes`** (sin publicar): periodos con el selector A del boceto F, aviso en la
+   Biblioteca, imagen en cuatro plantillas (E, tipográfica, muro y calendario) y tres formatos con canvas 2D. Falta que
+   el usuario la apruebe para unirla a `main` y desplegar. Después, la fase 3.
 4. Al terminar tareas, márcalas en [plan.md](plan.md) y actualiza el estado de este archivo.

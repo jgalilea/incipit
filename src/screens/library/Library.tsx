@@ -11,6 +11,7 @@ import { Section } from '../../ui/Section'
 import { Link } from '../../ui/TabBar'
 import { ImportProgress } from '../import/ImportProgress'
 import { FinishedRow, ReadingRow } from './ReadingRow'
+import { YearNotice } from './YearNotice'
 
 /** Leídos de un año: cada lectura cuenta en el año en que termina. Orden por fecha de fin. */
 export function readInYear(books: Book[], readings: Map<string, Reading[]>, year: number): { book: Book; end: string }[] {
@@ -110,7 +111,9 @@ export function Library() {
               ),
             )}
 
-            <Section n={2} title={t.library.shelves} aside={books.length.toLocaleString('es-ES')} />
+            <YearNotice books={books} readings={readings} today={now} />
+
+          <Section n={2} title={t.library.shelves} aside={books.length.toLocaleString('es-ES')} />
             <ul className="shelves">
               {STATUSES.map((s) => (
                 <li key={s}>

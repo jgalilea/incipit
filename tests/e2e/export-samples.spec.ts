@@ -40,15 +40,51 @@ function backup(n: number) {
     const [title, author, cover, pages, rating, start, end] = BOOKS[i % BOOKS.length]!
     const id = `b${i}`
     books.push({
-      id, updatedAt: 1, deleted: 0, editionPinned: false, language: 'es', title, authors: [author], coverId: cover ?? undefined, pages,
-      status: 'read', rating: i === 0 ? rating : Math.min(rating, 9), notes: '', progressUnit: null, addedAt: '2025-12-01', source: 'manual',
-      countries: [['España', 'México', 'Argentina', 'Chile', 'Estados Unidos', 'Rusia', 'Corea del Sur', 'Francia', 'Reino Unido', 'Colombia', 'Perú'][i % 11]],
+      id,
+      updatedAt: 1,
+      deleted: 0,
+      editionPinned: false,
+      language: 'es',
+      title,
+      authors: [author],
+      coverId: cover ?? undefined,
+      pages,
+      status: 'read',
+      rating: i === 0 ? rating : Math.min(rating, 9),
+      notes: '',
+      progressUnit: null,
+      addedAt: '2025-12-01',
+      source: 'manual',
+      countries: [
+        [
+          'España',
+          'México',
+          'Argentina',
+          'Chile',
+          'Estados Unidos',
+          'Rusia',
+          'Corea del Sur',
+          'Francia',
+          'Reino Unido',
+          'Colombia',
+          'Perú',
+        ][i % 11],
+      ],
       enrichedAt: 1,
     })
     readings.push({ id: `r${i}`, bookId: id, start, end, result: 'finished', progress: [], updatedAt: 1, deleted: 0 })
   }
   // Una relectura.
-  readings.push({ id: 'old', bookId: 'b0', start: '2015-03-12', end: '2015-04-09', result: 'finished', progress: [], updatedAt: 1, deleted: 0 })
+  readings.push({
+    id: 'old',
+    bookId: 'b0',
+    start: '2015-03-12',
+    end: '2015-04-09',
+    result: 'finished',
+    progress: [],
+    updatedAt: 1,
+    deleted: 0,
+  })
   return { format: 'incipit-backup', version: 2, exportedAt: '2026-12-21T10:00:00Z', books, readings }
 }
 
@@ -56,23 +92,40 @@ for (const n of [12, 45, 120]) {
   test(`muestras con ${n} libros`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-21T10:00:00+01:00'))
     await page.goto('/ajustes')
-    await page.getByLabel(/Importar copia/).setInputFiles({ name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup(n))) })
+    await page
+      .getByLabel(/Importar copia/)
+      .setInputFiles({ name: 'copia.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup(n))) })
     await expect(page.getByRole('status')).toContainText('Copia importada')
     await page.getByRole('link', { name: 'Resumen' }).click()
-    for (const [format, label] of [['916', 'Historia 9:16'], ['45', 'Publicación 4:5'], ['11', 'Cuadrado 1:1']] as const) {
-      await page.getByRole('button', { name: label }).click()
-      const t0 = Date.now()
-      await page.getByRole('button', { name: 'Crear la imagen' }).click()
-      const img = page.locator('img.export-preview')
-      await expect(img).toBeVisible({ timeout: 300_000 })
-      const ms = Date.now() - t0
-      // (La barra de pestañas fija tapa el enlace al hacer scroll automático: clic directo.)
-      const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.getByRole('link', { name: 'Descargar' }).dispatchEvent('click')])
-      const path = `${DIR}/resumen-${format}-${n}.png`
-      await download.saveAs(path)
-      const size = await img.evaluate((i: HTMLImageElement) => `${i.naturalWidth}x${i.naturalHeight}`)
-      console.log(`${n} libros, ${label}: ${size}, ${ms} ms`)
-      writeFileSync(`${DIR}/.log`, `${n} ${format} ${size} ${ms}\n`, { flag: 'a' })
+    for (const [tpl, tplLabel] of [
+      ['e', 'Completa'],
+      ['tipo', 'Tipográfica'],
+      ['muro', 'Muro'],
+      ['cal', 'Calendario'],
+    ] as const) {
+      await page.getByRole('group', { name: 'Plantilla' }).getByRole('button', { name: tplLabel }).click()
+      for (const [format, label] of [
+        ['916', '9:16'],
+        ['45', '4:5'],
+        ['11', '1:1'],
+      ] as const) {
+        await page.getByRole('group', { name: 'Formato' }).getByRole('button', { name: label }).click()
+        const t0 = Date.now()
+        await page.getByRole('button', { name: 'Crear la imagen' }).click()
+        const img = page.locator('img.export-preview')
+        await expect(img).toBeVisible({ timeout: 300_000 })
+        const ms = Date.now() - t0
+        // (La barra de pestañas fija tapa el enlace al hacer scroll automático: clic directo.)
+        const [download] = await Promise.all([
+          page.waitForEvent('download', { timeout: 30_000 }),
+          page.getByRole('link', { name: 'Descargar' }).dispatchEvent('click'),
+        ])
+        const path = `${DIR}/resumen-${tpl}-${format}-${n}.png`
+        await download.saveAs(path)
+        const size = await img.evaluate((i: HTMLImageElement) => `${i.naturalWidth}x${i.naturalHeight}`)
+        console.log(`${n} libros, ${tplLabel} ${label}: ${size}, ${ms} ms`)
+        writeFileSync(`${DIR}/.log`, `${n} ${tpl} ${format} ${size} ${ms}\n`, { flag: 'a' })
+      }
     }
   })
 }

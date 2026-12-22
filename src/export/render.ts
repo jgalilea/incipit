@@ -28,10 +28,21 @@ export interface ExportCover {
   coverId?: number
 }
 
+export type Template = 'e' | 'tipo' | 'muro' | 'cal'
+
+export const TEMPLATES: Record<Template, string> = {
+  e: 'Completa',
+  tipo: 'Tipográfica',
+  muro: 'Muro',
+  cal: 'Calendario',
+}
+
 export interface ExportData {
   heading: string
   period: string
   books: number
+  /** Filas del calendario: cada mes (o año, en periodos largos) con lo terminado en él. */
+  rows: { label: string; pages: number; best: boolean; covers: ExportCover[] }[]
   favorite?: ExportCover & { rating: number }
   covers: ExportCover[]
   months: { letter: string; pages: number }[]
@@ -88,18 +99,112 @@ export function mosaic(n: number, width: number, height: number) {
 }
 
 const LAYOUT = {
-  '916': { pad: [18, 20, 14], hero: [172, 116], favW: 52, favTitle: 15, bars: 62, barMax: 40, figure: true, grid: 2, statSize: 24, gapS: 14 },
-  '45': { pad: [16, 18, 12], hero: [126, 86], favW: 40, favTitle: 13.5, bars: 44, barMax: 26, figure: true, grid: 4, statSize: 19, gapS: 10 },
-  '11': { pad: [16, 18, 12], hero: [98, 66], favW: 30, favTitle: 12.5, bars: 30, barMax: 14, figure: false, grid: 4, statSize: 19, gapS: 10 },
+  '916': {
+    pad: [18, 20, 14],
+    hero: [172, 116],
+    favW: 52,
+    favTitle: 15,
+    bars: 62,
+    barMax: 40,
+    figure: true,
+    grid: 2,
+    statSize: 24,
+    gapS: 14,
+  },
+  '45': {
+    pad: [16, 18, 12],
+    hero: [126, 86],
+    favW: 40,
+    favTitle: 13.5,
+    bars: 44,
+    barMax: 26,
+    figure: true,
+    grid: 4,
+    statSize: 19,
+    gapS: 10,
+  },
+  '11': {
+    pad: [16, 18, 12],
+    hero: [98, 66],
+    favW: 30,
+    favTitle: 12.5,
+    bars: 30,
+    barMax: 14,
+    figure: false,
+    grid: 4,
+    statSize: 19,
+    gapS: 10,
+  },
 } as const
 
 const FONT = '"Inter Tight", "Helvetica Neue", Arial, sans-serif'
 
+/** Prepara un lienzo a 2160 px con el sistema de coordenadas del diseño (×6). */
+async function setup(format: ExportFormat) {
+  const { width, height } = FORMATS[format]
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')!
+  ctx.scale(S, S)
+  await Promise.all([
+    document.fonts.load(`800 100px ${FONT}`),
+    document.fonts.load(`600 10px ${FONT}`),
+    document.fonts.load(`700 10px ${FONT}`),
+  ])
+  return { canvas, ctx, W: width / S, H: height / S }
+}
+
+function textTools(ctx: CanvasRenderingContext2D) {
+  const font = (weight: number, size: number, spacing = 0) => {
+    ctx.font = `${weight} ${size}px ${FONT}`
+    if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${spacing * size}px`
+  }
+  const caps = (text: string, x: number, y: number, size = 8.5, align: CanvasTextAlign = 'left', alpha = 1) => {
+    font(600, size, 0.04)
+    ctx.globalAlpha = alpha
+    ctx.textAlign = align
+    ctx.fillText(text.toUpperCase(), x, y)
+    ctx.globalAlpha = 1
+    ctx.textAlign = 'left'
+  }
+  return { font, caps }
+}
+
+/** Carga todas las portadas avisando del progreso. */
+async function loadAll(covers: ExportCover[], width: number, loadCover: CoverLoader, onProgress?: (done: number, total: number) => void) {
+  let loaded = 0
+  onProgress?.(0, covers.length)
+  return Promise.all(
+    covers.map((c) =>
+      loadCover(c, width * S).then((img) => {
+        onProgress?.(++loaded, covers.length)
+        return img
+      }),
+    ),
+  )
+}
+
+/** La imagen del resumen con la plantilla elegida. */
 export async function renderSummary(
   data: ExportData,
   format: ExportFormat,
   accent: AccentId,
   loadCover: CoverLoader = loadOpenLibraryCover,
+  onProgress?: (done: number, total: number) => void,
+  template: Template = 'e',
+): Promise<HTMLCanvasElement> {
+  if (template === 'tipo') return renderTipo(data, format, accent)
+  if (template === 'muro') return renderMuro(data, format, accent, loadCover, onProgress)
+  if (template === 'cal') return renderCal(data, format, accent, loadCover, onProgress)
+  return renderE(data, format, accent, loadCover, onProgress)
+}
+
+async function renderE(
+  data: ExportData,
+  format: ExportFormat,
+  accent: AccentId,
+  loadCover: CoverLoader,
   onProgress?: (done: number, total: number) => void,
 ): Promise<HTMLCanvasElement> {
   const { width, height } = FORMATS[format]
@@ -112,7 +217,11 @@ export async function renderSummary(
   ctx.scale(S, S)
   const W = width / S
   const H = height / S
-  await Promise.all([document.fonts.load(`800 100px ${FONT}`), document.fonts.load(`600 10px ${FONT}`), document.fonts.load(`700 10px ${FONT}`)])
+  await Promise.all([
+    document.fonts.load(`800 100px ${FONT}`),
+    document.fonts.load(`600 10px ${FONT}`),
+    document.fonts.load(`700 10px ${FONT}`),
+  ])
 
   const colors = accentById(accent).light
   const bg = colors.fill
@@ -235,8 +344,10 @@ export async function renderSummary(
   y = H - bottomH
 
   // Páginas por mes
-  caps('Páginas por mes', px, y + 8, 8.5, 'left', 0.85)
-  if (data.bestMonth) caps(`Mejor mes · ${data.bestMonth}`, W - px, y + 8, 8.5, 'right', 0.85)
+  // En periodos largos, las barras van por año.
+  const byYear = /^\d{4}$/.test(data.rows[0]?.label ?? '')
+  caps(byYear ? 'Páginas por año' : 'Páginas por mes', px, y + 8, 8.5, 'left', 0.85)
+  if (data.bestMonth) caps(`${byYear ? 'Mejor año' : 'Mejor mes'} · ${data.bestMonth}`, W - px, y + 8, 8.5, 'right', 0.85)
   y += 16
   const max = Math.max(1, ...data.months.map((x) => x.pages))
   const best = data.months.reduce((b, x, i) => (x.pages > (data.months[b]?.pages ?? -1) ? i : b), 0)
@@ -287,8 +398,214 @@ export async function renderSummary(
   return canvas
 }
 
+/* ------------------------------------------------------- tipográfica */
+
+const TIPO = {
+  '916': { hero: 230, sub: 26, line: 30, bars: 40 },
+  '45': { hero: 160, sub: 22, line: 22, bars: 30 },
+  '11': { hero: 120, sub: 18, line: 17, bars: 0 },
+} as const
+
+/** Cartel suizo en blanco y negro, sin portadas: la cifra enorme y cuatro líneas. */
+async function renderTipo(data: ExportData, format: ExportFormat, accent: AccentId): Promise<HTMLCanvasElement> {
+  const { canvas, ctx, W, H } = await setup(format)
+  const { font, caps } = textTools(ctx)
+  const T = TIPO[format]
+  const colors = accentById(accent).light
+  const ink = '#0b0b0b'
+  const pad = 20
+  const innerW = W - 2 * pad
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = ink
+
+  caps(data.heading, pad, pad + 8)
+  caps(data.period, W - pad, pad + 8, 8.5, 'right')
+  ctx.fillRect(pad, pad + 14, innerW, 2)
+
+  // La cifra, tan grande como quepa a lo ancho.
+  let size: number = T.hero
+  font(800, size, -0.07)
+  const w = ctx.measureText(String(data.books)).width
+  if (w > innerW + 8) size = (size * (innerW + 8)) / w
+  font(800, size, -0.07)
+  const numTop = pad + 24
+  const numBase = numTop + size * 0.72
+  ctx.fillText(String(data.books), pad - size * 0.035, numBase)
+  font(700, T.sub, -0.04)
+  ctx.fillText(data.books === 1 ? 'libro leído' : 'libros leídos', pad, numBase + T.sub + 6)
+
+  // Las líneas, de abajo arriba; las barras de los meses, al pie (no en 1:1).
+  let y = H - pad
+  if (T.bars) {
+    const max = Math.max(1, ...data.rows.map((r) => r.pages))
+    const gap = 4
+    const colW = (innerW - (data.rows.length - 1) * gap) / data.rows.length
+    data.rows.forEach((r, i) => {
+      const h = r.pages ? Math.max(2, (r.pages / max) * T.bars) : 2
+      ctx.fillStyle = r.best && r.pages ? colors.fill : '#d6d6d6'
+      ctx.fillRect(pad + i * (colW + gap), y - h, colW, h)
+    })
+    ctx.fillStyle = ink
+    y -= T.bars + 10
+  }
+  const fav = data.favorite
+  const lines: { value: string; label: string; accent?: boolean }[] = [
+    ...data.stats.slice(0, 3).map((s) => ({ value: s.value, label: s.label })),
+    ...(fav ? [{ value: fav.title, label: 'Favorito', accent: true }] : []),
+  ]
+  const lineH = T.line + 14
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i]!
+    ctx.fillStyle = l.accent ? colors.text : ink
+    font(700, T.line, -0.045)
+    caps(l.label, W - pad, y - 4, 9, 'right')
+    ctx.fillStyle = l.accent ? colors.text : ink
+    font(700, T.line, -0.045)
+    // Un título largo se encoge hasta un 70 % antes de cortarse.
+    const room = innerW - 90
+    const tw = ctx.measureText(l.value).width
+    if (tw > room) font(700, Math.max(T.line * 0.7, (T.line * room) / tw), -0.045)
+    ctx.fillText(ellipsis(ctx, l.value, room), pad, y - 4)
+    ctx.fillStyle = ink
+    y -= lineH
+    ctx.fillRect(pad, y + 2, innerW, 1)
+  }
+  return canvas
+}
+
+/* ------------------------------------------------------------- muro */
+
+/** Todas las portadas a sangre, de borde a borde, con una placa del acento con la cifra. */
+async function renderMuro(
+  data: ExportData,
+  format: ExportFormat,
+  accent: AccentId,
+  loadCover: CoverLoader,
+  onProgress?: (done: number, total: number) => void,
+): Promise<HTMLCanvasElement> {
+  const { canvas, ctx, W, H } = await setup(format)
+  const { font, caps } = textTools(ctx)
+  const colors = accentById(accent).light
+  ctx.fillStyle = '#0b0b0b'
+  ctx.fillRect(0, 0, W, H)
+  const n = Math.max(1, data.covers.length)
+  // Las columnas justas para cubrir todo el lienzo: lo que sobre abajo se corta.
+  let cols = 1
+  for (let k = 1; k <= n; k++) if (Math.ceil(n / k) * (W / k) * 1.5 >= H) cols = k
+  const w = W / cols
+  const imgs = await loadAll(data.covers, w, loadCover, onProgress)
+  data.covers.forEach((c, i) => drawCover(ctx, imgs[i] ?? null, c, (i % cols) * w, Math.floor(i / cols) * w * 1.5, w, w * 1.5))
+
+  // La placa, abajo a la izquierda.
+  const big = format === '11' ? 44 : 64
+  font(800, big, -0.065)
+  const numW = ctx.measureText(String(data.books)).width
+  font(600, 8.5, 0.04)
+  const headW = ctx.measureText(`${data.heading} · ${data.period}`.toUpperCase()).width
+  const pw = Math.max(numW, headW, 80) + 32
+  const ph = 14 + 9 + 8 + big * 0.78 + 8 + 9 + 12
+  ctx.fillStyle = colors.fill
+  ctx.fillRect(0, H - ph, pw, ph)
+  ctx.fillStyle = colors.on
+  caps(`${data.heading} · ${data.period}`, 16, H - ph + 14 + 7)
+  font(800, big, -0.065)
+  ctx.fillText(String(data.books), 14, H - ph + 14 + 9 + 8 + big * 0.78)
+  caps(data.books === 1 ? 'Libro leído' : 'Libros leídos', 16, H - 12)
+  return canvas
+}
+
+/* -------------------------------------------------------- calendario */
+
+/** Los meses (o años, en periodos largos), cada uno con sus portadas y páginas. */
+async function renderCal(
+  data: ExportData,
+  format: ExportFormat,
+  accent: AccentId,
+  loadCover: CoverLoader,
+  onProgress?: (done: number, total: number) => void,
+): Promise<HTMLCanvasElement> {
+  const { canvas, ctx, W, H } = await setup(format)
+  const { font, caps } = textTools(ctx)
+  const colors = accentById(accent).light
+  const ink = '#0b0b0b'
+  const [pt, px, pb] = [18, 20, 14]
+  const innerW = W - 2 * px
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, W, H)
+
+  const big = format === '11' ? 40 : 56
+  ctx.fillStyle = colors.text
+  font(800, big, -0.06)
+  ctx.textAlign = 'right'
+  ctx.fillText(String(data.books), W - px, pt + big * 0.74)
+  ctx.textAlign = 'left'
+  ctx.fillStyle = ink
+  caps(`${data.heading} · ${data.period}`, px, pt + big * 0.74)
+  let y = pt + big * 0.74 + 8
+  ctx.fillRect(px, y, innerW, 2)
+  y += 2
+
+  const footH = 20
+  const rows = data.rows
+  const rowH = (H - y - pb - footH) / Math.max(1, rows.length)
+  const coverH = rowH * 0.82
+  const coverW = coverH / 1.5
+  const labelW = 30
+  const pagesW = 44
+  // Cuántas portadas caben por fila (las que no quepan se resumen con «+n»).
+  const fit = Math.max(1, Math.floor((innerW - labelW - pagesW - 12 + 2) / (coverW + 2)))
+  // Si no caben todas, las últimas casillas son para el «+n» (unos 20 de ancho).
+  const reserve = Math.ceil(20 / (coverW + 2))
+  const take = (r: (typeof rows)[number]) => (r.covers.length > fit ? Math.max(0, fit - reserve) : fit)
+  const shown = rows.flatMap((r) => r.covers.slice(0, take(r)))
+  const imgs = await loadAll(shown, coverW, loadCover, onProgress)
+  let k = 0
+  rows.forEach((r, i) => {
+    const top = y + i * rowH
+    const mid = top + rowH / 2
+    ctx.fillStyle = ink
+    caps(r.label, px, mid + 3)
+    r.covers.slice(0, take(r)).forEach((c, j) => {
+      drawCover(ctx, imgs[k++] ?? null, c, px + labelW + 6 + j * (coverW + 2), mid - coverH / 2, coverW, coverH)
+    })
+    if (r.covers.length > fit) {
+      ctx.fillStyle = '#767676'
+      font(700, 9)
+      ctx.fillText(`+${r.covers.length - take(r)}`, px + labelW + 6 + take(r) * (coverW + 2) + 2, mid + 3)
+    }
+    ctx.fillStyle = r.best && r.pages ? colors.text : '#767676'
+    font(700, 9)
+    ctx.textAlign = 'right'
+    ctx.fillText(r.pages.toLocaleString('es-ES'), W - px, mid + 3)
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#e6e6e6'
+    ctx.fillRect(px, top + rowH - 1, innerW, 1)
+  })
+  ctx.fillStyle = ink
+  const best = rows.find((r) => r.best && r.pages)
+  caps(
+    best ? `Páginas por ${rows.length > 1 && /^\d{4}$/.test(rows[0]!.label) ? 'año' : 'mes'} · mejor: ${best.label}` : 'Páginas por mes',
+    px,
+    H - pb,
+  )
+  font(800, 11, -0.04)
+  ctx.textAlign = 'right'
+  ctx.fillText('incipit', W - px, H - pb)
+  ctx.textAlign = 'left'
+  return canvas
+}
+
 /** Portada (recortada a 2:3) o la tipográfica de respaldo. */
-function drawCover(ctx: CanvasRenderingContext2D, img: CanvasImageSource | null, c: ExportCover, x: number, y: number, w: number, h: number) {
+function drawCover(
+  ctx: CanvasRenderingContext2D,
+  img: CanvasImageSource | null,
+  c: ExportCover,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
   if (img) {
     const iw = (img as HTMLImageElement).naturalWidth || (img as HTMLCanvasElement).width
     const ih = (img as HTMLImageElement).naturalHeight || (img as HTMLCanvasElement).height

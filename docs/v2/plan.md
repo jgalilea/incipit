@@ -138,16 +138,13 @@ en inglés. Hay que medir, con la biblioteca real y el mismo método que la prue
 
 ---
 
-## Fase 2 — Resumen anual y exportaciones (y el Worker de catálogo y portadas)
+## Fase 2 — Resumen anual y exportaciones
 
 **Terminada cuando:** el usuario genera y comparte su resumen de 2026 en 9:16, 4:5 y 1:1 desde el móvil, y se ve nítido al
 hacer zoom.
 
-- [ ] **Worker de Cloudflare:** *(a revisar con el usuario: las portadas de Open Library sí tienen CORS, comprobado el
-  21-12-2026, y ya se dibujan en el canvas sin proxy)*
-  - `/api/portada`: proxy con caché; sin él no se pueden dibujar las portadas en un canvas;
-  - `/api/libros`: caché de las respuestas de Open Library;
-  - sin cálculo pesado, por el límite de 10 ms de CPU.
+- [x] ~~**Worker de Cloudflare** (`/api/portada`, `/api/libros`)~~: **descartado el 22-12-2026.** Las portadas de Open
+  Library tienen CORS y se dibujan en el canvas sin proxy.
 - [x] **Estadísticas** (con pruebas, `src/lib/stats.ts`):
   - libros y páginas;
   - nota media;
@@ -155,9 +152,10 @@ hacer zoom.
   - favorito (si hay empate, lo elige el usuario);
   - relecturas;
   - **países de los autores** (Wikidata, con caché).
-- [ ] **Periodos:** año, mes, verano, rango libre y «desde siempre». La lógica está hecha y probada (el verano, del 1 de
-  junio al 31 de agosto). **Selector: dos variantes en `bocetos/f-resumen.html`, pendiente de elegir.**
-- [ ] **Pantalla Resumen** y **aviso en Biblioteca** solo del 1 de diciembre al 15 de enero.
+- [x] **Periodos:** año, mes, verano, rango libre y «desde siempre». La lógica está hecha y probada (el verano, del 1 de
+  junio al 31 de agosto). **Selector: variante A del boceto F (segmentado con flechas).**
+- [x] **Pantalla Resumen** y **aviso en Biblioteca** solo del 1 de diciembre al 15 de enero (del 1 al 15 de enero, el
+  Resumen se abre con el año recién terminado).
 - [x] **Exportación** en 9:16, 4:5 y 1:1 (plantilla E, `src/export/render.ts`):
   - a **2160 px** de ancho;
   - portada M o L según el tamaño real de cada una;
@@ -165,10 +163,10 @@ hacer zoom.
   - la imagen no depende del tema de la app.
   - Técnica: Satori + resvg en el navegador, o canvas 2D (decidirlo con una prueba de calidad y de peso). **Prueba hecha
     el 22-12-2026:** Satori + resvg pesan 1,8 MB comprimidos; canvas 2D, 5 KB, nítido a 2160 px y 4 s como mucho por
-    imagen con 120 portadas reales (`tests/e2e/export-samples.spec.ts`). Pendiente de confirmar con el usuario.
+    imagen con 120 portadas reales (`tests/e2e/export-samples.spec.ts`). **Confirmado: canvas 2D.**
 - [x] Compartir con la Web Share API (archivo) en el móvil; descargar en el ordenador.
-- [ ] Más plantillas llamativas: **tres propuestas en `bocetos/f-resumen.html`** (tipográfica, muro de portadas y
-  calendario), pendientes de elegir.
+- [x] Más plantillas llamativas: **las tres del boceto F** (tipográfica, muro de portadas y calendario), elegidas el
+  22-12-2026.
 
 ---
 
@@ -194,6 +192,5 @@ hacer zoom.
 
 ## Pendiente de decidir o de recibir del usuario
 
-- Selector de periodos y plantillas extra de exportación (fase 2).
 - Escáner de ISBN (fase 4).
 - **No se ha subido nada a GitHub.** La rama `v2` y la etiqueta `v1.0.0` son locales. Preguntar antes de hacer push.

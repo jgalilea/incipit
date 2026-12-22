@@ -1719,16 +1719,26 @@
   display: block;
   width: 100%;
   max-width: 360px;
+  height: auto;
   margin-top: 16px;
   border: 1px solid var(--rule-soft);
 }
 
+/* Con muchos empatados, la tira se desliza por dentro sin ensanchar la página. */
 .favorite-pick {
   display: flex;
   gap: 10px;
   margin: 0;
-  padding: 0;
+  padding: 0 0 6px;
   list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+}
+
+.favorite-pick li {
+  flex: none;
+  scroll-snap-align: start;
 }
 
 .favorite-pick button {
@@ -1750,4 +1760,144 @@
 
 .summary-covers {
   margin-top: 24px;
+}
+
+/* Selector de periodos (boceto F, variante A) y barras del resumen */
+.period-step {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  margin-top: 10px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.period-step button {
+  height: 48px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 24px/1 var(--sans);
+}
+
+.period-step button:disabled {
+  opacity: 0.25;
+}
+
+.period-step b {
+  text-align: center;
+  font: 700 18px var(--sans);
+  letter-spacing: -0.02em;
+}
+
+.period-step b::first-letter {
+  text-transform: uppercase;
+}
+
+.period-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.period-range label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink-3);
+}
+
+.period-range input {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1.5px solid var(--rule);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 600 14px var(--sans);
+}
+
+.summary .segmented-wide button {
+  font-size: 12px;
+}
+
+.month-bars {
+  display: grid;
+  align-items: end;
+  gap: 4px;
+  height: 64px;
+}
+
+.month-bars i {
+  display: block;
+  background: color-mix(in srgb, var(--accent) 35%, var(--bg));
+}
+
+.month-bars i.best {
+  background: var(--accent);
+}
+
+.month-labels {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.export-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Aviso del resumen anual en la Biblioteca (del 1 de diciembre al 15 de enero) */
+.year-notice {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  margin: 2px 0 4px;
+  padding: 16px 16px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  text-decoration: none;
+}
+
+.year-notice small {
+  display: block;
+}
+
+.year-notice b {
+  display: block;
+  margin-top: 10px;
+  font: 800 27px/0.94 var(--sans);
+  letter-spacing: -0.045em;
+}
+
+.year-notice p {
+  margin-top: 12px;
+  font: 500 13.5px/1.25 var(--sans);
+}
+
+.year-notice .year-notice-hint {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.year-notice-covers {
+  display: flex;
+  gap: 3px;
+  align-items: flex-start;
+}
+
+.year-notice-covers .cover {
+  width: 34px;
+}
+
+.year-notice-arrow {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  font: 700 22px/1 var(--sans);
 }
