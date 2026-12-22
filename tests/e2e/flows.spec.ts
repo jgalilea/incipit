@@ -198,12 +198,15 @@ test('buscar: ficha previa con sinopsis y páginas antes de añadir', async ({ p
   // Una línea explica que es la edición en español que se guardará.
   await expect(preview).toContainText('Es la edición en español que se guardará')
   // Al añadir, el detalle sigue abierto con la confirmación; «Deshacer» lo quita de la biblioteca.
+  // …sin cambiar de altura (en el móvil movía todo).
+  const height = () => page.locator('.hits li.open').evaluate((li) => li.getBoundingClientRect().height)
+  const before = await height()
   await preview.getByRole('button', { name: 'Pendiente', exact: true }).click()
   await expect(preview.getByRole('status')).toContainText('Añadido a Pendiente')
-  await expect(hit).toContainText('En tu biblioteca · Pendiente')
+  expect(Math.abs((await height()) - before)).toBeLessThan(1)
   await preview.getByRole('button', { name: 'Deshacer' }).click()
   await expect(preview.getByRole('button', { name: 'Leído', exact: true })).toBeVisible()
-  await expect(hit).not.toContainText('En tu biblioteca')
+  expect(Math.abs((await height()) - before)).toBeLessThan(1)
   // Se vuelve a añadir y se abre la ficha. La edición de la ficha previa se aplica en el acto.
   await preview.getByRole('button', { name: 'Pendiente', exact: true }).click()
   await preview.getByRole('button', { name: 'Abrir ficha' }).click()
@@ -226,4 +229,19 @@ test('buscar: la saga sale en la lista de resultados (una sola consulta a Wikida
   await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('dune herbert')
   await expect(page.getByRole('button', { name: /^Dune/ })).toContainText('Saga · Crónicas de Dune · 1')
   expect(log.urls.filter((u) => u.includes('?olid'))).toHaveLength(1)
+})
+
+test('buscar: en un móvil estrecho, añadir tampoco cambia la altura', async ({ page }) => {
+  await setup(page)
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('dune herbert')
+  await page.getByRole('button', { name: /^Dune/ }).click()
+  const preview = page.locator('.hit-preview')
+  await expect(preview).toContainText('Es la edición en español')
+  const height = () => page.locator('.hits li.open').evaluate((li) => li.getBoundingClientRect().height)
+  const before = await height()
+  await preview.getByRole('button', { name: 'Abandonado', exact: true }).click()
+  await expect(preview.getByRole('status')).toContainText('Añadido a Abandonado')
+  expect(Math.abs((await height()) - before)).toBeLessThan(1)
 })

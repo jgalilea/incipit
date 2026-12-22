@@ -28,7 +28,9 @@ describe('BNE', () => {
     expect(bneTitleFits('El principito', ['Principito'])).toBe(true)
     expect(bneTitleFits('Casa', ['Binti'])).toBe(false)
     // Un tercer tomo con el título del primero: comparte una palabra, no la mayoría.
-    expect(bneTitleFits('La sombra de los dioses', ['La furia de los dioses', 'Hermanos de sangre nº 03/03 La furia de los dioses'])).toBe(false)
+    expect(bneTitleFits('La sombra de los dioses', ['La furia de los dioses', 'Hermanos de sangre nº 03/03 La furia de los dioses'])).toBe(
+      false,
+    )
     expect(bneTitleFits('Lobos del Calla', ['La torre oscura V : lobos del Calla. - 4'])).toBe(true)
     expect(bneTitleFits('Un árbol de noche y otros relatos', ['En el corazón del mar', 'In the Heart of the Sea'])).toBe(false)
   })
@@ -47,8 +49,23 @@ describe('Wikidata', () => {
   it('junta las filas de la consulta en una ficha', () => {
     const v = (value: string) => ({ value })
     const info = parseDetails([
-      { w: v('http://www.wikidata.org/entity/Q2778373'), es: v('El imperio final'), s: v('http://www.wikidata.org/entity/Q268100'), ses: v('Nacidos de la bruma'), n: v('1'), wiki: v('https://es.wikipedia.org/wiki/El_imperio_final'), country: v('Estados Unidos') },
-      { w: v('http://www.wikidata.org/entity/Q2778373'), es: v('El imperio final'), s: v('http://www.wikidata.org/entity/Q18535364'), sen: v('Cosmere'), n: v('1'), country: v('Estados Unidos') },
+      {
+        w: v('http://www.wikidata.org/entity/Q2778373'),
+        es: v('El imperio final'),
+        s: v('http://www.wikidata.org/entity/Q268100'),
+        ses: v('Nacidos de la bruma'),
+        n: v('1'),
+        wiki: v('https://es.wikipedia.org/wiki/El_imperio_final'),
+        country: v('Estados Unidos'),
+      },
+      {
+        w: v('http://www.wikidata.org/entity/Q2778373'),
+        es: v('El imperio final'),
+        s: v('http://www.wikidata.org/entity/Q18535364'),
+        sen: v('Cosmere'),
+        n: v('1'),
+        country: v('Estados Unidos'),
+      },
     ])
     expect(info).toEqual({
       item: 'Q2778373',
@@ -58,5 +75,13 @@ describe('Wikidata', () => {
       wikipediaEs: 'El imperio final',
     })
     expect(parseDetails([])).toBeNull()
+  })
+
+  it('la saga con solo etiqueta multilingüe (mul), como «Harry Potter», también vale', () => {
+    const v = (value: string) => ({ value })
+    const info = parseDetails([
+      { w: v('http://www.wikidata.org/entity/Q43361'), s: v('http://www.wikidata.org/entity/Q8337'), smul: v('Harry Potter'), n: v('1') },
+    ])
+    expect(info?.series).toEqual({ item: 'Q8337', name: 'Harry Potter', spanish: true, index: '1' })
   })
 })

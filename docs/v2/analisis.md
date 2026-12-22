@@ -206,8 +206,13 @@ por el autor (Open Library guarda a menudo su id de Wikidata) y el título.
 | País del autor (lo necesita el resumen anual) | 171 |
 | Saga | **118** (Goodreads tenía 144; 14 solo en Wikidata) |
 | …con número de tomo | 100 |
-| …con el nombre de la saga en español | 95 («Crónica del asesino de reyes», «El legado», «Leyendas de los Otori») |
+| …con el nombre de la saga en español | 95 («Crónica del asesino de reyes», «El legado», «Leyendas de los Otori»); **99** contando la etiqueta multilingüe (ver abajo) |
 | Varias sagas a la vez (saga y universo, como Cosmere) | 9: hay que quedarse con la más concreta |
+
+**Corrección del 22-12-2026:** desde 2025 Wikidata guarda muchos nombres una sola vez como etiqueta «multilingüe»
+(`mul`) en vez de repetirlos en cada idioma. La saga «Harry Potter» solo tiene esa, y la app la descartaba (pedía `es` y
+`en`): en Buscar no salía ninguna saga de Harry Potter. Ahora se usa español, multilingüe e inglés, por ese orden. Con
+esta biblioteca: 99 sagas con nombre en español o multilingüe (antes 95) y las 118 con algún nombre.
 
 Una muestra revisada a mano de las encontradas por autor y título: todas correctas. Algunas sagas solo tienen nombre en
 inglés («The Expanse») y la numeración puede diferir de Goodreads (#0.5 frente a #1).

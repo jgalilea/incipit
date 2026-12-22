@@ -57,12 +57,26 @@ export function pickSeries(list: WikidataSeries[]): WikidataSeries | undefined {
   return [...list].sort((a, b) => score(b) - score(a))[0]
 }
 
-const DETAILS = (values: string) => `SELECT ?w ?es ?s ?ses ?sen ?n ?wiki ?country WHERE {
+/**
+ * Desde 2025 Wikidata guarda muchos nombres una sola vez como etiqueta
+ * «multilingüe» (mul) en vez de repetirlos en cada idioma: la saga «Harry
+ * Potter» solo tiene esa. Orden: español, multilingüe, inglés.
+ */
+const SERIES_LABELS = `OPTIONAL { ?s rdfs:label ?ses FILTER(lang(?ses) = "es") }
+  OPTIONAL { ?s rdfs:label ?smul FILTER(lang(?smul) = "mul") }
+  OPTIONAL { ?s rdfs:label ?sen FILTER(lang(?sen) = "en") }`
+
+/** Nombre de la saga de una fila; la multilingüe vale como española (es el mismo nombre en todos). */
+function seriesName(r: Binding): { name: string; spanish: boolean } | null {
+  const name = r.ses?.value ?? r.smul?.value ?? r.sen?.value
+  return name ? { name, spanish: !!(r.ses ?? r.smul) } : null
+}
+
+const DETAILS = (values: string) => `SELECT ?w ?es ?s ?ses ?smul ?sen ?n ?wiki ?country WHERE {
   VALUES ?w { ${values} }
   OPTIONAL { ?w rdfs:label ?es FILTER(lang(?es) = "es") }
   OPTIONAL { ?w p:P179 ?st . ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
-             OPTIONAL { ?s rdfs:label ?ses FILTER(lang(?ses) = "es") }
-             OPTIONAL { ?s rdfs:label ?sen FILTER(lang(?sen) = "en") } }
+             ${SERIES_LABELS} }
   OPTIONAL { ?wiki schema:about ?w ; schema:isPartOf <https://es.wikipedia.org/> }
   OPTIONAL { ?w wdt:P50 ?a . ?a wdt:P27 ?c . ?c rdfs:label ?country FILTER(lang(?country) = "es") }
 }`
@@ -78,8 +92,8 @@ export function parseDetails(rows: Binding[]): WikidataInfo | null {
     wiki ??= r.wiki?.value
     if (r.country) countries.add(r.country.value)
     const s = qid(r.s?.value)
-    const name = r.ses?.value ?? r.sen?.value
-    if (s && name && !series.has(s)) series.set(s, { item: s, name, spanish: !!r.ses, index: r.n?.value })
+    const label = seriesName(r)
+    if (s && label && !series.has(s)) series.set(s, { item: s, ...label, index: r.n?.value })
   }
   return {
     item: qid(rows[0]!.w?.value)!,
@@ -136,21 +150,20 @@ export async function seriesForWorks(workIds: string[], opts: FetchOptions = {})
   const out = new Map<string, WikidataSeries>()
   if (!ids.length) return out
   const rows = await sparql(
-    `SELECT ?olid ?s ?ses ?sen ?n WHERE {
+    `SELECT ?olid ?s ?ses ?smul ?sen ?n WHERE {
       VALUES ?olid { ${ids.map((id) => `"${id}"`).join(' ')} }
       ?w wdt:P648 ?olid ; p:P179 ?st . ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
-      OPTIONAL { ?s rdfs:label ?ses FILTER(lang(?ses) = "es") }
-      OPTIONAL { ?s rdfs:label ?sen FILTER(lang(?sen) = "en") } }`,
+      ${SERIES_LABELS} }`,
     { persist: true, ...opts },
   )
   const byWork = new Map<string, Map<string, WikidataSeries>>()
   for (const r of rows) {
     const work = r.olid?.value
     const s = qid(r.s?.value)
-    const name = r.ses?.value ?? r.sen?.value
-    if (!work || !s || !name) continue
+    const label = seriesName(r)
+    if (!work || !s || !label) continue
     const list = byWork.get(work) ?? new Map<string, WikidataSeries>()
-    if (!list.has(s)) list.set(s, { item: s, name, spanish: !!r.ses, index: r.n?.value })
+    if (!list.has(s)) list.set(s, { item: s, ...label, index: r.n?.value })
     byWork.set(work, list)
   }
   for (const [work, list] of byWork) {

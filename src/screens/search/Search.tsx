@@ -159,9 +159,8 @@ export function Search({ initial }: { initial?: string }) {
                         {t.book.series} · {t.book.seriesLine(series[h.workId]!.name, series[h.workId]!.index)}
                       </small>
                     )}
-                    {(mine || justAdded) && (
-                      <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[(mine ?? justAdded)!.status])}</small>
-                    )}
+                    {/* Lo recién añadido no: lo dice la confirmación, y una línea más movería todo. */}
+                    {mine && <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[mine.status])}</small>}
                   </span>
                 </button>
                 {expanded && (

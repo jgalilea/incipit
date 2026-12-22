@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toEdition } from '../../catalog/edition'
 import { splitTitle } from '../../catalog/text'
 import type { MatchResult } from '../../catalog/match'
@@ -35,6 +35,8 @@ export function HitPreview({
   onEdition?: (e: { title: string; coverId?: number }) => void
 }) {
   const [work, setWork] = useState<OLWork | null | undefined>(undefined)
+  const addRef = useRef<HTMLDivElement>(null)
+  const [addHeight, setAddHeight] = useState<number | null>(null)
   const [resolved, setResolved] = useState<MatchResult | null | undefined>(undefined)
   // Wikidata: saga y sinopsis en español (de la Wikipedia), si las hay.
   const [wd, setWd] = useState<{ info: WikidataInfo | null; summary: string | null } | undefined>(undefined)
@@ -146,10 +148,11 @@ export function HitPreview({
       </div>
 
       {added ? (
-        // Confirmación en el sitio: el detalle no se cierra de golpe.
-        <div className="hit-added" role="status">
-          <span className="hit-added-msg">
-            <span aria-hidden="true">✓</span> {t.search.addedTo(STATUS_LABEL[added])}
+        // Confirmación en el sitio, con la misma forma y altura que «Añadir como»: no se mueve nada.
+        <div className="hit-add hit-added" role="status" style={addHeight ? { minHeight: addHeight } : undefined}>
+          <span className="caps">
+            <span aria-hidden="true">✓ </span>
+            {t.search.addedTo(STATUS_LABEL[added])}
           </span>
           <div className="hit-add-buttons">
             <button type="button" className="btn-small btn-solid" onClick={onOpen}>
@@ -161,11 +164,20 @@ export function HitPreview({
           </div>
         </div>
       ) : (
-        <div className="hit-add">
+        <div className="hit-add" ref={addRef}>
           <span className="caps">{t.search.addAs}</span>
           <div className="hit-add-buttons">
             {STATUSES.map((s) => (
-              <button key={s} type="button" className="btn-small" onClick={() => onAdd(s, resolved ?? null)}>
+              <button
+                key={s}
+                type="button"
+                className="btn-small"
+                onClick={() => {
+                  // La confirmación ocupa lo mismo (si los botones iban en dos filas, también).
+                  setAddHeight(addRef.current?.offsetHeight ?? null)
+                  onAdd(s, resolved ?? null)
+                }}
+              >
                 {STATUS_LABEL[s]}
               </button>
             ))}

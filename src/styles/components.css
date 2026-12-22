@@ -1158,22 +1158,14 @@
   animation: swap-in 0.45s ease-out;
 }
 
-/* Confirmación tras añadir: el detalle sigue abierto. */
-.hit-added {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 16px;
-  padding: 12px 14px;
-  border-left: 4px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
-  animation: swap-in 0.3s ease-out;
+/* Confirmación tras añadir: misma forma que «Añadir como», sin cambiar la altura. */
+.hit-added .caps {
+  color: var(--accent-text);
+  font-weight: 700;
 }
 
-.hit-added-msg {
-  font: 700 15px/1.2 var(--sans);
+.hit-added {
+  animation: swap-in 0.3s ease-out;
 }
 
 .swap-in {
