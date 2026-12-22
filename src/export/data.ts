@@ -1,18 +1,19 @@
 import { formatDateDots, MONTHS, today as todayOf } from '../lib/dates'
 import type { Book } from '../lib/model'
-import type { Period, Summary } from '../lib/stats'
+import { SEASONS, seasonName, type Period, type Summary } from '../lib/stats'
 import type { ExportCover, ExportData } from './render'
 
 const num = (n: number) => n.toLocaleString('es-ES')
 const may = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-const HEADINGS: Record<Period['kind'], string> = {
+const HEADINGS: Record<Exclude<Period['kind'], 'season'>, string> = {
   year: 'Mi año en libros',
   month: 'Mi mes en libros',
-  summer: 'Mi verano en libros',
   range: 'Mis lecturas',
   all: 'Mis lecturas',
 }
+
+const heading = (p: Period) => (p.kind === 'season' ? `Mi ${SEASONS[p.season].toLowerCase()} en libros` : HEADINGS[p.kind])
 
 /** Etiqueta corta del periodo para la imagen. */
 export function exportPeriodLabel(p: Period, s: Summary): string {
@@ -21,8 +22,8 @@ export function exportPeriodLabel(p: Period, s: Summary): string {
       return String(p.year)
     case 'month':
       return `${may(MONTHS[p.month - 1]!)} ${p.year}`
-    case 'summer':
-      return `Verano ${p.year}`
+    case 'season':
+      return seasonName(p)
     case 'range':
       return `${formatDateDots(s.from)} — ${formatDateDots(s.to)}`
     case 'all':
@@ -62,7 +63,7 @@ export function exportData(s: Summary, p: Period, favorite?: Book, today: string
   }
   const end = s.to < today ? s.to : today
   return {
-    heading: HEADINGS[p.kind],
+    heading: heading(p),
     period: exportPeriodLabel(p, s),
     books: s.books,
     favorite: fav ? { ...cover(fav), rating: fav.rating } : undefined,

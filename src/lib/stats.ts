@@ -17,16 +17,42 @@ import type { Book, IsoDate, Reading } from './model'
 export type Period =
   | { kind: 'year'; year: number }
   | { kind: 'month'; year: number; month: number }
-  | { kind: 'summer'; year: number }
+  | { kind: 'season'; year: number; season: Season }
   | { kind: 'range'; from: IsoDate; to: IsoDate }
   | { kind: 'all' }
+
+/** 0 primavera, 1 verano, 2 otoño, 3 invierno (el de diciembre de `year` a febrero del siguiente). */
+export type Season = 0 | 1 | 2 | 3
+
+export const SEASONS = ['Primavera', 'Verano', 'Otoño', 'Invierno'] as const
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate()
 
+/** La estación de una fecha, por meses completos (enero y febrero son del invierno del año anterior). */
+export function seasonOf(date: IsoDate): { year: number; season: Season } {
+  const y = yearOf(date)
+  const m = Number(date.slice(5, 7))
+  if (m <= 2) return { year: y - 1, season: 3 }
+  if (m === 12) return { year: y, season: 3 }
+  return { year: y, season: Math.floor((m - 3) / 3) as Season }
+}
+
+/** La estación anterior (-1) o la siguiente (1). */
+export function stepSeason(p: { year: number; season: Season }, d: 1 | -1): { year: number; season: Season } {
+  const i = p.year * 4 + p.season + d
+  return { year: Math.floor(i / 4), season: (((i % 4) + 4) % 4) as Season }
+}
+
+/** «Verano 2026»; el invierno lleva los dos años: «Invierno 2025–26». */
+export function seasonName(p: { year: number; season: Season }): string {
+  return p.season === 3 ? `Invierno ${p.year}–${String(p.year + 1).slice(2)}` : `${SEASONS[p.season]} ${p.year}`
+}
+
 /**
- * Fechas de inicio y fin (incluidas) de un periodo. El verano va del 1 de
- * junio al 31 de agosto. «Desde siempre» empieza en la primera lectura.
+ * Fechas de inicio y fin (incluidas) de un periodo. Las estaciones van por
+ * meses completos: marzo–mayo, junio–agosto, septiembre–noviembre y
+ * diciembre–febrero. «Desde siempre» empieza en la primera lectura.
  */
 export function periodRange(p: Period, firstDate: IsoDate = '1900-01-01', today: IsoDate = todayOf()): { from: IsoDate; to: IsoDate } {
   switch (p.kind) {
@@ -34,8 +60,11 @@ export function periodRange(p: Period, firstDate: IsoDate = '1900-01-01', today:
       return { from: `${p.year}-01-01`, to: `${p.year}-12-31` }
     case 'month':
       return { from: `${p.year}-${pad(p.month)}-01`, to: `${p.year}-${pad(p.month)}-${pad(lastDay(p.year, p.month))}` }
-    case 'summer':
-      return { from: `${p.year}-06-01`, to: `${p.year}-08-31` }
+    case 'season': {
+      if (p.season === 3) return { from: `${p.year}-12-01`, to: `${p.year + 1}-02-${pad(lastDay(p.year + 1, 2))}` }
+      const m = 3 + p.season * 3
+      return { from: `${p.year}-${pad(m)}-01`, to: `${p.year}-${pad(m + 2)}-${pad(lastDay(p.year, m + 2))}` }
+    }
     case 'range':
       return p.from <= p.to ? { from: p.from, to: p.to } : { from: p.to, to: p.from }
     case 'all':
@@ -49,8 +78,8 @@ export function periodLabel(p: Period): string {
       return String(p.year)
     case 'month':
       return `${MONTHS[p.month - 1]} de ${p.year}`
-    case 'summer':
-      return `Verano de ${p.year}`
+    case 'season':
+      return seasonName(p)
     case 'range':
       return `${p.from} — ${p.to}`
     case 'all':

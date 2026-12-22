@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CatalogError } from '../../catalog/openLibrary'
 import { addFromSearch, search, type SearchHit } from '../../catalog/search'
+import { deleteBook } from '../../db/repo'
 import { useBooks } from '../../db/hooks'
 import { today } from '../../lib/dates'
 import type { Status } from '../../lib/model'
@@ -21,6 +22,8 @@ export function Search({ initial }: { initial?: string }) {
   const [open, setOpen] = useState<string | null>(null)
   // Edición que se guardaría de cada resultado ya abierto: la cabecera muestra su título y portada.
   const [chosen, setChosen] = useState<Record<string, { title: string; coverId?: number }>>({})
+  // Lo añadido desde aquí (obra → libro y estado): su detalle sigue abierto con la confirmación.
+  const [added, setAdded] = useState<Record<string, { id: string; status: Status }>>({})
   const books = useBooks()
   const toast = useToast()
   const abort = useRef<AbortController>(undefined)
@@ -63,12 +66,14 @@ export function Search({ initial }: { initial?: string }) {
       console.error(e)
       return toast({ message: t.toast.addFailed })
     }
-    setOpen(null)
-    toast({
-      message: t.toast.added(book.title, STATUS_LABEL[status]),
-      undo: () => navigate({ name: 'book', id: book.id }),
-      actionLabel: t.search.open,
-    })
+    setAdded((a) => ({ ...a, [hit.workId]: { id: book.id, status } }))
+  }
+
+  const undo = async (workId: string) => {
+    const a = added[workId]
+    if (!a) return
+    await deleteBook(a.id)
+    setAdded(({ [workId]: _, ...rest }) => rest)
   }
 
   return (
@@ -111,7 +116,9 @@ export function Search({ initial }: { initial?: string }) {
       {state.kind === 'done' && state.hits.length > 0 && (
         <ul className="hits">
           {state.hits.map((h) => {
-            const mine = inLibrary.get(h.workId)
+            const justAdded = added[h.workId]
+            // Lo recién añadido sigue mostrándose como resultado abierto, no como «En tu biblioteca».
+            const mine = justAdded ? undefined : inLibrary.get(h.workId)
             const shown = { ...h, ...chosen[h.workId] }
             const expanded = open === h.workId
             return (
@@ -126,20 +133,28 @@ export function Search({ initial }: { initial?: string }) {
                       : setOpen(expanded ? null : h.workId)
                   }
                 >
-                  <Cover key={shown.coverId} book={shown} size="M" className="hit-cover" />
+                  <Cover book={shown} size="M" className="hit-cover" />
                   <span>
-                    <b>{shown.title}</b>
+                    {/* Si llega la edición en español con otro título, el cambio entra con un fundido. */}
+                    <b key={shown.title} className={shown.title !== h.title ? 'swap-in' : undefined}>
+                      {shown.title}
+                    </b>
                     <small>
                       {h.authors.slice(0, 2).join(', ')}
                       {h.year ? ` · ${h.year}` : ''}
                     </small>
-                    {mine && <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[mine.status])}</small>}
+                    {(mine || justAdded) && (
+                      <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[(mine ?? justAdded)!.status])}</small>
+                    )}
                   </span>
                 </button>
                 {expanded && (
                   <HitPreview
                     hit={h}
+                    added={justAdded?.status}
                     onAdd={(status, resolved) => add(h, status, resolved)}
+                    onOpen={() => justAdded && navigate({ name: 'book', id: justAdded.id })}
+                    onUndo={() => void undo(h.workId)}
                     onEdition={(e) => setChosen((c) => ({ ...c, [h.workId]: e }))}
                   />
                 )}

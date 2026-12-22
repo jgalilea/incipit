@@ -310,6 +310,11 @@
   opacity: 1;
 }
 
+/* Al sustituir a otra portada (la edición en español en Buscar), más despacio. */
+.cover-img.fade.slow {
+  transition-duration: 0.45s;
+}
+
 .cover-empty {
   position: absolute;
   inset: 0;
@@ -1133,6 +1138,43 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* Qué edición se guardará (aparece con un fundido al llegar). */
+.hit-edition-note {
+  margin-top: 10px;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.35;
+  animation: swap-in 0.45s ease-out;
+}
+
+/* Confirmación tras añadir: el detalle sigue abierto. */
+.hit-added {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-left: 4px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  animation: swap-in 0.3s ease-out;
+}
+
+.hit-added-msg {
+  font: 700 15px/1.2 var(--sans);
+}
+
+.swap-in {
+  animation: swap-in 0.45s ease-out;
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .manual-hint {

@@ -11,7 +11,13 @@ import { mockOpenLibrary } from './catalog'
 const CSV = fileURLToPath(new URL('./fixtures/goodreads.csv', import.meta.url))
 
 async function check(page: Page, where: string) {
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  // Los fundidos (portadas, edición en Buscar) se miden al terminar, no a medias.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
+  // Sin zoom: lo pidió el usuario para que parezca una app nativa (decisiones.md). Es lo único que se excluye.
+  const r = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .disableRules(['meta-viewport'])
+    .analyze()
   const problems = r.violations.map((v) => `${where}: ${v.id} (${v.impact}) ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
   expect(problems).toEqual([])
 }

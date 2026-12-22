@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useBooks, useReadingsByBook, useSettings } from '../../db/hooks'
 import { MONTHS, today as todayOf, yearOf } from '../../lib/dates'
 import type { IsoDate } from '../../lib/model'
-import { summarize, type Period } from '../../lib/stats'
+import { seasonName, seasonOf, stepSeason, summarize, type Period } from '../../lib/stats'
 import { t } from '../../strings'
 import { Cover } from '../../ui/Cover'
 import { Section } from '../../ui/Section'
@@ -17,7 +17,7 @@ type Kind = Period['kind']
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'year', label: 'Año' },
   { value: 'month', label: 'Mes' },
-  { value: 'summer', label: 'Verano' },
+  { value: 'season', label: 'Estación' },
   { value: 'range', label: 'Fechas' },
   { value: 'all', label: 'Siempre' },
 ]
@@ -40,6 +40,7 @@ export function Summary() {
   const [kind, setKind] = useState<Kind>('year')
   const [year, setYear] = useState(defaultYear(today))
   const [month, setMonth] = useState(Number(today.slice(5, 7)))
+  const [season, setSeason] = useState(seasonOf(today))
   const [from, setFrom] = useState(`${yearOf(today)}-01-01`)
   const [to, setTo] = useState(today)
   const [favoriteId, setFavoriteId] = useState<string | null>(null)
@@ -54,14 +55,14 @@ export function Summary() {
         return { kind, year }
       case 'month':
         return { kind, year, month }
-      case 'summer':
-        return { kind, year }
+      case 'season':
+        return { kind, ...season }
       case 'range':
         return { kind, from, to }
       case 'all':
         return { kind }
     }
-  }, [kind, year, month, from, to])
+  }, [kind, year, month, season, from, to])
 
   const summary = useMemo(() => (books && readings ? summarize(books, readings, period, today) : null), [books, readings, period, today])
   const favorite = summary?.favorites.find((b) => b.id === favoriteId) ?? summary?.favorites[0]
@@ -83,16 +84,23 @@ export function Summary() {
   // ‹ › : el periodo anterior o el siguiente (nunca más allá de hoy).
   const thisYear = yearOf(today)
   const thisMonth = Number(today.slice(5, 7))
-  const atEnd = kind === 'month' ? year > thisYear || (year === thisYear && month >= thisMonth) : year >= thisYear
+  const nowSeason = seasonOf(today)
+  const atEnd =
+    kind === 'month'
+      ? year > thisYear || (year === thisYear && month >= thisMonth)
+      : kind === 'season'
+        ? season.year * 4 + season.season >= nowSeason.year * 4 + nowSeason.season
+        : year >= thisYear
   const stepTo = (d: 1 | -1) => {
-    if (kind === 'month') {
+    if (kind === 'season') setSeason(stepSeason(season, d))
+    else if (kind === 'month') {
       const m = month + d
       if (m < 1) (setMonth(12), setYear(year - 1))
       else if (m > 12) (setMonth(1), setYear(year + 1))
       else setMonth(m)
     } else setYear(year + d)
   }
-  const stepLabel = kind === 'month' ? `${MONTHS[month - 1]} ${year}` : kind === 'summer' ? `Verano ${year}` : String(year)
+  const stepLabel = kind === 'month' ? `${MONTHS[month - 1]} ${year}` : kind === 'season' ? seasonName(season) : String(year)
 
   const make = async () => {
     setBusy('Preparando la imagen…')
@@ -135,7 +143,7 @@ export function Summary() {
 
       <Section n={n++} title="Periodo" />
       <Segmented variant="wide" label="Periodo" value={kind} onChange={setKind} options={KINDS} />
-      {(kind === 'year' || kind === 'month' || kind === 'summer') && (
+      {(kind === 'year' || kind === 'month' || kind === 'season') && (
         <div className="period-step">
           <button type="button" aria-label="Periodo anterior" onClick={() => stepTo(-1)}>
             ‹

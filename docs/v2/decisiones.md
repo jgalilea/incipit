@@ -68,9 +68,20 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 - **Mosaico:** todas las portadas, al mayor tamaño que quepa. Si sobra espacio, se reparte arriba y abajo.
 - **Formatos:** 9:16, 4:5 y 1:1. Se generan al **doble de la resolución de las redes** (2160 px de ancho) y con la portada en el tamaño adecuado para que aguanten el zoom. La imagen no depende del tema de la app.
 - **Aviso en Biblioteca:** solo del 1 de diciembre al 15 de enero. El resto del año, el resumen sigue en la pestaña Resumen.
-- **Periodos** (decidido el 22-12-2026, boceto F, variante A): control segmentado Año · Mes · Verano · Fechas · Siempre,
-  con flechas ‹ › para ir al anterior y dos campos de fecha para «Fechas». El verano, del 1 de junio al 31 de agosto. Con
-  periodos largos, las barras van por año. La imagen se exporta del periodo elegido.
+- **Periodos** (decidido el 22-12-2026, boceto F, variante A): control segmentado Año · Mes · Estación · Fechas · Siempre,
+  con flechas ‹ › para ir al anterior y dos campos de fecha para «Fechas». Con periodos largos, las barras van por año.
+  La imagen se exporta del periodo elegido.
+- **Estación en vez de verano** (pedido por el usuario el 22-12-2026): primavera, verano, otoño e invierno, por meses
+  completos: marzo–mayo, junio–agosto, septiembre–noviembre y diciembre–febrero («Invierno 2025–26»). Las flechas pasan
+  de una estación a la anterior o la siguiente.
+- **Ficha previa de Buscar** (22-12-2026): cuando llega la edición en español, la portada y el título cambian con un
+  fundido y una línea explica qué edición se guardará. Al añadir, el detalle **no se cierra**: los botones se cambian
+  por «✓ Añadido a Leído» con «Abrir ficha» y «Deshacer».
+- **Sin zoom** (pedido por el usuario el 22-12-2026, para que parezca una app nativa): `maximum-scale=1,
+  user-scalable=no` y sin zoom por doble toque. Los textos ya tienen buen tamaño y se respeta el tamaño de letra del
+  sistema.
+- **Compartir a otras apps** (Instagram, Reddit…): ya lo hace el botón «Compartir» con la Web Share API, que abre el
+  menú del sistema. Solo existe en HTTPS, así que en la copia local por IP no aparece; se prueba al desplegar.
 - **Plantillas de la imagen** (decidido el 22-12-2026, boceto F): la E y tres más: **tipográfica** (cartel sin portadas),
   **muro de portadas** (a sangre, con una placa del acento; corregido el 22-12-2026 a petición del usuario: salen
   **todos** los libros, en una cuadrícula que llena el lienzo justo, y la placa va en sus propias casillas sin tapar

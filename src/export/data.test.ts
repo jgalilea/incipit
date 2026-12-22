@@ -87,10 +87,15 @@ describe('datos de la imagen', () => {
     expect(d.rows.find((x) => x.label === '2026')).toMatchObject({ pages: 650, best: true })
   })
 
-  it('un mes y un verano', () => {
+  it('un mes y las estaciones', () => {
     const s = summarize(books, readings, { kind: 'month', year: 2026, month: 3 }, '2026-12-21')
     expect(exportData(s, { kind: 'month', year: 2026, month: 3 }).period).toBe('Marzo 2026')
-    const v = summarize(books, readings, { kind: 'summer', year: 2026 }, '2026-12-21')
-    expect(exportData(v, { kind: 'summer', year: 2026 }).heading).toBe('Mi verano en libros')
+    const v = summarize(books, readings, { kind: 'season', year: 2026, season: 1 }, '2026-12-21')
+    expect(exportData(v, { kind: 'season', year: 2026, season: 1 }).heading).toBe('Mi verano en libros')
+    const p = { kind: 'season', year: 2025, season: 3 } as const
+    const i = exportData(summarize(books, readings, p, '2026-12-21'), p)
+    expect([i.heading, i.period]).toEqual(['Mi invierno en libros', 'Invierno 2025–26'])
+    // El invierno de 2025–26 incluye enero de 2026: «a» (enero de 2026) cuenta.
+    expect(i.books).toBe(1)
   })
 })

@@ -9,6 +9,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Sin zoom por doble toque (y sin la espera de 300 ms): como una app nativa. */
+  touch-action: manipulation;
 }
 
 body {

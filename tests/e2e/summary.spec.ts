@@ -31,6 +31,12 @@ test('resumen por periodos y la imagen en las cuatro plantillas y los tres forma
   await page.getByRole('button', { name: 'Siempre', exact: true }).click()
   await expect(page.locator('.summary-hero')).toContainText('2')
   await expect(page.getByRole('heading', { name: /Páginas por año/ })).toBeVisible()
+  // Estaciones: hoy (21-12-2026) es invierno 2026–27; la anterior, otoño 2026.
+  await page.getByRole('button', { name: 'Estación', exact: true }).click()
+  await expect(page.locator('.period-step b')).toHaveText('Invierno 2026–27')
+  await expect(page.getByRole('button', { name: 'Periodo siguiente' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Periodo anterior' }).click()
+  await expect(page.locator('.period-step b')).toHaveText('Otoño 2026')
   // Un mes sin lecturas.
   await page.getByRole('button', { name: 'Mes', exact: true }).click()
   await expect(page.getByText('No terminaste ningún libro en este periodo.')).toBeVisible()

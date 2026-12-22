@@ -13,7 +13,7 @@ async function addFromSearch(page: Page, query: string, title: string, status: s
   await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill(query)
   await page.getByRole('button', { name: new RegExp(title) }).click()
   await page.getByRole('button', { name: status, exact: true }).click()
-  await expect(page.getByRole('status')).toContainText(`«${title}» añadido`)
+  await expect(page.locator('.hit-added')).toContainText(`Añadido a ${status}`)
 }
 
 test('buscar, añadir, anotar el progreso y terminar un libro', async ({ page }) => {
@@ -30,16 +30,20 @@ test('buscar, añadir, anotar el progreso y terminar un libro', async ({ page })
   const row = page.locator('.now-row').filter({ hasText: 'La sombra del viento' })
   await expect(row).toBeVisible()
   await expect(row.getByText('Desde 21.12')).toBeVisible()
-  await expect.poll(() => page.evaluate(async () => {
-    const req = indexedDB.open('incipit')
-    const db: IDBDatabase = await new Promise((r) => (req.onsuccess = () => r(req.result)))
-    const books: { title: string; publisher?: string; pages?: number }[] = await new Promise((r) => {
-      const q = db.transaction('books').objectStore('books').getAll()
-      q.onsuccess = () => r(q.result)
-    })
-    db.close()
-    return books.map((b) => `${b.title}|${b.publisher}|${b.pages}`)
-  })).toEqual(['La sombra del viento|Planeta|569'])
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const req = indexedDB.open('incipit')
+        const db: IDBDatabase = await new Promise((r) => (req.onsuccess = () => r(req.result)))
+        const books: { title: string; publisher?: string; pages?: number }[] = await new Promise((r) => {
+          const q = db.transaction('books').objectStore('books').getAll()
+          q.onsuccess = () => r(q.result)
+        })
+        db.close()
+        return books.map((b) => `${b.title}|${b.publisher}|${b.pages}`)
+      }),
+    )
+    .toEqual(['La sombra del viento|Planeta|569'])
 
   // Progreso sin abrir el libro: «+», luego +5 %, luego escribir 62.
   await row.getByRole('button', { name: 'Anotar por dónde vas' }).click()
@@ -84,7 +88,10 @@ test('ficha: estados, lecturas, deshacer y puntuación', async ({ page }) => {
   await page.goto('/')
   await addFromSearch(page, 'dune herbert', 'Dune', 'Leído')
   await page.getByRole('link', { name: 'Biblioteca' }).click()
-  await page.getByRole('link', { name: /Leídos/ }).first().click()
+  await page
+    .getByRole('link', { name: /Leídos/ })
+    .first()
+    .click()
   await page.getByRole('link', { name: /Dune/ }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'Dune' })).toBeVisible()
@@ -188,11 +195,27 @@ test('buscar: ficha previa con sinopsis y páginas antes de añadir', async ({ p
   await expect(preview).toContainText('Destino, 2020')
   await expect(preview).toContainText('312')
   await expect(preview).toContainText('1945')
-  // Al añadir, la edición de la ficha previa se aplica en el acto.
+  // Una línea explica que es la edición en español que se guardará.
+  await expect(preview).toContainText('Es la edición en español que se guardará')
+  // Al añadir, el detalle sigue abierto con la confirmación; «Deshacer» lo quita de la biblioteca.
   await preview.getByRole('button', { name: 'Pendiente', exact: true }).click()
-  await page.getByRole('button', { name: 'Abrir' }).click()
+  await expect(preview.getByRole('status')).toContainText('Añadido a Pendiente')
+  await expect(hit).toContainText('En tu biblioteca · Pendiente')
+  await preview.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(preview.getByRole('button', { name: 'Leído', exact: true })).toBeVisible()
+  await expect(hit).not.toContainText('En tu biblioteca')
+  // Se vuelve a añadir y se abre la ficha. La edición de la ficha previa se aplica en el acto.
+  await preview.getByRole('button', { name: 'Pendiente', exact: true }).click()
+  await preview.getByRole('button', { name: 'Abrir ficha' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Nada' })).toBeVisible()
   await expect(page.getByText('Destino, 2020')).toBeVisible()
   // Y al guardarlo, la BNE corrige las páginas.
   await expect(page.getByText('320', { exact: true })).toBeVisible()
+})
+
+test('sin zoom, como una app nativa', async ({ page }) => {
+  await setup(page)
+  await page.goto('/')
+  expect(await page.locator('meta[name=viewport]').getAttribute('content')).toContain('user-scalable=no')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe('manipulation')
 })

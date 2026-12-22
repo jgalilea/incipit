@@ -167,7 +167,11 @@ export const t = {
       editions: 'Ediciones',
       loading: 'Buscando…',
       noSpanish: 'Sin edición en español',
+      savesSpanish: 'Es la edición en español que se guardará. Puedes cambiarla luego en la ficha.',
+      savesOriginal: 'No hay edición en español: se guardará esta. Puedes cambiarla luego en la ficha.',
     },
+    addedTo: (s: string) => `Añadido a ${s}`,
+    openBook: 'Abrir ficha',
   },
 
   settings: {

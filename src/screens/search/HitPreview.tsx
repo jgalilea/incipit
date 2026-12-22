@@ -19,11 +19,18 @@ import { Description } from '../../ui/Description'
  */
 export function HitPreview({
   hit,
+  added,
   onAdd,
+  onOpen,
+  onUndo,
   onEdition,
 }: {
   hit: SearchHit
+  /** Si ya se añadió desde aquí: el detalle sigue abierto con la confirmación. */
+  added?: Status
   onAdd: (status: Status, resolved: MatchResult | null) => void
+  onOpen: () => void
+  onUndo: () => void
   /** Avisa de la edición que se guardaría, para que la cabecera del resultado muestre la misma. */
   onEdition?: (e: { title: string; coverId?: number }) => void
 }) {
@@ -118,6 +125,10 @@ export function HitPreview({
         </dl>
       </div>
 
+      {edition && (
+        <p className="hit-edition-note">{resolved?.fellBackToOriginal ? t.search.preview.savesOriginal : t.search.preview.savesSpanish}</p>
+      )}
+
       <div className="hit-preview-synopsis">
         <p className="caps muted">{t.book.synopsis}</p>
         {work === undefined || wd === undefined ? (
@@ -134,16 +145,33 @@ export function HitPreview({
         )}
       </div>
 
-      <div className="hit-add">
-        <span className="caps">{t.search.addAs}</span>
-        <div className="hit-add-buttons">
-          {STATUSES.map((s) => (
-            <button key={s} type="button" className="btn-small" onClick={() => onAdd(s, resolved ?? null)}>
-              {STATUS_LABEL[s]}
+      {added ? (
+        // Confirmación en el sitio: el detalle no se cierra de golpe.
+        <div className="hit-added" role="status">
+          <span className="hit-added-msg">
+            <span aria-hidden="true">✓</span> {t.search.addedTo(STATUS_LABEL[added])}
+          </span>
+          <div className="hit-add-buttons">
+            <button type="button" className="btn-small btn-solid" onClick={onOpen}>
+              {t.search.openBook}
             </button>
-          ))}
+            <button type="button" className="btn-small" onClick={onUndo}>
+              {t.undo}
+            </button>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="hit-add">
+          <span className="caps">{t.search.addAs}</span>
+          <div className="hit-add-buttons">
+            {STATUSES.map((s) => (
+              <button key={s} type="button" className="btn-small" onClick={() => onAdd(s, resolved ?? null)}>
+                {STATUS_LABEL[s]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

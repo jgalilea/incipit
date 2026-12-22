@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book, Reading } from './model'
-import { pagesByDay, periodRange, summarize } from './stats'
+import { pagesByDay, periodRange, seasonName, seasonOf, stepSeason, summarize } from './stats'
 
 let n = 0
 const book = (title: string, pages: number | undefined, rating = 0, extra: Partial<Book> = {}): Book => ({
@@ -72,7 +72,11 @@ describe('periodos', () => {
   it('año, mes (con bisiestos), verano, rango y desde siempre', () => {
     expect(periodRange({ kind: 'year', year: 2026 })).toEqual({ from: '2026-01-01', to: '2026-12-31' })
     expect(periodRange({ kind: 'month', year: 2028, month: 2 })).toEqual({ from: '2028-02-01', to: '2028-02-29' })
-    expect(periodRange({ kind: 'summer', year: 2026 })).toEqual({ from: '2026-06-01', to: '2026-08-31' })
+    expect(periodRange({ kind: 'season', year: 2026, season: 0 })).toEqual({ from: '2026-03-01', to: '2026-05-31' })
+    expect(periodRange({ kind: 'season', year: 2026, season: 1 })).toEqual({ from: '2026-06-01', to: '2026-08-31' })
+    expect(periodRange({ kind: 'season', year: 2026, season: 2 })).toEqual({ from: '2026-09-01', to: '2026-11-30' })
+    // El invierno cruza el año (y febrero bisiesto).
+    expect(periodRange({ kind: 'season', year: 2027, season: 3 })).toEqual({ from: '2027-12-01', to: '2028-02-29' })
     expect(periodRange({ kind: 'range', from: '2026-05-10', to: '2026-01-01' })).toEqual({ from: '2026-01-01', to: '2026-05-10' })
     expect(periodRange({ kind: 'all' }, '2015-04-09', '2026-12-21')).toEqual({ from: '2015-04-09', to: '2026-12-21' })
   })
@@ -101,7 +105,13 @@ describe('resumen', () => {
   const s = summarize(books, readings, { kind: 'year', year: 2026 }, '2026-12-21')
 
   it('cuenta las lecturas terminadas en el año', () => {
-    expect(s.entries.map((e) => e.book.title)).toEqual(['La sombra del viento', 'Pedro Páramo', 'Ficciones', 'La casa de los espíritus', 'Sin páginas'])
+    expect(s.entries.map((e) => e.book.title)).toEqual([
+      'La sombra del viento',
+      'Pedro Páramo',
+      'Ficciones',
+      'La casa de los espíritus',
+      'Sin páginas',
+    ])
     expect(s.books).toBe(5)
     expect(s.pages).toBe(576 + 130 + 196 + 453)
     expect(s.withoutPages).toBe(1)
@@ -126,7 +136,7 @@ describe('resumen', () => {
   })
 
   it('el verano y los meses del periodo', () => {
-    const v = summarize(books, readings, { kind: 'summer', year: 2026 }, '2026-12-21')
+    const v = summarize(books, readings, { kind: 'season', year: 2026, season: 1 }, '2026-12-21')
     expect(v.entries.map((e) => e.book.title)).toEqual(['Ficciones'])
     expect(v.months.map((x) => x.month)).toEqual([6, 7, 8])
   })
@@ -136,5 +146,20 @@ describe('resumen', () => {
     expect(all.from).toBe('2015-04-09')
     expect(all.books).toBe(5)
     expect(all.entries).toHaveLength(6)
+  })
+})
+
+describe('estaciones', () => {
+  it('la estación de una fecha, sus nombres y el paso a la anterior o la siguiente', () => {
+    expect(seasonOf('2026-03-01')).toEqual({ year: 2026, season: 0 })
+    expect(seasonOf('2026-08-31')).toEqual({ year: 2026, season: 1 })
+    expect(seasonOf('2026-11-30')).toEqual({ year: 2026, season: 2 })
+    expect(seasonOf('2026-12-22')).toEqual({ year: 2026, season: 3 })
+    expect(seasonOf('2027-02-10')).toEqual({ year: 2026, season: 3 })
+    expect(seasonName({ year: 2025, season: 3 })).toBe('Invierno 2025–26')
+    expect(seasonName({ year: 2026, season: 2 })).toBe('Otoño 2026')
+    expect(stepSeason({ year: 2026, season: 0 }, -1)).toEqual({ year: 2025, season: 3 })
+    expect(stepSeason({ year: 2025, season: 3 }, 1)).toEqual({ year: 2026, season: 0 })
+    expect(stepSeason({ year: 2026, season: 2 }, 1)).toEqual({ year: 2026, season: 3 })
   })
 })
