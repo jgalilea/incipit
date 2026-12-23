@@ -31,6 +31,8 @@ interface Device {
   cookies: Map<string, string>
   /** Se ejecuta antes de mandar cada petición (para simular cambios mientras viaja). */
   beforeSend?: (path: string, body: unknown) => Promise<void>
+  /** Si devuelve true, la petición falla como cuando Cloudflare corta al Worker por CPU (503 sin JSON). */
+  fail?: (path: string, body: unknown) => boolean
 }
 
 let env: unknown
@@ -44,6 +46,7 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
   const path = String(input)
   const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
   await dev.beforeSend?.(path, body)
+  if (dev.fail?.(path, body)) return new Response('<html>Error 1102: Worker exceeded resource limits</html>', { status: 503 })
   const headers = new Headers(init.headers)
   headers.set('CF-Connecting-IP', `198.51.100.${ip}`)
   if (init.method && init.method !== 'GET') headers.set('Origin', ORIGIN)
@@ -379,6 +382,27 @@ describe('motor de sincronización', () => {
     current = null
     expect(movil.state.getSyncStatus().phase).toBe('idle')
     expect(await movil.db.books.where('dirty').equals(1).count()).toBe(0)
+  })
+
+  it('si el servidor falla con un lote grande (se pasó de CPU), lo parte en vez de repetirlo', async () => {
+    const movil = await device('movil')
+    for (let i = 0; i < 60; i++) await movil.repo.addBook({ title: `Libro ${i}`, authors: ['Autora'], source: 'manual' }, 'toRead', TODAY)
+    const sizes: number[] = []
+    movil.fail = (path, body) => {
+      if (path !== '/api/sync') return false
+      const n = (body as { changes: unknown[] }).changes.length
+      sizes.push(n)
+      return n > 20
+    }
+    const key = await activate(movil)
+    expect(movil.state.getSyncStatus().phase).toBe('idle')
+    expect(sizes[0]).toBe(60)
+    expect(sizes.some((n) => n > 0 && n <= 20)).toBe(true)
+    expect(await movil.db.books.where('dirty').equals(1).count()).toBe(0)
+    movil.fail = undefined
+    const tableta = await device('tableta')
+    await linkWithKey(tableta, key)
+    expect(await tableta.db.books.count()).toBe(60)
   })
 
   it('sin vincular no hace ninguna petición', async () => {

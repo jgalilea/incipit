@@ -32,8 +32,15 @@ const TABLES: Record<RecordKind, () => Table<Row, string>> = {
 }
 const KINDS: RecordKind[] = ['settings', 'book', 'reading']
 
-/** Bytes por subida: el Worker tiene 10 ms de CPU por petición. */
-const PUSH_BYTES = 200_000
+/**
+ * Bytes por subida. El Worker tiene 10 ms de CPU por petición en el plan
+ * gratuito: medido con la biblioteca real (23-12-2026), subir 200 KB nuevos
+ * cuesta ~7,5 ms y fundir 200 libros que cambiaron en los dos lados, ~15 ms.
+ * Con 100 KB (unos 70 libros) se queda en ~4 y ~7 ms.
+ */
+const PUSH_BYTES = 100_000
+/** Si el servidor falla con un lote (por ejemplo, por pasarse de CPU), se parte hasta este mínimo antes de rendirse. */
+const MIN_BATCH = 10
 /** Vueltas como mucho en una sincronización (500 registros por bajada: 50.000 registros). */
 const MAX_ROUNDS = 100
 /** Esperas tras un fallo (red o servidor), cada vez más largas. */
@@ -231,6 +238,14 @@ async function run(force: boolean): Promise<void> {
       try {
         res = await api.sync({ cursor: state.cursor, changes: sent })
       } catch (e) {
+        // Un fallo del servidor con un lote grande puede ser que se pasó de CPU (error 1102 de
+        // Cloudflare): se parte y se repite enseguida, en vez de reintentar siempre el mismo lote.
+        if (e instanceof SyncApiError && e.code === 'server' && sent.length > MIN_BATCH) {
+          maxRecords = Math.max(MIN_BATCH, Math.floor(sent.length / 2))
+          maxBytes = Math.max(10_000, Math.floor(maxBytes / 2))
+          syncLog(`sincronización: el servidor falló con ${sent.length} registros; se prueba con ${maxRecords}`)
+          continue
+        }
         // Un lote que el servidor no acepta por tamaño: se parte. Un registro solo que no cabe, se aparta.
         if (e instanceof SyncApiError && e.code === 'tooLarge') {
           if (sent.length <= 1) {

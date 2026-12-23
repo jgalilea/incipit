@@ -274,3 +274,55 @@ cero vulnerabilidades en las dependencias que llegan al navegador (4 moderadas e
 **Pruebas:** de 139 a 293 unitarias y de 33 a 38 de extremo a extremo (más una de rendimiento con 1.000 libros). La
 cobertura de la lógica pasa del 24 % al 100 % de líneas en emparejamiento, ediciones, enriquecimiento, Wikidata e
 importación; las pantallas se prueban de punta a punta con Playwright.
+
+## 11. Capacidad de la sincronización en el plan gratuito (23-12-2026)
+
+Pedido por el usuario tras probar la fase 3. **Sin sincronizar no hay límite:** la app son archivos estáticos (no
+cuentan en las peticiones del Worker) y los catálogos se consultan desde el navegador de cada uno. Los límites solo
+afectan a quien activa la sincronización.
+
+**Medido, no supuesto:**
+- Tamaño de los registros con la exportación real de Goodreads (310 libros y 199 lecturas), ya emparejados y completados
+  y con sus relojes por campo: **1,4 KB por libro** y **0,35 KB por lectura** (1,1 KB con 20 marcas de progreso). La
+  biblioteca entera ocupa ~490 KB.
+- Filas escritas en la D1 de producción con las pruebas del usuario: activar con 13 registros costó ~59 filas, es
+  decir, **~4 por registro nuevo** (la fila, sus dos índices y el contador de bytes de la cuenta) y ~3 por registro que
+  cambia.
+- CPU del Worker por petición (V8, sin contar la base de datos, que no es CPU): un cambio normal, **0,3 ms**; bajar 500
+  registros a otro dispositivo, 3 ms; subir 100 KB nuevos, 3–5 ms; fundir 70 libros que cambiaron en los dos lados, 6–8
+  ms. Con lotes de 200 KB, fundir llegaba a **15 ms** y se pasaba de los 10 ms del plan gratuito: desde ahora los lotes
+  son de 100 KB y, si el servidor falla con un lote, el cliente lo parte.
+
+**Cuotas del plan gratuito** (documentación de Cloudflare, 23-12-2026): 100.000 peticiones al día y 10 ms de CPU por
+petición en el Worker; en D1, 5 millones de filas leídas y 100.000 escritas al día, 500 MB por base de datos y 5 GB en
+total (10 bases). Al pasar un límite diario, D1 da error a todos hasta las 00:00 UTC.
+
+**Supuestos:** 0,65 lecturas por libro (como en la biblioteca real) y una lectura media de 0,5 KB; ~25 % más en D1 por
+índices y páginas. Un usuario activo hace ~20 peticiones al día (abrir la app, volver a ella, cada cambio y cada 5 minutos
+a la vista) y escribe ~15 filas (2–3 avances de progreso, a veces un libro nuevo o terminado, y la sesión renovada).
+
+| Biblioteca | Registros | Ocupa en D1 | Cuentas que caben (500 MB) | Activar cuesta | Altas al día (solo eso) |
+|---|---|---|---|---|---|
+| 50 libros | ~85 | ~0,1 MB | ~5.000 | ~350 filas | ~285 |
+| 300 libros (como la del usuario) | ~500 | ~0,65 MB | **~770** | ~2.000 filas | ~50 |
+| 1.000 libros | ~1.650 | ~2,1 MB | ~240 | ~6.600 filas | ~15 |
+| 3.000 libros | ~4.950 | ~6,5 MB | ~75 | ~20.000 filas | ~5 |
+
+Uso diario, que no depende tanto del tamaño:
+- **Peticiones:** 100.000 / 20 ≈ **5.000 usuarios activos al día** (2.000 si usan mucho la app).
+- **Filas escritas:** 100.000 / 15 ≈ **6.600 activos al día**.
+- **Filas leídas:** ~10 por sincronización más, de vez en cuando, contar la biblioteca entera (al abrir «Sincronizar» o
+  añadir un libro nuevo): ~9.000 activos al día con 300 libros, ~1.000 con 3.000. Lo que más lee es el QR a la vista:
+  consulta la cuenta cada 4 s y cada consulta cuenta todos los registros (con 300 libros, ~75.000 filas por QR abierto 10
+  minutos). Se puede abaratar con un contador en `users`, como el de bytes.
+- Importar Goodreads con la sincronización activa cuesta ~13 filas por libro (alta más las pasadas del emparejamiento y
+  del enriquecimiento): ~4.000 filas por una biblioteca de 300.
+
+**Conclusión:** en el plan gratuito, lo que limita es **el espacio** (una sola base de 500 MB): unas **770 cuentas con
+bibliotecas como la del usuario**, ~5.000 con bibliotecas pequeñas. El uso diario aguanta miles de usuarios activos antes
+de ser un problema. El riesgo real son las **avalanchas de altas** (unas 50 al día con 300 libros): si se pasara de las
+100.000 filas escritas, la sincronización fallaría para todos hasta medianoche UTC. Si algún día crece: un tope diario de
+altas, repartir las cuentas en varias bases (×10 en el plan gratuito) o el plan de pago (5 $/mes: 5 GB incluidos, unas
+7.700 cuentas de 300 libros, 0,75 $ por GB más; 10.000 cuentas así costarían ~6 $/mes).
+
+Límite por cuenta: 20.000 registros y 20 MB, es decir, unos **12.000 libros** como mucho.
