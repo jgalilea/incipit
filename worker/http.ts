@@ -18,6 +18,9 @@ const STATUS: Record<ApiErrorCode, number> = {
   passkey: 400,
   notFound: 404,
   server: 500,
+  dailyLimit: 503,
+  serverFull: 507,
+  busy: 503,
 }
 
 /** Error de la API: se convierte en `{ error: código }` con su estado. */

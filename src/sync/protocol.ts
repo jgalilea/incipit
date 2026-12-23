@@ -28,12 +28,19 @@ export interface SyncResponse {
 
 /** Límites que el servidor hace cumplir (y que el cliente respeta para no chocar con ellos). */
 export const LIMITS = {
-  /** Registros por subida. */
-  pushBatch: 200,
+  /**
+   * Registros por subida. Con `requestBytes`, acota lo que cuesta una petición:
+   * el Worker tiene 10 ms de CPU en el plan gratuito y lo más caro es fundir
+   * registros (worker/cpu.test.ts comprueba el peor caso que se admite).
+   */
+  pushBatch: 150,
   /** Registros por bajada. */
   pullBatch: 500,
-  /** Tamaño máximo del cuerpo de una petición. */
-  requestBytes: 1_000_000,
+  /**
+   * Tamaño máximo del cuerpo de una petición. El cliente sube lotes de 64 KB;
+   * lo que pase de aquí recibe `tooLarge` y el cliente lo parte.
+   */
+  requestBytes: 96_000,
   /** Tamaño máximo de un registro en JSON. */
   recordBytes: 64_000,
   /** Registros por cuenta. */
@@ -61,6 +68,12 @@ export type ApiErrorCode =
   | 'passkey'
   | 'notFound'
   | 'server'
+  /** D1 llegó a su límite diario de filas (plan gratuito): hasta las 00:00 UTC. */
+  | 'dailyLimit'
+  /** La base de datos del servidor está llena. */
+  | 'serverFull'
+  /** D1 está ocupada o reiniciándose: se reintenta enseguida. */
+  | 'busy'
 
 export interface AccountCreated {
   /** La clave en grupos de 4 (`K7QF-2M9X-…`). Solo se ve aquí. */

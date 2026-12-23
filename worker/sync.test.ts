@@ -110,8 +110,8 @@ describe('sincronizar', () => {
 
   it('paginación: como mucho 500 por bajada, con `more`, y el cursor recorre todo', async () => {
     const { phone, laptop } = await twoDevices()
-    for (let p = 0; p < 3; p++) {
-      const batch = Array.from({ length: 200 }, (_, i) => book(`b${p * 200 + i}`, { title: `Libro ${p * 200 + i}` }, 1000))
+    for (let p = 0; p < 6; p++) {
+      const batch = Array.from({ length: 100 }, (_, i) => book(`b${p * 100 + i}`, { title: `Libro ${p * 100 + i}` }, 1000))
       expect((await phone.sync(0, batch)).status).toBe(200)
     }
     const first = await laptop.sync(0)
@@ -129,8 +129,8 @@ describe('sincronizar', () => {
   it('lo fundido vuelve aunque no quepa en la página, y la página deja sitio', async () => {
     const { phone, laptop } = await twoDevices()
     await phone.sync(0, [book('x', { title: 'X', note: 'del móvil' }, 1000, { note: 9000 })])
-    for (let p = 0; p < 3; p++) {
-      await phone.sync(0, Array.from({ length: 200 }, (_, i) => book(`b${p * 200 + i}`, { title: 't' }, 1000)))
+    for (let p = 0; p < 6; p++) {
+      await phone.sync(0, Array.from({ length: 100 }, (_, i) => book(`b${p * 100 + i}`, { title: 't' }, 1000)))
     }
     // El portátil, desde cero, manda «x» con otro campo cambiado: el fundido vuelve ya, en la primera página.
     const r = await laptop.sync(0, [book('x', { title: 'X (2.ª ed.)', note: '' }, 1000, { title: 5000 })])

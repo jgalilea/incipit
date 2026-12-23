@@ -6,6 +6,7 @@
  * D1, así que las pruebas lo ejecutan en Node (worker/test).
  */
 import { accountInfo, createAccount, createLinkCode, deleteAccount, deleteSession, loginWithKey, loginWithLinkCode, logout, rotateKey } from './auth'
+import type { ApiErrorCode } from '../src/sync/protocol'
 import type { Env } from './env'
 import { ApiError, checkWriteRequest, errorResponse, sessionCookies } from './http'
 import { login, loginOptions, register, registerOptions, removePasskey } from './passkeys'
@@ -53,6 +54,19 @@ function route(method: string, path: string): { handler: Handler; param: string 
   return null
 }
 
+/**
+ * Qué error de D1 es (mensajes de https://developers.cloudflare.com/d1/observability/debug-d1/).
+ * Los límites diarios del plan gratuito y la base llena tienen su código; lo pasajero
+ * (sobrecarga, reinicios, cortes de red con D1), `busy`; lo demás, `server`.
+ */
+export function d1ErrorCode(e: unknown): ApiErrorCode {
+  const text = `${e instanceof Error ? e.message : String(e)} ${e instanceof Error && e.cause instanceof Error ? e.cause.message : ''}`
+  if (/free tier daily row (read|write) limit/i.test(text)) return 'dailyLimit'
+  if (/maximum DB size|maximum account storage|SQLITE_FULL|database or disk is full/i.test(text)) return 'serverFull'
+  if (/overloaded|object to be reset|DB reset|Network connection lost|transient issue|Replica disconnected|exceeded timeout/i.test(text)) return 'busy'
+  return 'server'
+}
+
 export async function handle(request: Request, env: Env): Promise<Response> {
   const ctx = createCtx(request, env)
   try {
@@ -71,7 +85,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       return res
     }
     console.error('Error en la API:', e)
-    return errorResponse('server')
+    // Los límites de D1 tienen su propio código, para que la app diga qué pasa y cuándo reintentar.
+    const code = d1ErrorCode(e)
+    return errorResponse(code)
   }
 }
 

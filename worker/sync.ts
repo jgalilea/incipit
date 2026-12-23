@@ -30,7 +30,7 @@ import { type Ctx, requireSession } from './session'
 /** Reintentos de la fusión para las escrituras que pisó otro dispositivo. */
 export const MERGE_RETRIES = 3
 /** Tope de bytes de los registros de una bajada (además de LIMITS.pullBatch): con registros grandes, se pagina antes. */
-export const PULL_BYTES = 4_000_000
+export const PULL_BYTES = 600_000
 
 interface Incoming {
   kind: RecordKind

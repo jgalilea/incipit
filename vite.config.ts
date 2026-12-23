@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { defineConfig, type PluginOption } from 'vite'
+import { configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { cloudflare } from '@cloudflare/vite-plugin'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -88,7 +89,10 @@ export default defineConfig({
     ssr: { build: { minify: true } },
   },
   test: {
-    include: ['src/**/*.test.ts', 'worker/**/*.test.ts'],
+    // El presupuesto de CPU del Worker (worker/cpu.test.ts) mide tiempos: con el resto de pruebas en
+    // paralelo saldría inflado. `npm test` lo pasa después, solo (CPU_BUDGET=1).
+    include: process.env.CPU_BUDGET ? ['worker/cpu.test.ts'] : ['src/**/*.test.ts', 'worker/**/*.test.ts'],
+    exclude: process.env.CPU_BUDGET ? configDefaults.exclude : [...configDefaults.exclude, 'worker/cpu.test.ts'],
     environment: 'node',
     setupFiles: ['src/test/setup.ts'],
   },

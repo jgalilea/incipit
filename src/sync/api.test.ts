@@ -28,6 +28,13 @@ describe('cliente de la API', () => {
     await expect(api.loginWithKey('x', 'y')).rejects.toMatchObject({ code: 'invalidKey', status: 401 })
   })
 
+  it('un 429 sin JSON es el límite diario de Cloudflare (error 1027), no el nuestro', async () => {
+    vi.stubGlobal('fetch', async () => new Response('<html>Error 1027</html>', { status: 429 }))
+    await expect(api.sync({ cursor: 0, changes: [] })).rejects.toMatchObject({ code: 'dailyLimit', status: 429 })
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: 'tooMany' }), { status: 429 }))
+    await expect(api.sync({ cursor: 0, changes: [] })).rejects.toMatchObject({ code: 'tooMany' })
+  })
+
   it('una página de error sin JSON cuenta como fallo del servidor', async () => {
     vi.stubGlobal('fetch', async () => new Response('<html>error 1102</html>', { status: 503 }))
     await expect(api.account()).rejects.toMatchObject({ code: 'server', status: 503 })

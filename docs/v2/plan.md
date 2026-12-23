@@ -207,6 +207,8 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
   cámara simulada; axe en las pantallas nuevas).
 - [x] Despliegue: el Worker pasa a tener código (plugin de Cloudflare para Vite), base D1 y secreto de Turnstile.
   Desplegado a mano desde la rama `fase-3` el 23-12-2026, con permiso del usuario (D1 en la UE). Pasos en [README.md](README.md).
+- [x] Tras probar en el móvil (23-12-2026): estado de la sincronización, varias pestañas, lotes que caben en 10 ms de CPU
+  (con prueba del peor caso), mensajes de los límites del servidor y **«Borrar los datos de este dispositivo»**.
 - [ ] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt`.
 - [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
 

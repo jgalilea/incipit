@@ -1725,6 +1725,10 @@
   letter-spacing: 0;
 }
 
+.setting-row.danger-row > span {
+  color: var(--danger);
+}
+
 .setting-row > .btn-small {
   margin-left: auto;
   flex: none;

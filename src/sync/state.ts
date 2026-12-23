@@ -43,6 +43,17 @@ export async function resetSyncState(patch: Partial<SyncState> = {}): Promise<Sy
   return { ...EMPTY, ...patch }
 }
 
+/** Los límites diarios del plan gratuito se reinician a las 00:00 UTC: cuándo es eso, en ms. */
+export function nextLimitReset(now = Date.now()): number {
+  const d = new Date(now)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)
+}
+
+/** La hora local en que se reinician («01:00» en España en invierno). */
+export function limitResetTime(now = Date.now()): string {
+  return new Date(nextLimitReset(now)).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+}
+
 /* ------------------------------------------------------- estado en vivo */
 
 export type SyncPhase = 'off' | 'idle' | 'syncing' | 'offline' | 'error' | 'lost'

@@ -196,6 +196,18 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
   - «Detalles técnicos» (plegado, al final de la pantalla) enseña el registro de la sincronización (peticiones,
     tiempos y errores, sin datos personales), guardado en localStorage para que funcione aunque IndexedDB no responda.
 
+- **Límites de la plataforma (23-12-2026, pedido por el usuario):**
+  - Ninguna petición puede pasar de los 10 ms de CPU del plan gratuito: lotes de subida de 64 KB en el cliente; el
+    servidor admite como mucho 150 registros y 96 KB por petición (más, `tooLarge`, y el cliente lo parte) y baja
+    páginas de hasta 500 registros o 600 KB. `worker/cpu.test.ts` mide el peor caso admitido de cada ruta (lotes llenos
+    con choques en todos los campos, página llena, registro de 64 KB, passkeys…) y exige ≤ 6 ms sin contar D1 (en
+    producción se suman ~2 ms). Va aparte en `npm test` (`CPU_BUDGET=1`) porque mide tiempos.
+  - Si el servidor falla con un lote (por ejemplo, error 1102 por CPU), el cliente lo parte hasta 10 registros.
+  - Errores con nombre: `dailyLimit` (D1 sin cuota del día, o el 429 de Cloudflare al pasar de 100.000 peticiones),
+    `serverFull` (base llena), `busy` (D1 ocupada o reiniciándose), `tooMany` (nuestro límite por minuto) y `quota`
+    (la cuenta llena). Cada uno con su mensaje (qué pasa, que lo tuyo sigue en el dispositivo y cuándo se reintenta) y
+    su espera: el límite diario, hasta las 00:00 UTC más unos minutos al azar; sin espacio, sin reintentos automáticos.
+
 ## 9. Pruebas
 
 - **Lógica:** la fusión, el *middleware* de relojes y el motor de sincronización con Vitest.

@@ -65,7 +65,9 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
   if (!quiet || !res.ok) syncLog(`${method} ${path} → ${res.status} en ${Date.now() - started} ms`)
   if (!res.ok) {
     const code = (data as { error?: ApiErrorCode } | null)?.error
-    throw new SyncApiError(code ?? (res.status >= 500 ? 'server' : 'badRequest'), res.status)
+    // Un 429 sin JSON no es nuestro límite (que responde `tooMany`): es Cloudflare, que corta el
+    // Worker al pasar de 100.000 peticiones al día (error 1027) hasta las 00:00 UTC.
+    throw new SyncApiError(code ?? (res.status === 429 ? 'dailyLimit' : res.status >= 500 ? 'server' : 'badRequest'), res.status)
   }
   return data as T
 }

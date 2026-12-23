@@ -18,7 +18,7 @@ import { syncNow } from '../../sync/engine'
 import { getSyncLog } from '../../sync/log'
 import { getSyncStatus } from '../../sync/state'
 import { LINK_CODE_TTL, type AccountInfo, type LinkCode } from '../../sync/protocol'
-import type { SyncState, SyncStatus } from '../../sync/state'
+import { limitResetTime, type SyncState, type SyncStatus } from '../../sync/state'
 import { usePendingCount, useSyncState, useSyncStatus } from '../../sync/useSync'
 import { turnstileToken } from '../../sync/turnstile'
 import { t } from '../../strings'
@@ -414,6 +414,28 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
 
 /* ------------------------------------------------------------- vinculado */
 
+/** El error de la sincronización, en palabras (con qué pasa y cuándo se reintenta). */
+function errorLine(error?: string): string {
+  switch (error) {
+    case 'quota':
+      return t.sync.quota
+    case 'tooLarge':
+      return t.sync.tooLarge
+    case 'blocked':
+      return t.sync.blocked
+    case 'dailyLimit':
+      return t.sync.dailyLimit(limitResetTime())
+    case 'serverFull':
+      return t.sync.serverFull
+    case 'busy':
+      return t.sync.busy
+    case 'tooMany':
+      return t.sync.tooMany
+    default:
+      return t.sync.failed
+  }
+}
+
 /**
  * Qué está haciendo la sincronización, en una línea (y la última vez que fue
  * bien, debajo). Nunca dice «Sincronizando…» si no está sincronizando de verdad.
@@ -431,8 +453,7 @@ function statusLine(status: SyncStatus, savedLastSync: number | undefined, pendi
       return { text: t.sync.offline(pending), cls: 'off', detail }
     case 'error':
       return {
-        text:
-          status.error === 'quota' ? t.sync.quota : status.error === 'tooLarge' ? t.sync.tooLarge : status.error === 'blocked' ? t.sync.blocked : t.sync.failed,
+        text: errorLine(status.error),
         cls: 'bad',
         detail,
       }

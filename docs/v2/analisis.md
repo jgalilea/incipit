@@ -326,3 +326,30 @@ altas, repartir las cuentas en varias bases (×10 en el plan gratuito) o el plan
 7.700 cuentas de 300 libros, 0,75 $ por GB más; 10.000 cuentas así costarían ~6 $/mes).
 
 Límite por cuenta: 20.000 registros y 20 MB, es decir, unos **12.000 libros** como mucho.
+
+**Repartir las cuentas en varias bases (23-12-2026, pregunta del usuario).** Viable y bastante robusto, porque los datos
+de cada cuenta no se cruzan con los de otra: cada cuenta vive entera en una base y las bases no dependen entre sí. Lo
+delicado es saber a qué base ir. Hay que llevar la base dentro de los identificadores (la sesión, el id de usuario que
+devuelven las passkeys, el código de vinculación) y, para entrar con la clave, que no lleva nada, buscarla en las 10
+bases a la vez (10 lecturas indexadas) o en una tabla índice pequeña. Son unas 200 líneas, sus pruebas y 10 bases que
+crear. **Pero solo multiplica el espacio** (×10, hasta los 5 GB por cuenta de Cloudflare): las filas leídas y escritas
+al día son por cuenta de Cloudflare, no por base, así que el riesgo de las avalanchas de altas sigue igual. **No merece la
+pena todavía:** con 0,65 MB por biblioteca de 300 libros, hacen falta ~400 cuentas así para llegar a la mitad de la base.
+Conviene vigilar el tamaño de la base y decidir al llegar a ~250 MB entre esto y el plan de pago (5 $/mes, 10 GB por base
+y límites diarios mucho mayores), que es más sencillo.
+
+**Cómo sobreviven otras apps de lecturas** (búsqueda del 23-12-2026; lo que no es de fuente oficial, marcado):
+- **The StoryGraph:** gratis con una suscripción opcional, *Plus* (4,99 $/mes o 49,99 $/año en la App Store de EE. UU.):
+  estadísticas avanzadas, más recomendaciones, votar el plan de trabajo y soporte prioritario. Su fundadora eligió
+  suscripciones y no anuncios para no depender de anunciantes, y en su boletín cuenta que muchos pagan sobre todo «para
+  apoyar». Que no tiene financiación externa lo dice un blog de terceros.
+- **Hardcover:** gratis, con una suscripción opcional de *Supporter* (4,99 $/mes o 49,99 $/año en EE. UU.; 5,99 €/59,99 €
+  en Europa). Que el equipo es pequeño y sin capital riesgo lo dice un blog de terceros.
+- **BookWyrm:** software libre y federado. Cada servidor lo mantiene su comunidad con donaciones (Patreon, Open
+  Collective); sin anuncios ni inversores.
+- De Literal y Oku no encontré información fiable.
+
+Tienen red social, recomendaciones y catálogo propio en sus servidores, y eso cuesta mucho más. Incipit guarda los datos
+en el dispositivo y el servidor solo sincroniza, así que el coste se queda cerca de cero mientras sea pequeña. Si
+creciera, las salidas habituales son una suscripción o un botón de apoyo voluntario. Es una decisión de producto, sin
+tomar.

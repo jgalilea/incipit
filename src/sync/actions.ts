@@ -8,7 +8,7 @@ import { startLinked, stopLinked } from './engine'
 import { isCode, isKey, normalize } from './key'
 import { syncLog } from './log'
 import type { AccountInfo } from './protocol'
-import { loadSyncState, saveSyncState } from './state'
+import { limitResetTime, loadSyncState, saveSyncState } from './state'
 
 export { SyncApiError }
 
@@ -150,7 +150,13 @@ export function errorText(e: unknown): string {
     case 'unauthorized':
       return 'Este dispositivo ya no está vinculado.'
     case 'quota':
-      return 'La biblioteca ha llegado al límite de espacio del servidor.'
+      return 'Tu biblioteca ha llegado al límite por cuenta (20 MB o 20.000 registros).'
+    case 'dailyLimit':
+      return `El servidor gratuito de Incipit ha llegado a su límite de hoy. Inténtalo a partir de las ${limitResetTime()}.`
+    case 'serverFull':
+      return 'El servidor de Incipit está lleno y no admite más datos por ahora. Tus libros siguen en este dispositivo.'
+    case 'busy':
+      return 'El servidor está ocupado. Inténtalo de nuevo en unos segundos.'
     default:
       return 'Algo ha fallado en el servidor. Inténtalo de nuevo en un rato.'
   }

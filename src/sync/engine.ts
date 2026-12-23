@@ -20,7 +20,7 @@ import { clocksOf, mergeRecords, sameRecord, type Clocks, type SyncRecord } from
 import { normalizeBooks } from './normalize'
 import { LIMITS, type RecordKind, type WireRecord } from './protocol'
 import { syncLog } from './log'
-import { getSyncStatus, loadSyncState, resetSyncState, saveSyncState, setSyncStatus, type SyncProgress, type SyncState } from './state'
+import { getSyncStatus, loadSyncState, nextLimitReset, resetSyncState, saveSyncState, setSyncStatus, type SyncProgress, type SyncState } from './state'
 
 /** Un registro sincronizable tal como está en IndexedDB (con su marca de pendiente). */
 type Row = SyncRecord & { dirty?: 0 | 1 }
@@ -34,11 +34,12 @@ const KINDS: RecordKind[] = ['settings', 'book', 'reading']
 
 /**
  * Bytes por subida. El Worker tiene 10 ms de CPU por petición en el plan
- * gratuito: medido con la biblioteca real (23-12-2026), subir 200 KB nuevos
- * cuesta ~7,5 ms y fundir 200 libros que cambiaron en los dos lados, ~15 ms.
- * Con 100 KB (unos 70 libros) se queda en ~4 y ~7 ms.
+ * gratuito: medido con la biblioteca real (23-12-2026), fundir 200 libros que
+ * cambiaron en los dos lados costaba ~15 ms. Con 64 KB (unos 45 libros) el peor
+ * caso se queda en ~3,5 ms; el servidor admite hasta `LIMITS.requestBytes` (96 KB,
+ * ~5 ms en el peor caso, worker/cpu.test.ts) y lo que pase recibe `tooLarge`.
  */
-const PUSH_BYTES = 100_000
+const PUSH_BYTES = 64_000
 /** Si el servidor falla con un lote (por ejemplo, por pasarse de CPU), se parte hasta este mínimo antes de rendirse. */
 const MIN_BATCH = 10
 /** Vueltas como mucho en una sincronización (500 registros por bajada: 50.000 registros). */
@@ -291,7 +292,13 @@ async function handleError(e: unknown, lastSync?: number): Promise<void> {
   }
   const offline = code === 'network' || (typeof navigator !== 'undefined' && navigator.onLine === false)
   setSyncStatus({ phase: offline ? 'offline' : 'error', error: code, lastSync })
-  if (code === 'quota') return
+  // Sin espacio (en la cuenta o en el servidor): reintentar no sirve; se vuelve a probar al abrir la app o a mano.
+  if (code === 'quota' || code === 'serverFull') return
+  // Límite diario del plan gratuito: hasta que se reinicie (00:00 UTC), con unos minutos al azar
+  // para que no vuelvan todos los dispositivos a la vez.
+  if (code === 'dailyLimit') return scheduleSync(nextLimitReset() - Date.now() + 60_000 + Math.random() * 240_000)
+  // Nuestro límite de peticiones por minuto.
+  if (code === 'tooMany') return scheduleSync(60_000)
   const wait = BACKOFF[Math.min(failures, BACKOFF.length - 1)]!
   failures++
   scheduleSync(wait)

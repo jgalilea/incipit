@@ -405,6 +405,37 @@ describe('motor de sincronización', () => {
     expect(await tableta.db.books.count()).toBe(60)
   })
 
+  it('límite diario del servidor: lo dice y no reintenta hasta que se reinicia (00:00 UTC)', async () => {
+    const movil = await device('movil')
+    const b = await movil.repo.addBook({ title: 'Dune', authors: ['Frank Herbert'], source: 'manual' }, 'toRead', TODAY)
+    await activate(movil)
+    await movil.repo.updateBook(b.id, { rating: 9 })
+    // Lo que responde el Worker cuando D1 se queda sin cuota del día.
+    let calls = 0
+    const realFetch = globalThis.fetch
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/sync') return realFetch(input, init)
+      calls++
+      return new Response(JSON.stringify({ error: 'dailyLimit' }), { status: 503 })
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      current = movil
+      await movil.engine.syncNow()
+      expect(movil.state.getSyncStatus()).toMatchObject({ phase: 'error', error: 'dailyLimit' })
+      // El cambio sigue pendiente en el dispositivo.
+      expect((await movil.db.books.get(b.id))!.dirty).toBe(1)
+      // Ningún reintento en la hora siguiente (la medianoche UTC queda más lejos o justo después).
+      const reset = movil.state.nextLimitReset()
+      const before = calls
+      await vi.advanceTimersByTimeAsync(Math.min(3_600_000, reset - Date.now() - 1000))
+      expect(calls).toBe(before)
+    } finally {
+      vi.useRealTimers()
+      current = null
+    }
+  })
+
   it('sin vincular no hace ninguna petición', async () => {
     const movil = await device('movil')
     const spy = vi.fn(fakeFetch)
