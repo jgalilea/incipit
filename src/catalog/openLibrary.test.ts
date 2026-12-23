@@ -109,6 +109,8 @@ describe('huecos por sitio: lo de fondo deja sitio a lo que pide el usuario', ()
 
   it('con la cola usando Wikidata, una búsqueda entra sin esperar a que acabe', async () => {
     resetSlots()
+    // Reloj simulado: lo de fondo con Wikidata espera 3 s entre consultas (vi.waitFor adelanta el reloj).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const wd = slowWikidata()
     // La cola de fondo pide 6 cosas a la vez: solo 1 va a la vez (Wikidata admite 2 y uno queda libre).
     const background = Array.from({ length: 6 }, (_, i) => olJson(WD(i), { background: true }))
@@ -128,8 +130,11 @@ describe('huecos por sitio: lo de fondo deja sitio a lo que pide el usuario', ()
     await wd.answer(0)
     await wd.answer(0)
     await Promise.all([s2, s3])
-    // Lo de fondo sigue después, de uno en uno.
-    for (let i = 0; i < 5; i++) await wd.answer(0)
+    // Lo de fondo sigue después, de uno en uno y con 3 s entre consultas.
+    for (let i = 0; i < 5; i++) {
+      await vi.advanceTimersByTimeAsync(3_000)
+      await wd.answer(0)
+    }
     await Promise.all(background)
   })
 
@@ -179,5 +184,31 @@ describe('un rechazo que el navegador no deja ver (403 o 429 sin CORS: «Failed 
     await vi.advanceTimersByTimeAsync(15_000)
     expect(await bg).toBeInstanceOf(CatalogError)
     expect(calls).toBe(3)
+  })
+})
+
+describe('lo de fondo con Wikidata: como mucho una consulta cada 3 s', () => {
+  it('espaciadas aunque Wikidata responda al momento; lo del usuario no espera', async () => {
+    resetSlots()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const at: number[] = []
+    vi.stubGlobal('fetch', async (url: string) => (at.push(Date.now()), Response.json({ ok: url })))
+    const t0 = Date.now()
+    const bg = [1, 2, 3].map((n) => olJson(`https://query.wikidata.org/sparql?format=json&query=${n}`, { background: true }))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(at).toHaveLength(1)
+    // Lo del usuario entra ya.
+    expect(await olJson('https://query.wikidata.org/sparql?format=json&query=u')).toEqual({ ok: expect.any(String) })
+    expect(at).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(6_500)
+    await Promise.all(bg)
+    const background = [at[0]!, ...at.slice(2)].map((t) => t - t0)
+    expect(background[1]! - background[0]!).toBeGreaterThanOrEqual(3000)
+    expect(background[2]! - background[1]!).toBeGreaterThanOrEqual(3000)
+    // Open Library no tiene esa pausa.
+    const ol = [1, 2].map((n) => olJson(`/works/OL${n}W.json`, { background: true }))
+    await vi.advanceTimersByTimeAsync(50)
+    await Promise.all(ol)
+    expect(at).toHaveLength(6)
   })
 })

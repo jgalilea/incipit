@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/db'
-import { authorCountries, findWikidata, pickSeries, resetWikidataRoute, seriesByTitle, seriesForWorks, seriesMembers, wikipediaSummary } from './wikidata'
+import { authorCountries, findWikidata, pickSeries, resetWikidataRoute, seriesByTitle, seriesForWorks, seriesMembers, wikidataForWorks, wikipediaSummary } from './wikidata'
 import { resetSlots } from './openLibrary'
 
 type Row = Record<string, { value: string } | undefined>
@@ -339,5 +339,37 @@ describe('plan B: si Wikidata rechaza al navegador, a través del servidor de In
     const n = viaServer.length
     await findWikidata('OL1W', [], ['Dune'])
     expect(viaServer).toHaveLength(n)
+  })
+})
+
+describe('varias obras a la vez (completar la biblioteca de 20 en 20)', () => {
+  it('una sola consulta; cada fila a su obra; si una obra está en dos elementos, solo el primero', async () => {
+    const { fetch, queries } = serve(() => [
+      { olid: v('OL1W'), w: q('Q1'), es: v('El imperio final'), s: q('Q10'), ses: v('Nacidos de la bruma'), n: v('1'), a: q('Q100'), born: v('Estados Unidos') },
+      { olid: v('OL2W'), w: q('Q2'), es: v('Nada'), a: q('Q200'), born: v('España') },
+      { olid: v('OL2W'), w: q('Q99'), es: v('Otra cosa'), a: q('Q201'), born: v('Francia') },
+    ])
+    const map = await wikidataForWorks(['OL1W', 'OL2W', 'OL3W', 'OL1W', 'mal" } ?x {'])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(queries[0]).toContain('"OL1W" "OL2W" "OL3W"')
+    expect(queries[0]).not.toContain('?x {')
+    expect(map.get('OL1W')).toMatchObject({ item: 'Q1', titleEs: 'El imperio final', series: { name: 'Nacidos de la bruma', index: '1' }, countries: ['Estados Unidos'] })
+    expect(map.get('OL2W')).toMatchObject({ item: 'Q2', titleEs: 'Nada', countries: ['España'] })
+    expect(map.has('OL3W')).toBe(false)
+  })
+
+  it('como mucho 20 por consulta; sin ids válidos, no pregunta', async () => {
+    const { fetch, queries } = serve(() => [])
+    await wikidataForWorks(Array.from({ length: 30 }, (_, i) => `OL${i + 1}W`))
+    expect(queries[0]!.match(/"OL\d+W"/g)).toHaveLength(20)
+    await wikidataForWorks(['nada'])
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('sin enlace directo ya sabido: solo busca por autor y título (sin la consulta del enlace)', async () => {
+    const { queries } = serve((query) => (query.includes('wdt:P50 ?a') && query.includes('rdfs:label ?l') ? [{ w: q('Q7'), l: v('Dune') }] : []))
+    await findWikidata('OL1W', ['Q5'], ['Dune'], {}, true)
+    expect(queries.some((x) => x.includes('wdt:P648 "OL1W"'))).toBe(false)
+    expect(queries).toHaveLength(2)
   })
 })

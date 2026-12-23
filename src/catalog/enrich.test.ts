@@ -66,13 +66,14 @@ describe('la obra en Wikidata', () => {
       ['Q370827'],
       ['El imperio final', 'The Final Empire'],
       expect.objectContaining({ persist: true }),
+      false,
     )
   })
 
   it('un autor que falla no impide buscar la obra', async () => {
     author.mockRejectedValue(new Error('500'))
     await wikidataForWork('OL1W', [])
-    expect(wd).toHaveBeenCalledWith('OL1W', [], ['The Final Empire'], expect.anything())
+    expect(wd).toHaveBeenCalledWith('OL1W', [], ['The Final Empire'], expect.anything(), false)
   })
 })
 
@@ -235,5 +236,17 @@ describe('autores en otro alfabeto', () => {
     author.mockResolvedValue({ name: 'Фёдор Достоевский' })
     const { patch } = await enrichment(book({ authors: ['Фёдор Достоевский'] }))
     expect(patch.authors).toBeUndefined()
+  })
+})
+
+describe('con lo ya traído de Wikidata para varias obras (la cola)', () => {
+  it('si la obra está, no se vuelve a preguntar; si no, solo por autor y título', async () => {
+    const known = new Map([['OL1W', info({ series: { item: 'Q1', name: 'Nacidos de la bruma', spanish: true, index: '1' } })]])
+    const { patch } = await enrichment(book(), {}, known)
+    expect(patch).toMatchObject({ series: 'Nacidos de la bruma', seriesIndex: '1' })
+    expect(wd).not.toHaveBeenCalled()
+    await enrichment(book({ workId: 'OL2W' }), {}, known)
+    expect(wd).toHaveBeenCalledTimes(1)
+    expect(wd.mock.calls[0]![4]).toBe(true)
   })
 })

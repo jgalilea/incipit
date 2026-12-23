@@ -215,13 +215,15 @@ export async function findWikidata(
   authorQids: string[],
   titles: string[],
   opts: FetchOptions = {},
+  /** Ya se sabe que no tiene enlace directo (se preguntó con otras en wikidataForWorks): solo por autor y título. */
+  notLinked = false,
 ): Promise<WikidataInfo | null> {
   const o: FetchOptions = { persist: true, retries: 2, ...opts }
   // Ids comprobados antes de meterlos en la consulta: los de autor vienen de Open Library (editable
   // por cualquiera) y un valor preparado podría cambiar la consulta y meter datos falsos.
   if (!/^OL\d+W$/.test(workId)) return null
   authorQids = authorQids.filter((q) => /^Q\d+$/.test(q))
-  let item = qid((await ask({ kind: 'workByOl', workId }, o))[0]?.w?.value)
+  let item = notLinked ? undefined : qid((await ask({ kind: 'workByOl', workId }, o))[0]?.w?.value)
   if (!item && authorQids.length) {
     const wanted = new Set(titles.map(normalize).filter(Boolean))
     const rows = await ask({ kind: 'worksOfAuthors', authors: authorQids.slice(0, 10) }, o)
@@ -229,6 +231,33 @@ export async function findWikidata(
   }
   if (!item || !/^Q\d+$/.test(item)) return null
   return parseDetails(await ask({ kind: 'details', item }, o))
+}
+
+/**
+ * Lo de findWikidata para varias obras a la vez, por su enlace directo (P648): completar la
+ * biblioteca pregunta así, de 20 en 20, en vez de dos o tres consultas por libro (para no
+ * saturar Wikidata, que llegó a bloquear el Brave del usuario el 23-12-2026). Las que no salen
+ * no tienen enlace: se buscan después por autor y título, una a una.
+ */
+export const WORKS_PER_QUERY = 20
+
+export async function wikidataForWorks(workIds: string[], opts: FetchOptions = {}): Promise<Map<string, WikidataInfo>> {
+  const ids = [...new Set(workIds.filter((id) => /^OL\d+W$/.test(id)))].slice(0, WORKS_PER_QUERY)
+  const out = new Map<string, WikidataInfo>()
+  if (!ids.length) return out
+  const rows = await ask({ kind: 'detailsForWorks', works: ids }, opts)
+  const byWork = new Map<string, Binding[]>()
+  for (const r of rows) {
+    const id = r.olid?.value
+    if (id) byWork.set(id, [...(byWork.get(id) ?? []), r])
+  }
+  for (const [id, list] of byWork) {
+    // Si la obra de Open Library está en dos elementos de Wikidata, solo el primero (no se mezclan).
+    const first = list[0]!.w?.value
+    const info = parseDetails(list.filter((r) => r.w?.value === first))
+    if (info) out.set(id, info)
+  }
+  return out
 }
 
 /** Resumen del artículo de la Wikipedia en español (su primer apartado). */

@@ -54,10 +54,12 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   })
 
 /** Los únicos sitios a los que se pide nada (los mismos que permite la CSP). */
-const HOSTS: Record<string, { name: string; max: number }> = {
+const HOSTS: Record<string, { name: string; max: number; backgroundGap?: number }> = {
   'openlibrary.org': { name: 'Open Library', max: 4 },
   'covers.openlibrary.org': { name: 'Open Library', max: 4 },
-  'query.wikidata.org': { name: 'Wikidata', max: 2 },
+  // Lo de fondo, como mucho una consulta cada 3 s: Wikimedia llegó a bloquear el Brave del usuario
+  // por «tráfico automático» (23-12-2026) y pidió limitarlo al máximo (24-12-2026).
+  'query.wikidata.org': { name: 'Wikidata', max: 2, backgroundGap: 3000 },
   'es.wikipedia.org': { name: 'Wikipedia', max: 2 },
   'catalogo.bne.es': { name: 'la BNE', max: 2 },
 }
@@ -75,6 +77,8 @@ const running = new Map<string, number>()
 const waiting = new Map<string, { background: boolean; go: () => void }[]>()
 /** Hasta cuándo no se manda nada de fondo a un sitio (lo pidió con un 429). */
 const cooldown = new Map<string, number>()
+/** Cuándo salió la última petición de fondo a cada sitio (para el hueco mínimo entre ellas). */
+const lastBackground = new Map<string, number>()
 
 const limitFor = (host: string, background: boolean) => {
   const max = HOSTS[host]?.max ?? 2
@@ -83,11 +87,13 @@ const limitFor = (host: string, background: boolean) => {
 
 async function slot(host: string, background = false, signal?: AbortSignal): Promise<() => void> {
   for (;;) {
-    const pause = background ? (cooldown.get(host) ?? 0) - Date.now() : 0
+    const gap = background ? (lastBackground.get(host) ?? 0) + (HOSTS[host]?.backgroundGap ?? 0) : 0
+    const pause = background ? Math.max(cooldown.get(host) ?? 0, gap) - Date.now() : 0
     if (pause > 0) await sleep(pause, signal)
     else if ((running.get(host) ?? 0) < limitFor(host, background)) break
     else await new Promise<void>((go) => waiting.set(host, [...(waiting.get(host) ?? []), { background, go }]))
   }
+  if (background) lastBackground.set(host, Date.now())
   running.set(host, (running.get(host) ?? 0) + 1)
   let released = false
   return () => {
@@ -107,6 +113,7 @@ export function resetSlots(): void {
   running.clear()
   waiting.clear()
   cooldown.clear()
+  lastBackground.clear()
 }
 
 /** Dirección completa y comprobada: solo https y solo los sitios de la lista (nada armado con datos externos raros). */

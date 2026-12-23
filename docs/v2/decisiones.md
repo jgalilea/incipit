@@ -182,6 +182,15 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
   intermediario abierto: recibe el tipo de consulta y sus datos y la arma con las mismas funciones que la app
   (`src/catalog/sparql.ts`), con 60 consultas por minuto y por IP, se presenta con el contacto de la app en el
   User-Agent y no guarda ni registra lo consultado (lo dice la página de privacidad).
+- **Wikidata, lo menos posible** (pedido por el usuario el 24-12-2026: «trata de limitar esto al máximo; si es necesario,
+  pon un mensaje en la app mientras se usa Wikidata y va lenta»):
+  - Completar la biblioteca pregunta de 20 en 20 libros con una sola consulta (los que Wikidata enlaza con Open Library);
+    solo los demás, uno a uno por autor y título. Un libro detrás de otro, como mucho una consulta de fondo cada 3 s, y si
+    Wikidata no responde la pasada se para. Una biblioteca de 300 libros: unas 125 consultas en unos 7 minutos (antes,
+    unas 650, varias por segundo).
+  - Buscar pide las sagas 0,8 s después de los resultados, y no las pide si se sigue escribiendo.
+  - Avisos: en la Biblioteca, «Completando N libros con Wikidata… Va despacio a propósito» (desde 5 libros); en Buscar,
+    «Buscando las sagas en Wikidata, que va lenta…» si tardan más de 3 s.
 - **Nombres de autor en alfabeto latino, sin traducirlos** (decidido con el usuario el 23-12-2026: «quiero romanizar los
   nombres pero no traducirlos al español; Leo Tolstoy se quedaría así»). Open Library da a muchos autores en su alfabeto
   («Лев Толстой», «村上春樹»): se cambian por su nombre de Wikidata multilingüe o en inglés («Leo Tolstoy», «Haruki

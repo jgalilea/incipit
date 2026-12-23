@@ -27,6 +27,8 @@ export type SparqlRequest =
   | { kind: 'worksOfAuthors'; authors: string[] }
   /** Saga, título en español, artículo de la Wikipedia y país de los autores de una obra. */
   | { kind: 'details'; item: string }
+  /** Lo mismo para varias obras de Open Library a la vez, por su enlace (completar la biblioteca de 20 en 20). */
+  | { kind: 'detailsForWorks'; works: string[] }
   /** La saga de varias obras de Open Library a la vez (la lista de Buscar). */
   | { kind: 'seriesForWorks'; works: string[] }
   /** La saga por título y autor, para las obras sin enlace. */
@@ -37,7 +39,7 @@ export type SparqlRequest =
   | { kind: 'authorNames'; authors: string[] }
 
 /** Topes por consulta (los de la app, con margen). */
-export const SPARQL_LIMITS = { ids: 60, pairs: 30, text: 300 }
+export const SPARQL_LIMITS = { ids: 60, pairs: 30, text: 300, details: 25 }
 
 const isQid = (v: unknown): v is string => typeof v === 'string' && /^Q\d{1,12}$/.test(v)
 const isOlWork = (v: unknown): v is string => typeof v === 'string' && /^OL\d{1,12}W$/.test(v)
@@ -63,9 +65,7 @@ const SERIES_LABELS = `OPTIONAL { ?s rdfs:label ?ses FILTER(lang(?ses) = "es") }
  * desaparecidos (P576): antes se sumaban todas las nacionalidades, y un autor irlandés daba
  * cinco «países» (Estado Libre Irlandés, Reino Unido de Gran Bretaña e Irlanda…).
  */
-const DETAILS = (item: string) => `SELECT ?w ?es ?s ?ses ?smul ?sen ?n ?wiki ?a ?born ?citizen WHERE {
-  VALUES ?w { wd:${item} }
-  OPTIONAL { ?w rdfs:label ?es FILTER(lang(?es) = "es") }
+const DETAILS_BODY = `OPTIONAL { ?w rdfs:label ?es FILTER(lang(?es) = "es") }
   OPTIONAL { ?w p:P179 ?st . ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
              ${SERIES_LABELS} }
   OPTIONAL { ?wiki schema:about ?w ; schema:isPartOf <https://es.wikipedia.org/> }
@@ -73,7 +73,16 @@ const DETAILS = (item: string) => `SELECT ?w ?es ?s ?ses ?smul ?sen ?n ?wiki ?a 
     OPTIONAL { ?a wdt:P19 ?place . ?place wdt:P17 ?bc . FILTER NOT EXISTS { ?bc wdt:P576 [] }
                ?bc rdfs:label ?born FILTER(lang(?born) = "es") }
     OPTIONAL { ?a wdt:P27 ?cc . FILTER NOT EXISTS { ?cc wdt:P576 [] }
-               ?cc rdfs:label ?citizen FILTER(lang(?citizen) = "es") } }
+               ?cc rdfs:label ?citizen FILTER(lang(?citizen) = "es") } }`
+const DETAILS = (item: string) => `SELECT ?w ?es ?s ?ses ?smul ?sen ?n ?wiki ?a ?born ?citizen WHERE {
+  VALUES ?w { wd:${item} }
+  ${DETAILS_BODY}
+}`
+/** Por varias obras de Open Library: la misma consulta, con ?olid para saber de cuál es cada fila. */
+const DETAILS_FOR_WORKS = (works: string[]) => `SELECT ?olid ?w ?es ?s ?ses ?smul ?sen ?n ?wiki ?a ?born ?citizen WHERE {
+  VALUES ?olid { ${works.map((id) => `"${id}"`).join(' ')} }
+  ?w wdt:P648 ?olid .
+  ${DETAILS_BODY}
 }`
 
 /** La consulta de una petición, o null si algún dato no vale. */
@@ -92,6 +101,10 @@ export function buildSparql(req: unknown): string | null {
     }
     case 'details':
       return isQid(r.item) ? DETAILS(r.item) : null
+    case 'detailsForWorks': {
+      const works = list(r.works, isOlWork, SPARQL_LIMITS.details)
+      return works ? DETAILS_FOR_WORKS(works) : null
+    }
     case 'seriesForWorks': {
       const works = list(r.works, isOlWork)
       return works

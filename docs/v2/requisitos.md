@@ -162,6 +162,11 @@ Además:
 - «Ahora me sale el mensaje de que Wikidata no funciona.» **«Implementa el plan B.»** «Explícame mejor el motivo del
   bloqueo, qué lo causa, si hemos implementado algo para que no pase y si es posible que vuelva a pasar.»
 
+## Ronda 14 — Limitar Wikidata (24-12-2026)
+
+- «Sí, trata de limitar esto al máximo. Si es necesario, pon un mensaje en la app mientras se usa Wikidata y va lenta.»
+- «¿Se quitará el bloqueo?»
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

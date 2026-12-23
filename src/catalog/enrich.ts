@@ -20,7 +20,7 @@ import { latinAuthorsOfWork, romanizeWith } from './authors'
 import { isLatinName } from '../lib/names'
 
 /** La obra en Wikidata a partir de la de Open Library (con sus autores). */
-export async function wikidataForWork(workId: string, titles: string[], opts: FetchOptions = {}): Promise<WikidataInfo | null> {
+export async function wikidataForWork(workId: string, titles: string[], opts: FetchOptions = {}, notLinked = false): Promise<WikidataInfo | null> {
   const o = { persist: true, ...opts }
   const work = await getWork(workId, o)
   const keys = (work?.authors ?? [])
@@ -29,13 +29,17 @@ export async function wikidataForWork(workId: string, titles: string[], opts: Fe
     .slice(0, 3)
   const authors = await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null)))
   const qids = authors.map((a) => a?.remote_ids?.wikidata).filter((q): q is string => !!q)
-  return findWikidata(workId, qids, [...titles, work?.title ?? ''], o)
+  // Sin enlace directo y sin ids de sus autores, no hay forma de encontrarla: ni se pregunta.
+  if (notLinked && !qids.length) return null
+  return findWikidata(workId, qids, [...titles, work?.title ?? ''], o, notLinked)
 }
 
 /** Los cambios que aportan las fuentes a un libro (sin escribir nada). */
 export async function enrichment(
   book: Book,
   opts: FetchOptions = {},
+  /** Lo que ya se trajo de Wikidata para varias obras a la vez (la cola, de 20 en 20): sin volver a preguntar. */
+  known?: Map<string, WikidataInfo>,
 ): Promise<{ patch: Partial<Book>; wd: WikidataInfo | null; failed: boolean }> {
   const titles = [book.title, book.match?.sourceTitle ? splitTitle(book.match.sourceTitle).title : ''].filter(Boolean)
   // Un fallo de red no es «no está»: se marca para volver a intentarlo otro día.
@@ -47,7 +51,12 @@ export async function enrichment(
     })
   const foreign = !!book.workId && book.authors.some((a) => !isLatinName(a))
   const [wd, bne, workAuthors] = await Promise.all([
-    book.workId ? soft(wikidataForWork(book.workId, titles, opts)) : null,
+    !book.workId
+      ? null
+      : known?.has(book.workId)
+        ? known.get(book.workId)!
+        : // Si ya se preguntó por ella con las demás y no salió, no tiene enlace directo: solo por autor y título.
+          soft(wikidataForWork(book.workId, titles, opts, !!known)),
     book.isbn && isSpanishIsbn(book.isbn) ? soft(bneByIsbn(book.isbn, opts)) : null,
     // Autores en otro alfabeto («Фёдор Достоевский»): se romanizan con los de su obra.
     foreign ? soft(latinAuthorsOfWork(book.workId!, opts)) : null,
@@ -86,10 +95,10 @@ export async function enrichment(
 }
 
 /** Completa un libro y lo guarda. Devuelve si cambió algo. */
-export async function enrichBook(bookId: string, opts: FetchOptions = {}): Promise<boolean> {
+export async function enrichBook(bookId: string, opts: FetchOptions = {}, known?: Map<string, WikidataInfo>): Promise<boolean> {
   const book = await db.books.get(bookId)
   if (!book || book.deleted) return false
-  const { patch, wd, failed } = await enrichment(book, opts)
+  const { patch, wd, failed } = await enrichment(book, opts, known)
   if (wd && book.workId) {
     const work =
       (await db.works.get(book.workId)) ??

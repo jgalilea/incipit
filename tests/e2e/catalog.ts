@@ -344,6 +344,21 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
   return log
 }
 
+/** La fila de detalles de una obra (saga, título, Wikipedia, país del autor). */
+function detailsRow(d: (typeof WIKIDATA)[string]): Record<string, { value: string }> {
+  const ent = (id: string) => ({ value: `http://www.wikidata.org/entity/${id}` })
+  const row: Record<string, { value: string }> = { w: ent(d.item), a: ent(`A${d.item}`), born: { value: d.country } }
+  if (d.es) row.es = { value: d.es }
+  if (d.wiki) row.wiki = { value: `https://es.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g, '_'))}` }
+  if (d.series)
+    Object.assign(row, {
+      s: ent(d.series.item ?? `S${d.item}`),
+      [d.series.es ? 'ses' : 'sen']: { value: d.series.name },
+      ...(d.series.n ? { n: { value: d.series.n } } : {}),
+    })
+  return row
+}
+
 /** Lo que respondería Wikidata a una consulta (con los datos de arriba). */
 function wikidataAnswer(q: string): { results: { bindings: unknown[] } } {
   const ent = (id: string) => ({ value: `http://www.wikidata.org/entity/${id}` })
@@ -384,6 +399,11 @@ function wikidataAnswer(q: string): { results: { bindings: unknown[] } } {
     const bindings = ids.filter((id) => AUTHOR_NAMES[id]).map((id) => ({ olid: { value: id }, en: { value: AUTHOR_NAMES[id]! } }))
     return { results: { bindings } }
   }
+  // Lo de una obra para varias a la vez (la cola de completar, de 20 en 20).
+  if (q.includes('?w wdt:P648 ?olid .') && q.includes('schema:about')) {
+    const ids = [...q.matchAll(/"(OL\d+W)"/g)].map((m) => m[1]!)
+    return { results: { bindings: ids.filter((id) => WIKIDATA[id]).map((id) => ({ olid: { value: id }, ...detailsRow(WIKIDATA[id]!) })) } }
+  }
   // Saga de varios resultados de Buscar a la vez.
   const many = q.match(/VALUES \?olid \{ ([^}]+) \}/)
   if (many) {
@@ -410,17 +430,7 @@ function wikidataAnswer(q: string): { results: { bindings: unknown[] } } {
   const values = q.match(/VALUES \?w \{ wd:(Q\d+) \}/)
   if (values) {
     const d = Object.values(WIKIDATA).find((x) => x.item === values[1])
-    if (!d) return { results: { bindings: [] } }
-    const row: Record<string, { value: string }> = { w: ent(d.item), a: ent(`A${d.item}`), born: { value: d.country } }
-    if (d.es) row.es = { value: d.es }
-    if (d.wiki) row.wiki = { value: `https://es.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g, '_'))}` }
-    if (d.series)
-      Object.assign(row, {
-        s: ent(d.series.item ?? `S${d.item}`),
-        [d.series.es ? 'ses' : 'sen']: { value: d.series.name },
-        ...(d.series.n ? { n: { value: d.series.n } } : {}),
-      })
-    return { results: { bindings: [row] } }
+    return { results: { bindings: d ? [detailsRow(d)] : [] } }
   }
   return { results: { bindings: [] } }
 }

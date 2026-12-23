@@ -23,6 +23,9 @@ const HIT_SORTS: SortOption<HitSort>[] = [
   { value: 'title', label: t.search.sorts.title, dir: 'asc', says: t.sortSays.alpha },
 ]
 
+/** Pausa antes de pedir las sagas a Wikidata (si se sigue escribiendo, no se piden). */
+const SERIES_DELAY = 800
+
 type State =
   { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; hits: SearchHit[]; total: number } | { kind: 'error'; offline: boolean }
 
@@ -43,6 +46,8 @@ export function Search({ initial }: { initial?: string }) {
   const [seriesLoading, setSeriesLoading] = useState(false)
   // Wikidata no respondió (lo vio el usuario el 23-12-2026: Wikimedia bloqueaba su Brave del ordenador).
   const [seriesFailed, setSeriesFailed] = useState(false)
+  // Las sagas tardan (Wikidata va lenta): se avisa con cualquier orden, no solo con «Saga».
+  const [seriesSlow, setSeriesSlow] = useState(false)
   const books = useBooks()
   const toast = useToast()
   const abort = useRef<AbortController>(undefined)
@@ -73,7 +78,14 @@ export function Search({ initial }: { initial?: string }) {
       // Un reintento como mucho: si Wikidata rechaza al navegador, insistir no sirve y lo alarga.
       setSeriesLoading(true)
       setSeriesFailed(false)
+      setSeriesSlow(false)
+      const slow = setTimeout(() => abort.current === ctrl && setSeriesSlow(true), 3000)
+      ctrl.signal.addEventListener('abort', () => clearTimeout(slow))
       void (async () => {
+        // Un momento antes de preguntar: mientras se escribe, cada búsqueda a medias no le cuesta
+        // consultas a Wikidata (si llega otra búsqueda, esta se cancela antes).
+        await new Promise((r) => setTimeout(r, SERIES_DELAY))
+        if (ctrl.signal.aborted) return
         const o = { signal: ctrl.signal, retries: 1 }
         let failed = false
         const failedAs = (e: unknown) => {
@@ -128,7 +140,12 @@ export function Search({ initial }: { initial?: string }) {
         }
       })()
         // Siempre se apaga (también si se cancela o falla), y solo si sigue siendo la búsqueda actual.
-        .finally(() => abort.current === ctrl && setSeriesLoading(false))
+        .finally(() => {
+          clearTimeout(slow)
+          if (abort.current !== ctrl) return
+          setSeriesLoading(false)
+          setSeriesSlow(false)
+        })
     } catch (e) {
       if (e instanceof CatalogError && e.kind === 'aborted') return
       setState({ kind: 'error', offline: e instanceof CatalogError && e.kind === 'offline' })
@@ -162,6 +179,7 @@ export function Search({ initial }: { initial?: string }) {
   }
   const hitSeries = seriesOfHits(hits, { ...librarySeries, ...series })
   const sort: HitSort = userSort ?? (isSeriesQuery(q, hits, hitSeries) ? 'series' : 'relevance')
+  const seriesNote = seriesLoading && (sort === 'series' || seriesSlow)
   const sorted = sortHits(hits, sort, hitSeries, Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, v.title])), reversed)
 
   const add = async (hit: SearchHit, status: Status, resolved: MatchResult | null, pinned: boolean) => {
@@ -225,18 +243,20 @@ export function Search({ initial }: { initial?: string }) {
         {state.kind === 'done' && state.hits.length === 0 && <p className="note">{t.search.none}</p>}
       </div>
 
-      {hits.length > 1 && (
+      {(hits.length > 1 || (hits.length > 0 && (seriesNote || seriesFailed))) && (
         <div className="hit-sort">
-          <SortControl
-            label={t.search.sortLabel}
-            value={sort}
-            reversed={reversed}
-            onChange={(v, r) => (setUserSort(v), setReversed(r))}
-            options={HIT_SORTS}
-          />
-          {sort === 'series' && seriesLoading && (
+          {hits.length > 1 && (
+            <SortControl
+              label={t.search.sortLabel}
+              value={sort}
+              reversed={reversed}
+              onChange={(v, r) => (setUserSort(v), setReversed(r))}
+              options={HIT_SORTS}
+            />
+          )}
+          {seriesNote && (
             <p className="note" role="status">
-              {t.search.seriesLoading}
+              {seriesSlow ? t.search.seriesSlow : t.search.seriesLoading}
             </p>
           )}
           {seriesFailed && (

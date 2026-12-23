@@ -33,7 +33,8 @@ test('con la cola de fondo atascada en Wikidata, la saga de la ficha abre la bú
   let stuck = 0
   await page.route('https://query.wikidata.org/**', async (route) => {
     const q = new URL(route.request().url()).searchParams.get('query') ?? ''
-    if (/wdt:P648 "OL\d+W"/.test(q)) {
+    // Las de completar: una obra (por enlace) o varias a la vez (de 20 en 20).
+    if (/wdt:P648 "OL\d+W"|\?w wdt:P648 \?olid \./.test(q)) {
       stuck++
       await new Promise((r) => setTimeout(r, 25_000))
     }
@@ -158,4 +159,31 @@ test('si Wikidata tampoco responde al servidor: lo dice, no insiste y la saga de
   // Sin insistir: dos consultas (por enlace y por título), cada una directa una vez y por el servidor otra.
   await page.waitForTimeout(3000)
   expect(requests).toBeLessThanOrEqual(4)
+})
+
+test('avisos de Wikidata lenta: la Biblioteca mientras completa libros, y Buscar si las sagas tardan', async ({ page }) => {
+  await mockOpenLibrary(page)
+  // Wikidata tarda 5 s en todo lo de completar (de 20 en 20) y en las sagas de Buscar.
+  await page.route('https://query.wikidata.org/**', async (route) => {
+    await new Promise((r) => setTimeout(r, 5_000))
+    return route.fallback()
+  })
+  const books = Array.from({ length: 10 }, (_, i) => book({ id: `p${i}`, title: `Pendiente ${i}`, workId: `OL${1000 + i}W` }))
+  await page.goto('/ajustes')
+  await page.getByLabel(/Importar copia/).setInputFiles({
+    name: 'c.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'incipit-backup', version: 2, exportedAt: '2026-12-23T10:00:00Z', books, readings: [] })),
+  })
+  await expect(page.getByRole('status')).toContainText('Copia importada')
+  await page.goto('/')
+  await expect(page.getByText(/Completando 10 libros con Wikidata/)).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText(/Va despacio a propósito, para no saturarla/)).toBeVisible()
+
+  await page.goto('/buscar?q=dune')
+  await expect(page.locator('.hits li').first()).toBeVisible()
+  // Con cualquier orden (aquí, relevancia): a los 3 s, el aviso.
+  await expect(page.getByText('Buscando las sagas en Wikidata, que va lenta…')).toBeVisible({ timeout: 6_000 })
+  await expect(page.locator('.hits li').filter({ hasText: 'Dune' }).first()).toContainText('Saga · Crónicas de Dune · 1', { timeout: 15_000 })
+  await expect(page.getByText('Buscando las sagas en Wikidata, que va lenta…')).toHaveCount(0)
 })

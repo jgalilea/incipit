@@ -66,6 +66,7 @@ export const t = {
     sliderText: (pct: number, page?: number, pages?: number) =>
       page !== undefined && pages ? `${pct} %, página ${page} de ${pages}` : `${pct} %`,
     importing: (done: number, total: number) => `Buscando tus libros en el catálogo: ${n(done)} de ${n(total)}`,
+    enriching: (left: number) => `Completando ${n(left)} libros con Wikidata (sagas, países…). Va despacio a propósito, para no saturarla.`,
   },
 
   shelf: {
@@ -178,6 +179,7 @@ export const t = {
     sortLabel: 'Ordenar resultados',
     sorts: { relevance: 'Relevancia', year: 'Año', series: 'Saga', title: 'A–Z' } as const,
     seriesLoading: 'Buscando las sagas…',
+    seriesSlow: 'Buscando las sagas en Wikidata, que va lenta…',
     seriesFailed: 'Las sagas no se pueden cargar ahora: Wikidata no responde. Las de tus libros sí se ven.',
     openBook: 'Abrir ficha',
   },
