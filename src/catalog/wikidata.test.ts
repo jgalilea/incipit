@@ -1,0 +1,265 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../db/db'
+import { authorCountries, findWikidata, pickSeries, seriesByTitle, seriesForWorks, seriesMembers, wikipediaSummary } from './wikidata'
+
+type Row = Record<string, { value: string } | undefined>
+const v = (value: string) => ({ value })
+const q = (id: string) => v(`http://www.wikidata.org/entity/${id}`)
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+const bindings = (rows: Row[]) => json({ results: { bindings: rows } })
+
+/** Simula Wikidata: cada consulta recibe las filas que devuelva `answer`. Devuelve las consultas enviadas. */
+function serve(answer: (query: string) => Row[]) {
+  const queries: string[] = []
+  const urls: URL[] = []
+  const fetch = vi.fn(async (input: string) => {
+    const url = new URL(input)
+    urls.push(url)
+    const query = url.searchParams.get('query') ?? ''
+    queries.push(query)
+    return bindings(answer(query))
+  })
+  vi.stubGlobal('fetch', fetch)
+  return { fetch, queries, urls }
+}
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('elegir saga', () => {
+  it('sin sagas, undefined', () => {
+    expect(pickSeries([])).toBeUndefined()
+  })
+
+  it('con número gana a sin número; en español, a en inglés', () => {
+    expect(
+      pickSeries([
+        { item: 'Q1', name: 'Mistborn', spanish: true },
+        { item: 'Q2', name: 'Mistborn', spanish: false, index: '1' },
+      ])?.item,
+    ).toBe('Q2')
+    expect(
+      pickSeries([
+        { item: 'Q1', name: 'Mistborn', spanish: false, index: '1' },
+        { item: 'Q2', name: 'Nacidos de la bruma', spanish: true, index: '1' },
+      ])?.item,
+    ).toBe('Q2')
+  })
+
+  it('no reordena la lista que recibe', () => {
+    const list = [
+      { item: 'Q1', name: 'Cosmere', spanish: false },
+      { item: 'Q2', name: 'Nacidos de la bruma', spanish: true, index: '1' },
+    ]
+    pickSeries(list)
+    expect(list[0]!.item).toBe('Q1')
+  })
+})
+
+describe('países de los autores', () => {
+  it('ignora las filas sin autor y, con varios lugares de nacimiento, elige uno estable (orden alfabético)', () => {
+    const rows = [{ born: v('Francia') }, { a: q('Q1'), born: v('Rusia') }, { a: q('Q1'), born: v('Bielorrusia') }]
+    expect(authorCountries(rows)).toEqual(['Bielorrusia'])
+  })
+
+  it('sin filas, ningún país', () => {
+    expect(authorCountries([])).toEqual([])
+  })
+})
+
+describe('la obra en Wikidata', () => {
+  it('con un id de obra con forma rara no pregunta nada', async () => {
+    const { fetch } = serve(() => [])
+    expect(await findWikidata('OL1W" } . ?x ?y ?z . #', ['Q1'], ['Dune'])).toBeNull()
+    expect(await findWikidata('OL1M', [], [])).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('por su id de Open Library: pide los detalles y los junta', async () => {
+    const { queries, urls } = serve((query) =>
+      query.includes('wdt:P648')
+        ? [{ w: q('Q2778373') }]
+        : [
+            {
+              w: q('Q2778373'),
+              es: v('El imperio final'),
+              s: q('Q268100'),
+              ses: v('Nacidos de la bruma'),
+              n: v('1'),
+              wiki: v('https://es.wikipedia.org/wiki/El_imperio_final_%28novela%29'),
+              a: q('Q370827'),
+              born: v('Estados Unidos'),
+            },
+          ],
+    )
+    const info = await findWikidata('OL1W', [], ['El imperio final'])
+    expect(info).toEqual({
+      item: 'Q2778373',
+      titleEs: 'El imperio final',
+      series: { item: 'Q268100', name: 'Nacidos de la bruma', spanish: true, index: '1' },
+      countries: ['Estados Unidos'],
+      wikipediaEs: 'El imperio final (novela)',
+    })
+    expect(queries[0]).toContain('"OL1W"')
+    expect(queries[1]).toContain('wd:Q2778373')
+    // Solo se pregunta a Wikidata, y con el Accept que pide.
+    expect(urls.every((u) => u.hostname === 'query.wikidata.org')).toBe(true)
+    const init = vi.mocked(fetch).mock.calls[0]![1] as RequestInit
+    expect((init.headers as Record<string, string>).Accept).toBe('application/sparql-results+json')
+  })
+
+  it('sin enlace directo, la busca entre las obras de sus autores por el título', async () => {
+    const { queries } = serve((query) => {
+      if (query.includes('wdt:P648')) return []
+      if (query.includes('VALUES ?a'))
+        return [
+          { w: q('Q10'), l: v('The Well of Ascension') },
+          { w: q('Q11'), l: v('El Imperio Final') },
+        ]
+      return [{ w: q('Q11'), es: v('El imperio final') }]
+    })
+    const info = await findWikidata('OL1W', ['Q370827', 'Q1 } ?x ?y ?z . {', 'nada'], ['El imperio final'])
+    expect(info?.item).toBe('Q11')
+    // Los ids de autor que no tienen forma de id no llegan a la consulta.
+    expect(queries[1]).toContain('wd:Q370827')
+    expect(queries[1]).not.toContain('?x ?y ?z')
+    expect(queries[1]).not.toContain('nada')
+  })
+
+  it('sin enlace ni autores válidos, null sin más consultas', async () => {
+    const { fetch } = serve(() => [])
+    expect(await findWikidata('OL1W', ['malo'], ['Dune'])).toBeNull()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('si ningún título coincide, null', async () => {
+    serve((query) => (query.includes('VALUES ?a') ? [{ w: q('Q10'), l: v('Otro libro') }] : []))
+    expect(await findWikidata('OL1W', ['Q1'], ['El imperio final'])).toBeNull()
+  })
+
+  it('un resultado que no es un item de Wikidata no se usa', async () => {
+    const { fetch } = serve((query) => (query.includes('wdt:P648') ? [{ w: v('http://evil.example/x" } #') }] : []))
+    expect(await findWikidata('OL1W', [], [])).toBeNull()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('resumen de la Wikipedia', () => {
+  it('pide el artículo por su título (con guiones bajos) y devuelve el extracto', async () => {
+    const fetch = vi.fn(async () => json({ type: 'standard', extract: 'Novela de fantasía.' }))
+    vi.stubGlobal('fetch', fetch)
+    expect(await wikipediaSummary('El imperio final (novela)')).toBe('Novela de fantasía.')
+    const url = new URL((fetch.mock.calls[0] as unknown as [string])[0])
+    expect(url.hostname).toBe('es.wikipedia.org')
+    expect(url.pathname).toBe('/api/rest_v1/page/summary/El_imperio_final_(novela)')
+  })
+
+  it('una página de desambiguación o sin extracto no vale', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json({ type: 'disambiguation', extract: 'Puede referirse a…' })),
+    )
+    expect(await wikipediaSummary('Dune')).toBeNull()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json({ type: 'standard' })),
+    )
+    expect(await wikipediaSummary('Otra')).toBeNull()
+  })
+})
+
+describe('saga de varias obras a la vez', () => {
+  it('una sola consulta con los ids válidos; los raros no se envían', async () => {
+    const { fetch, queries } = serve(() => [
+      { olid: v('OL1W'), s: q('Q1'), sen: v('Cosmere'), n: v('1') },
+      { olid: v('OL1W'), s: q('Q2'), ses: v('Nacidos de la bruma'), n: v('1') },
+      { olid: v('OL1W'), s: q('Q2'), ses: v('Nacidos de la bruma'), n: v('1') },
+      { olid: v('OL2W'), s: q('Q3'), smul: v('Harry Potter'), n: v('2') },
+      { olid: v('OL3W'), s: q('Q4') },
+    ])
+    const map = await seriesForWorks(['OL1W', 'OL2W', 'OL3W', 'OL4W" } ?x ?y ?z {'])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(queries[0]).toContain('"OL1W" "OL2W" "OL3W"')
+    expect(queries[0]).not.toContain('?x ?y ?z')
+    expect(map.get('OL1W')).toEqual({ item: 'Q2', name: 'Nacidos de la bruma', spanish: true, index: '1' })
+    expect(map.get('OL2W')).toEqual({ item: 'Q3', name: 'Harry Potter', spanish: true, index: '2' })
+    // Una saga sin nombre en ningún idioma no sirve.
+    expect(map.has('OL3W')).toBe(false)
+  })
+
+  it('sin ids válidos, no pregunta', async () => {
+    const { fetch } = serve(() => [])
+    expect((await seriesForWorks(['nada', 'OL1M'])).size).toBe(0)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('saga por título y autor', () => {
+  it('envía el título (también en tipo oración) y el autor en minúsculas, y asigna la saga a la obra', async () => {
+    const { queries } = serve(() => [
+      { t: v('Palabras radiantes'), au: v('brandon sanderson'), s: q('Q5'), ses: v('El archivo de las tormentas'), n: v('2') },
+    ])
+    const map = await seriesByTitle([
+      { workId: 'OL1W', titles: ['Palabras Radiantes', ''], author: 'Brandon Sanderson' },
+      { workId: 'OL2W', titles: ['Sin autor'] },
+    ])
+    expect(map.get('OL1W')).toEqual({ item: 'Q5', name: 'El archivo de las tormentas', spanish: true, index: '2' })
+    expect(map.has('OL2W')).toBe(false)
+    expect(queries).toHaveLength(1)
+    expect(queries[0]).toContain('("Palabras Radiantes"@es "brandon sanderson")')
+    expect(queries[0]).toContain('("Palabras radiantes"@mul "brandon sanderson")')
+    expect(queries[0]).toContain('("Palabras radiantes"@en "brandon sanderson")')
+    // La obra sin autor no se envía.
+    expect(queries[0]).not.toContain('Sin autor')
+  })
+
+  it('las comillas de un título no rompen la consulta', async () => {
+    const { queries } = serve(() => [])
+    await seriesByTitle([{ workId: 'OL1W', titles: ['El "último" deseo'], author: 'Andrzej Sapkowski' }])
+    expect(queries[0]).toContain('"El \\"último\\" deseo"@es')
+  })
+
+  it('sin obras con autor, no pregunta', async () => {
+    const { fetch } = serve(() => [])
+    expect((await seriesByTitle([{ workId: 'OL1W', titles: ['Dune'] }])).size).toBe(0)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('muchas obras: la consulta va en trozos (no pasa de 25 pares cada una)', async () => {
+    const { fetch } = serve(() => [])
+    // «título 3» y su tipo oración «Título 3»: dos pares por obra.
+    const works = Array.from({ length: 20 }, (_, i) => ({ workId: `OL${i}W`, titles: [`título ${i}`], author: 'Autor' }))
+    await seriesByTitle(works)
+    // 20 obras × 2 pares = 40 pares → 2 consultas.
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('tomos de una saga', () => {
+  it('con un id de saga raro no pregunta', async () => {
+    const { fetch } = serve(() => [])
+    expect(await seriesMembers('Q1 } ?x ?y ?z {')).toEqual([])
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('un tomo por item, con su número, su id de Open Library y si el título es el español', async () => {
+    const { queries } = serve(() => [
+      { w: q('Q10'), olid: v('OL1W'), n: v('1'), les: v('El imperio final'), len: v('The Final Empire') },
+      { w: q('Q10'), olid: v('OL1W'), n: v('1'), len: v('The Final Empire') },
+      { w: q('Q11'), n: v('2'), len: v('The Well of Ascension') },
+      { w: q('Q12'), lmul: v('Secret History') },
+      { w: q('Q13') },
+    ])
+    expect(await seriesMembers('Q268100')).toEqual([
+      { workId: 'OL1W', title: 'El imperio final', spanish: true, index: '1' },
+      { workId: undefined, title: 'The Well of Ascension', spanish: false, index: '2' },
+      { workId: undefined, title: 'Secret History', spanish: false, index: undefined },
+    ])
+    expect(queries[0]).toContain('wd:Q268100')
+  })
+})

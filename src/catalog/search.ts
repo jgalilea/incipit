@@ -7,7 +7,7 @@ import type { Book, IsoDate, Status } from '../lib/model'
 import { applyMatch } from './apply'
 import { enrichBook } from './enrich'
 import { checkCover } from './covers'
-import { originalLanguage, pickMainEdition } from './edition'
+import { originalLanguage, pickMainEdition, writtenLanguage } from './edition'
 import type { MatchResult } from './match'
 import { getAuthor, getEditions, getWork, idOf, searchWorks, searchWorksByIds, type FetchOptions, type OLSearchDoc } from './openLibrary'
 import { cleanTitle, splitTitle } from './text'
@@ -60,7 +60,7 @@ export async function resolveWork(workId: string, language: Book['language'] = '
     .filter((n): n is string => !!n)
   const editions = await getEditions(workId, o)
   const original = originalLanguage(editions)
-  let main = await pickMainEdition(editions, language === 'original' ? (original ?? 'eng') : 'spa', checkCover)
+  let main = await pickMainEdition(editions, language === 'original' ? (writtenLanguage(editions) ?? original ?? 'eng') : 'spa', checkCover)
   let fellBackToOriginal = false
   if (!main && language === 'es' && original) {
     main = await pickMainEdition(editions, original, checkCover)

@@ -51,7 +51,8 @@ export function scoreEdition(e: OLEdition, commonTitle: string | null): Omit<Can
     score -= 5
     flags.push('autoedición')
   }
-  if (commonTitle && similarity(e.title ?? '', commonTitle) >= 0.99) score += 2
+  // Con el título limpio, como se contó al elegir el canónico (si no, «… (Spanish Edition)» no sumaba).
+  if (commonTitle && similarity(cleanTitle(e.title ?? ''), commonTitle) >= 0.99) score += 2
   if ((yearIn(e.publish_date) ?? 0) >= 2010) score += 1
   return { score, flags }
 }
@@ -116,6 +117,24 @@ export function originalLanguage(editions: OLEdition[]): LangCode | undefined {
     stats.set(lang, { n: s.n + 1, first: Math.min(s.first, year) })
   }
   return [...stats.entries()].sort((a, b) => b[1].n - a[1].n || a[1].first - b[1].first)[0]?.[0]
+}
+
+/**
+ * El idioma en que se escribió la obra: el de su primera edición (a igual año,
+ * el más repetido). A diferencia de `originalLanguage`, cuenta el español:
+ * cuando se pide «original» para «Pedro Páramo», el original es el español
+ * (antes se elegía una traducción al inglés).
+ */
+export function writtenLanguage(editions: OLEdition[]): LangCode | undefined {
+  const stats = new Map<LangCode, { n: number; first: number }>()
+  for (const e of editions) {
+    const lang = editionLanguage(e)
+    if (!lang) continue
+    const year = yearIn(e.publish_date) ?? 9999
+    const s = stats.get(lang) ?? { n: 0, first: 9999 }
+    stats.set(lang, { n: s.n + 1, first: Math.min(s.first, year) })
+  }
+  return [...stats.entries()].sort((a, b) => a[1].first - b[1].first || b[1].n - a[1].n)[0]?.[0]
 }
 
 /** De Open Library al modelo de la app. */

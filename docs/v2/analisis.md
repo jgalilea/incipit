@@ -245,3 +245,32 @@ Sin clave responde 429 (cuota a cero), igual que el 20-12-2026. **Pendiente de m
 
 - **ISBNdb:** de pago. **Hardcover:** API abierta pero centrada en libros en inglés. **Casa del Libro, Todostuslibros:** sin
   API pública. Descartadas por ahora.
+
+
+## 10. Auditoría de código, seguridad y rendimiento (23-12-2026)
+
+Revisión de todo `src/` (con un subagente de solo lectura) más mediciones propias. Sin XSS (el Markdown se convierte en
+elementos de React; no hay `innerHTML`), sin datos personales hacia fuera (solo título, autor, ISBN e ids), CSP estricta y
+cero vulnerabilidades en las dependencias que llegan al navegador (4 moderadas en herramientas de compilación).
+
+**Arreglado:**
+- *Pérdida de datos:* varias escrituras (cambio de estado, editar, unificar sagas, idioma por saga) guardaban una copia
+  del libro leída antes y pisaban lo escrito mientras tanto por el usuario o las tareas de fondo. Ahora releen dentro de
+  la transacción (pruebas que fallan con el código anterior). Notas y progreso se guardan también al ocultarse la app,
+  con un apunte síncrono que se aplica al volver a abrirla.
+- *Datos de fuera:* copias JSON (v2 y v1) validadas campo a campo; ids comprobados antes de ir a una URL o a SPARQL;
+  solo https y solo los sitios permitidos; CSV exportado protegido contra fórmulas; números del CSV de Goodreads
+  acotados.
+- *Robustez:* pantalla de error en vez de en blanco (con «Guardar una copia de mis datos»); router que aguanta
+  direcciones mal codificadas; avisos donde antes se fallaba en silencio (imagen del resumen, importación, deshacer).
+- *Red y almacenamiento:* peticiones iguales compartidas, máximo por sitio, `Retry-After`; caché de respuestas recortada
+  a 30 días; portadas L en caché aparte; recorte del service worker cada 50 escrituras; una portada lenta ya no queda
+  marcada como mala para siempre.
+- *Rendimiento:* con 1.000 libros y la CPU 4× más lenta, el estante pasa de 1,1 s a 0,6 s (listas por tandas),
+  reordenar de 0,84 a 0,33 s; «atrás» vuelve al mismo sitio en listas largas; el estante recuerda orden y filtro.
+- *Emparejamiento:* el título canónico se compara limpio (2 de 310 ediciones cambian con la biblioteca real: «Dios
+  emperador de Dune» gana portada) y «original» en obras escritas en español elige el español.
+
+**Pruebas:** de 139 a 293 unitarias y de 33 a 38 de extremo a extremo (más una de rendimiento con 1.000 libros). La
+cobertura de la lógica pasa del 24 % al 100 % de líneas en emparejamiento, ediciones, enriquecimiento, Wikidata e
+importación; las pantallas se prueban de punta a punta con Playwright.

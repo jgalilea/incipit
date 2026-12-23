@@ -1,0 +1,219 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../db/db'
+import type { Book } from '../lib/model'
+import { bneByIsbn } from './bne'
+import { enrichBook, enrichment, wikidataForWork } from './enrich'
+import { getAuthor, getWork } from './openLibrary'
+import { findWikidata, type WikidataInfo } from './wikidata'
+
+// Ninguna fuente de verdad: Wikidata, la BNE y Open Library simuladas.
+vi.mock('./wikidata', () => ({ findWikidata: vi.fn() }))
+vi.mock('./bne', async (importOriginal) => ({ ...(await importOriginal<typeof import('./bne')>()), bneByIsbn: vi.fn() }))
+vi.mock('./openLibrary', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./openLibrary')>()),
+  getWork: vi.fn(),
+  getAuthor: vi.fn(),
+}))
+
+const wd = vi.mocked(findWikidata)
+const bne = vi.mocked(bneByIsbn)
+const work = vi.mocked(getWork)
+const author = vi.mocked(getAuthor)
+
+const book = (o: Partial<Book> = {}): Book => ({
+  id: 'b1',
+  updatedAt: 1,
+  deleted: 0,
+  editionPinned: false,
+  language: 'es',
+  workId: 'OL1W',
+  editionId: 'OL11M',
+  title: 'Imperio final',
+  authors: ['Brandon Sanderson'],
+  isbn: '9788466658898',
+  status: 'toRead',
+  rating: 0,
+  notes: '',
+  progressUnit: null,
+  addedAt: '2026-01-01',
+  source: 'goodreads',
+  match: { state: 'matched', sourceTitle: 'El imperio final (Nacidos de la bruma, #1)' },
+  ...o,
+})
+const info = (o: Partial<WikidataInfo> = {}): WikidataInfo => ({
+  item: 'Q2778373',
+  countries: ['Estados Unidos'],
+  ...o,
+})
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+  vi.clearAllMocks()
+  wd.mockResolvedValue(null)
+  bne.mockResolvedValue(null)
+  work.mockResolvedValue({ key: '/works/OL1W', title: 'The Final Empire', authors: [{ author: { key: '/authors/OL1A' } }] })
+  author.mockResolvedValue({ name: 'Brandon Sanderson', remote_ids: { wikidata: 'Q370827' } })
+})
+
+describe('la obra en Wikidata', () => {
+  it('se busca con los ids de Wikidata de sus autores y con sus títulos', async () => {
+    wd.mockResolvedValue(info())
+    expect(await wikidataForWork('OL1W', ['El imperio final'])).toEqual(info())
+    expect(wd).toHaveBeenCalledWith(
+      'OL1W',
+      ['Q370827'],
+      ['El imperio final', 'The Final Empire'],
+      expect.objectContaining({ persist: true }),
+    )
+  })
+
+  it('un autor que falla no impide buscar la obra', async () => {
+    author.mockRejectedValue(new Error('500'))
+    await wikidataForWork('OL1W', [])
+    expect(wd).toHaveBeenCalledWith('OL1W', [], ['The Final Empire'], expect.anything())
+  })
+})
+
+describe('lo que aportan las fuentes', () => {
+  it('la BNE pone su título (si encaja), sus páginas, y el año y la editorial solo si faltan', async () => {
+    bne.mockResolvedValue({ title: 'El imperio final', pages: 688, year: 2008, publisher: 'Ediciones B' })
+    const { patch, failed } = await enrichment(book({ year: 2016 }))
+    expect(patch).toEqual({ title: 'El imperio final', pages: 688, publisher: 'Ediciones B' })
+    expect(failed).toBe(false)
+    // Solo se envía el ISBN.
+    expect(bne).toHaveBeenCalledWith('9788466658898', {})
+  })
+
+  it('si el título de la BNE no encaja (ISBN de otro libro), no se usa', async () => {
+    bne.mockResolvedValue({ title: 'Casa', pages: 200 })
+    const { patch } = await enrichment(book())
+    expect(patch.title).toBeUndefined()
+    expect(patch.pages).toBe(200)
+  })
+
+  it('el título de la BNE vale si encaja con el título de la obra guardada', async () => {
+    await db.works.put({ id: 'OL1W', title: 'Mistborn: The Final Empire', authors: [], authorKeys: [], fetchedAt: 1 })
+    bne.mockResolvedValue({ title: 'Mistborn' })
+    const { patch } = await enrichment(book({ match: undefined }))
+    expect(patch.title).toBe('Mistborn')
+  })
+
+  it('a la BNE solo se le pregunta por ISBN de España', async () => {
+    await enrichment(book({ isbn: '9780765311788' }))
+    await enrichment(book({ isbn: undefined }))
+    expect(bne).not.toHaveBeenCalled()
+  })
+
+  it('sin obra, no se pregunta a Wikidata', async () => {
+    await enrichment(book({ workId: undefined }))
+    expect(wd).not.toHaveBeenCalled()
+  })
+
+  it('los países de Wikidata siempre sustituyen a los anteriores, aunque vengan vacíos', async () => {
+    wd.mockResolvedValue(info({ countries: [] }))
+    const { patch } = await enrichment(book({ countries: ['Estado Libre Irlandés'] }))
+    expect(patch.countries).toEqual([])
+  })
+
+  it('la saga que escribió el usuario no se toca', async () => {
+    wd.mockResolvedValue(info({ series: { item: 'Q1', name: 'Nacidos de la bruma', spanish: true, index: '1' } }))
+    const { patch } = await enrichment(book({ series: 'Mistborn', seriesSource: 'manual' }))
+    expect(patch.series).toBeUndefined()
+    expect(patch.seriesSource).toBeUndefined()
+  })
+
+  it('la saga de Wikidata en español sustituye a la de Goodreads', async () => {
+    wd.mockResolvedValue(info({ series: { item: 'Q1', name: 'Nacidos de la bruma', spanish: true, index: '1' } }))
+    const { patch } = await enrichment(book({ series: 'Mistborn', seriesIndex: '1', seriesSource: 'goodreads' }))
+    expect(patch).toMatchObject({ series: 'Nacidos de la bruma', seriesIndex: '1', seriesSource: 'wikidata' })
+  })
+
+  it('la saga solo en inglés no sustituye a la de Goodreads, pero vale si no había', async () => {
+    wd.mockResolvedValue(info({ series: { item: 'Q1', name: 'Mistborn', spanish: false } }))
+    expect((await enrichment(book({ series: 'Nacidos de la bruma', seriesSource: 'goodreads' }))).patch.series).toBeUndefined()
+    const { patch } = await enrichment(book({ seriesIndex: '3' }))
+    // Sin número en Wikidata, se queda el que había.
+    expect(patch).toMatchObject({ series: 'Mistborn', seriesIndex: '3', seriesSource: 'wikidata' })
+  })
+
+  it('sin edición en el catálogo, el título en español de la obra sustituye al de Goodreads', async () => {
+    wd.mockResolvedValue(info({ titleEs: 'El imperio final' }))
+    expect((await enrichment(book({ editionId: undefined }))).patch.title).toBe('El imperio final')
+    // Con edición, o leído en el idioma original, no.
+    expect((await enrichment(book())).patch.title).toBeUndefined()
+    expect((await enrichment(book({ editionId: undefined, language: 'original' }))).patch.title).toBeUndefined()
+  })
+
+  it('un fallo de red no es «no está»: se marca para volver a intentarlo, y lo demás se aprovecha', async () => {
+    bne.mockRejectedValue(new Error('sin red'))
+    wd.mockResolvedValue(info({ countries: ['España'] }))
+    const { patch, failed } = await enrichment(book())
+    expect(failed).toBe(true)
+    expect(patch).toEqual({ countries: ['España'] })
+  })
+})
+
+describe('completar y guardar', () => {
+  it('guarda lo nuevo, marca la fecha y guarda los datos de Wikidata en la obra', async () => {
+    await db.books.put(book())
+    wd.mockResolvedValue(info({ titleEs: 'El imperio final', wikipediaEs: 'El imperio final' }))
+    bne.mockResolvedValue({ title: 'El imperio final', pages: 688 })
+    expect(await enrichBook('b1')).toBe(true)
+    const saved = (await db.books.get('b1'))!
+    expect(saved).toMatchObject({ title: 'El imperio final', pages: 688, countries: ['Estados Unidos'] })
+    expect(saved.enrichedAt).toBeGreaterThan(0)
+    expect(saved.updatedAt).toBeGreaterThan(1)
+    // La obra no estaba guardada: se pide a Open Library.
+    expect(await db.works.get('OL1W')).toMatchObject({
+      title: 'The Final Empire',
+      wikidataId: 'Q2778373',
+      titleEs: 'El imperio final',
+      wikipediaEs: 'El imperio final',
+    })
+  })
+
+  it('si no aporta nada nuevo, devuelve false pero marca que ya se completó', async () => {
+    await db.books.put(book({ countries: ['Estados Unidos'] }))
+    wd.mockResolvedValue(info())
+    expect(await enrichBook('b1')).toBe(false)
+    expect((await db.books.get('b1'))!.enrichedAt).toBeGreaterThan(0)
+  })
+
+  it('si falló una fuente, no marca la fecha (se volverá a intentar)', async () => {
+    await db.books.put(book({ enrichedAt: 5 }))
+    wd.mockRejectedValue(new Error('sin red'))
+    await enrichBook('b1')
+    expect((await db.books.get('b1'))!.enrichedAt).toBe(5)
+  })
+
+  it('si mientras tanto cambió la edición, descarta el resultado', async () => {
+    await db.books.put(book())
+    bne.mockImplementation(async () => {
+      await db.books.update('b1', { editionId: 'OL99M', title: 'Otra edición' })
+      return { title: 'El imperio final', pages: 688 }
+    })
+    expect(await enrichBook('b1')).toBe(false)
+    const saved = (await db.books.get('b1'))!
+    expect(saved).toMatchObject({ editionId: 'OL99M', title: 'Otra edición' })
+    expect(saved.pages).toBeUndefined()
+    expect(saved.enrichedAt).toBeUndefined()
+  })
+
+  it('conserva lo que el usuario cambió mientras tanto en otros campos', async () => {
+    await db.books.put(book())
+    bne.mockImplementation(async () => {
+      await db.books.update('b1', { rating: 9 })
+      return { title: 'El imperio final', pages: 688 }
+    })
+    expect(await enrichBook('b1')).toBe(true)
+    expect(await db.books.get('b1')).toMatchObject({ rating: 9, pages: 688 })
+  })
+
+  it('un libro borrado o inexistente no se completa', async () => {
+    await db.books.put(book({ deleted: 1 }))
+    expect(await enrichBook('b1')).toBe(false)
+    expect(await enrichBook('nada')).toBe(false)
+    expect(wd).not.toHaveBeenCalled()
+  })
+})

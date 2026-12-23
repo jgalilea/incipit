@@ -16,7 +16,7 @@
  */
 import type { MatchConfidence } from '../lib/model'
 import { checkCover } from './covers'
-import { originalLanguage, pickMainEdition, type Candidate } from './edition'
+import { originalLanguage, writtenLanguage, pickMainEdition, type Candidate } from './edition'
 import type { LangCode } from './language'
 import {
   getAuthor,
@@ -115,7 +115,7 @@ export async function matchBook(seed: MatchSeed, opts: FetchOptions = {}): Promi
     (via === 'isbn' && names.length === 0)
 
   const editions = await getEditions(workId, o)
-  const wanted: LangCode = seed.language === 'original' ? (originalLanguage(editions) ?? 'eng') : 'spa'
+  const wanted: LangCode = seed.language === 'original' ? (writtenLanguage(editions) ?? originalLanguage(editions) ?? 'eng') : 'spa'
   let main = await pickMainEdition(editions, wanted, checkCover)
   let language: LangCode | undefined = main ? wanted : undefined
   let fellBackToOriginal = false

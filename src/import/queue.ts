@@ -11,7 +11,7 @@ import { db } from '../db/db'
 import { stamp } from '../db/repo'
 import { applyMatch, editionFields } from '../catalog/apply'
 import { checkCover } from '../catalog/covers'
-import { originalLanguage, publisherKey, rankEditions } from '../catalog/edition'
+import { originalLanguage, writtenLanguage, publisherKey, rankEditions } from '../catalog/edition'
 import { matchBook } from '../catalog/match'
 import { getEditions } from '../catalog/openLibrary'
 import { normalize } from '../catalog/text'
@@ -22,7 +22,6 @@ const WORKERS = 4
 const MAX_ATTEMPTS = 3
 
 let running: Promise<void> | null = null
-
 
 /** Arranca la cola si hay libros pendientes (no hace nada si ya está en marcha). */
 export function startMatchQueue(): Promise<void> {
@@ -112,7 +111,7 @@ export async function unifySeries(seriesKeys?: Set<string>): Promise<void> {
     const near = new Map<string, ReturnType<typeof rankEditions>>()
     for (const v of volumes) {
       const editions = await getEditions(v.workId!, { persist: true })
-      const lang = v.language === 'original' ? (originalLanguage(editions) ?? 'eng') : 'spa'
+      const lang = v.language === 'original' ? (writtenLanguage(editions) ?? originalLanguage(editions) ?? 'eng') : 'spa'
       const ranked = rankEditions(editions, lang)
       // Las portadas que ya se sabe que no valen pierden sus puntos.
       for (const c of ranked) {

@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import type { Book } from '../lib/model'
+import { ENRICH_FIX, needsEnrichment } from './enrichState'
+
+const book = (o: Partial<Book> = {}): Book => ({
+  id: 'b',
+  updatedAt: 0,
+  deleted: 0,
+  editionPinned: false,
+  language: 'es',
+  title: 'Nada',
+  authors: ['Carmen Laforet'],
+  status: 'read',
+  rating: 0,
+  notes: '',
+  progressUnit: null,
+  addedAt: '2026-01-01',
+  source: 'goodreads',
+  workId: 'OL1W',
+  match: { state: 'matched' },
+  ...o,
+})
+
+describe('¿hay que completar el libro?', () => {
+  it('sí, si tiene obra o ISBN y nunca se completó', () => {
+    expect(needsEnrichment(book())).toBe(true)
+    expect(needsEnrichment(book({ workId: undefined, isbn: '9788423342518' }))).toBe(true)
+  })
+
+  it('no, si ya se completó después del último arreglo', () => {
+    expect(needsEnrichment(book({ enrichedAt: ENRICH_FIX + 1 }))).toBe(false)
+  })
+
+  it('los completados antes del arreglo se repasan, pero solo si tienen obra', () => {
+    expect(needsEnrichment(book({ enrichedAt: ENRICH_FIX - 1 }))).toBe(true)
+    expect(needsEnrichment(book({ enrichedAt: ENRICH_FIX - 1, workId: undefined, isbn: '9788423342518' }))).toBe(false)
+  })
+
+  it('no, si está borrado, sin obra ni ISBN, o pendiente de emparejar', () => {
+    expect(needsEnrichment(book({ deleted: 1 }))).toBe(false)
+    expect(needsEnrichment(book({ workId: undefined }))).toBe(false)
+    expect(needsEnrichment(book({ match: { state: 'pending' } }))).toBe(false)
+  })
+
+  it('los libros sin emparejamiento (alta desde Buscar) también se completan', () => {
+    expect(needsEnrichment(book({ match: undefined }))).toBe(true)
+    expect(needsEnrichment(book({ match: { state: 'notFound' }, workId: undefined, isbn: '9788423342518' }))).toBe(true)
+  })
+})
