@@ -7,10 +7,10 @@
 import { normalize } from '../catalog/text'
 import { db } from '../db/db'
 import { newId, stamp } from '../db/repo'
-import { isIsoDate } from '../lib/dates'
-import { SETTINGS_ID, type Book, type IsoDate, type Reading, type Settings, type Status } from '../lib/model'
+import { DEFAULT_SETTINGS, SETTINGS_ID, type Book, type IsoDate, type Reading, type Settings, type Status } from '../lib/model'
 import { clampRating } from '../lib/rating'
 import { sortReadings } from '../lib/readings'
+import { date, ISBN, sanitizeBook, sanitizeReading, sanitizeSettings, text } from './sanitize'
 import { RESULT_LABEL, STATUS_LABEL } from '../strings'
 
 export const BACKUP_FORMAT = 'incipit-backup'
@@ -38,8 +38,14 @@ export async function buildBackup(): Promise<Backup> {
   }
 }
 
-const csvCell = (v: unknown) => {
-  const s = v === undefined || v === null ? '' : String(v)
+/**
+ * Celda de CSV. Las que empiezan por = + - @ (o tabulador) se protegen con un
+ * apóstrofo: si no, Excel o LibreOffice las ejecutarían como fórmulas (un
+ * título o una nota preparados podrían hacerlo). Los números se dejan tal cual.
+ */
+export const csvCell = (v: unknown) => {
+  let s = v === undefined || v === null ? '' : String(v)
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
@@ -47,10 +53,31 @@ const csvCell = (v: unknown) => {
 export function backupToCsv(b: Backup): string {
   const byBook = new Map<string, Reading[]>()
   for (const r of b.readings) byBook.set(r.bookId, [...(byBook.get(r.bookId) ?? []), r])
-  const header = ['Título', 'Autores', 'Saga', 'Número', 'Estado', 'Puntuación (1-10)', 'Páginas', 'Editorial', 'Año de la edición', 'Año original', 'ISBN', 'Añadido', 'Última lectura terminada', 'Lecturas', 'Notas', 'Open Library']
+  const header = [
+    'Título',
+    'Autores',
+    'Saga',
+    'Número',
+    'Estado',
+    'Puntuación (1-10)',
+    'Páginas',
+    'Editorial',
+    'Año de la edición',
+    'Año original',
+    'ISBN',
+    'Añadido',
+    'Última lectura terminada',
+    'Lecturas',
+    'Notas',
+    'Open Library',
+  ]
   const rows = b.books.map((book) => {
     const rs = sortReadings(byBook.get(book.id) ?? [])
-    const lastEnd = rs.filter((r) => r.result === 'finished' && r.end).map((r) => r.end!).sort().at(-1)
+    const lastEnd = rs
+      .filter((r) => r.result === 'finished' && r.end)
+      .map((r) => r.end!)
+      .sort()
+      .at(-1)
     return [
       book.title,
       book.authors.join(', '),
@@ -65,7 +92,9 @@ export function backupToCsv(b: Backup): string {
       book.isbn,
       book.addedAt,
       lastEnd,
-      rs.map((r) => `${r.start ?? '?'} → ${r.end ?? (r.result === 'ongoing' ? 'en curso' : '?')} (${RESULT_LABEL[r.result].toLowerCase()})`).join('; '),
+      rs
+        .map((r) => `${r.start ?? '?'} → ${r.end ?? (r.result === 'ongoing' ? 'en curso' : '?')} (${RESULT_LABEL[r.result].toLowerCase()})`)
+        .join('; '),
       book.notes,
       book.workId ? `https://openlibrary.org/works/${book.workId}` : '',
     ]
@@ -82,7 +111,14 @@ export function download(name: string, content: string, type: string): void {
   document.body.append(a)
   a.click()
   a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  // Con margen: en algunos navegadores (Safari) la descarga empieza tarde.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+/** Descarga la copia completa en JSON (también desde la pantalla de error). */
+export async function downloadBackup(): Promise<void> {
+  const b = await buildBackup()
+  download(`incipit-${b.exportedAt.slice(0, 10)}.json`, JSON.stringify(b, null, 1), 'application/json')
 }
 
 /* ---------------------------------------------------------- importar */
@@ -93,6 +129,8 @@ export interface BackupResult {
   skipped: number
   /** Libros que se buscarán en el catálogo (los de la v1). */
   toMatch: number
+  /** Registros que no se pudieron leer (dañados o incompletos): no se importan. */
+  invalid?: number
 }
 
 export async function importBackup(text: string, today: IsoDate): Promise<BackupResult> {
@@ -103,7 +141,7 @@ export async function importBackup(text: string, today: IsoDate): Promise<Backup
     throw new BackupError('El archivo no es un JSON válido.')
   }
   if (Array.isArray(data)) return importV1(data, today)
-  if (data && typeof data === 'object' && (data as Backup).format === BACKUP_FORMAT) return importV2(data as Backup)
+  if (data && typeof data === 'object' && (data as Backup).format === BACKUP_FORMAT) return importV2(data as Backup, today)
   throw new BackupError('No es una copia de Incipit.')
 }
 
@@ -111,13 +149,17 @@ export async function importBackup(text: string, today: IsoDate): Promise<Backup
  * Copia de la 2.0: se funde registro a registro y gana el cambio más reciente
  * (lo mismo que hará la sincronización). Nunca borra lo que no está en la copia.
  */
-async function importV2(b: Backup): Promise<BackupResult> {
+async function importV2(b: Backup, today: IsoDate): Promise<BackupResult> {
   if (!Array.isArray(b.books) || !Array.isArray(b.readings)) throw new BackupError('La copia está incompleta.')
-  if (b.version > BACKUP_VERSION) throw new BackupError('La copia es de una versión más nueva de Incipit.')
-  const res: BackupResult = { added: 0, updated: 0, skipped: 0, toMatch: 0 }
+  if (typeof b.version === 'number' && b.version > BACKUP_VERSION) throw new BackupError('La copia es de una versión más nueva de Incipit.')
+  const res: BackupResult = { added: 0, updated: 0, skipped: 0, toMatch: 0, invalid: 0 }
+  // Todo pasa por la limpieza (sanitize.ts): una copia dañada o preparada no puede romper la app.
+  const books = b.books.map((x) => sanitizeBook(x, today))
+  const readings = b.readings.map(sanitizeReading)
+  res.invalid = books.filter((x) => !x).length + readings.filter((x) => !x).length
   await db.transaction('rw', db.books, db.readings, db.settings, async () => {
-    for (const book of b.books) {
-      if (!book?.id || !book.title) continue
+    for (const book of books) {
+      if (!book) continue
       const cur = await db.books.get(book.id)
       if (!cur) res.added++
       else if (cur.updatedAt < book.updatedAt) res.updated++
@@ -127,14 +169,15 @@ async function importV2(b: Backup): Promise<BackupResult> {
       }
       await db.books.put(book)
     }
-    for (const r of b.readings) {
-      if (!r?.id || !r.bookId) continue
+    for (const r of readings) {
+      if (!r) continue
       const cur = await db.readings.get(r.id)
       if (!cur || cur.updatedAt < r.updatedAt) await db.readings.put(r)
     }
-    if (b.settings) {
+    const settings = b.settings ? sanitizeSettings(b.settings, DEFAULT_SETTINGS) : null
+    if (settings) {
       const cur = await db.settings.get(SETTINGS_ID)
-      if (!cur || cur.updatedAt < b.settings.updatedAt) await db.settings.put({ ...b.settings, id: SETTINGS_ID })
+      if (!cur || cur.updatedAt < settings.updatedAt) await db.settings.put(settings)
     }
   })
   return res
@@ -164,10 +207,7 @@ interface V1Book {
 const V1_STATUS: Record<V1Book['status'], Status> = { pendiente: 'toRead', leyendo: 'reading', leido: 'read', cancelado: 'abandoned' }
 
 /** Fecha de la v1 (ISO completo, anclado a mediodía UTC) → AAAA-MM-DD. */
-const v1Date = (s?: string): IsoDate | undefined => {
-  const d = s?.slice(0, 10)
-  return d && isIsoDate(d) ? d : undefined
-}
+const v1Date = (s?: string): IsoDate | undefined => date(s?.slice(0, 10))
 
 export function fromV1(v: V1Book, today: IsoDate): { book: Book; readings: Reading[] } {
   const id = newId()
@@ -187,7 +227,13 @@ export function fromV1(v: V1Book, today: IsoDate): { book: Book; readings: Readi
     deleted: 0,
   })
   const readings =
-    status === 'read' ? [reading('finished', end)] : status === 'abandoned' ? [reading('abandoned', end)] : status === 'reading' ? [reading('ongoing', null)] : []
+    status === 'read'
+      ? [reading('finished', end)]
+      : status === 'abandoned'
+        ? [reading('abandoned', end)]
+        : status === 'reading'
+          ? [reading('ongoing', null)]
+          : []
   return {
     book: {
       id,
@@ -219,8 +265,48 @@ export function fromV1(v: V1Book, today: IsoDate): { book: Book; readings: Readi
   }
 }
 
+/** Un libro de la v1, con los tipos comprobados (los que no sirven se descartan). */
+function v1Book(v: unknown): V1Book | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  const title = text(o.title)
+  if (!title) return null
+  return {
+    id: text(o.id, 100) ?? '',
+    ref:
+      o.ref && typeof o.ref === 'object' && typeof (o.ref as V1Book['ref'])!.id === 'string'
+        ? { provider: String((o.ref as V1Book['ref'])!.provider), id: (o.ref as V1Book['ref'])!.id }
+        : undefined,
+    goodreadsId: text(o.goodreadsId, 30),
+    title,
+    authors: Array.isArray(o.authors)
+      ? o.authors
+          .map((a) => text(a, 200))
+          .filter((a): a is string => !!a)
+          .slice(0, 10)
+      : undefined,
+    series: text(o.series),
+    seriesPosition: text(o.seriesPosition, 20),
+    thumbnail: text(o.thumbnail, 500),
+    isbn:
+      typeof o.isbn === 'string' && ISBN.test(o.isbn.replace(/[-\s]/g, '').toUpperCase())
+        ? o.isbn.replace(/[-\s]/g, '').toUpperCase()
+        : undefined,
+    year: text(o.year, 10),
+    pageCount: typeof o.pageCount === 'number' && o.pageCount > 0 && o.pageCount < 50_000 ? Math.trunc(o.pageCount) : undefined,
+    status: (['pendiente', 'leyendo', 'leido', 'cancelado'] as const).includes(o.status as V1Book['status'])
+      ? (o.status as V1Book['status'])
+      : 'pendiente',
+    rating: typeof o.rating === 'number' ? o.rating : undefined,
+    notes: text(o.notes, 50_000),
+    addedAt: text(o.addedAt, 40),
+    startedAt: text(o.startedAt, 40),
+    finishedAt: text(o.finishedAt, 40),
+  }
+}
+
 async function importV1(list: unknown[], today: IsoDate): Promise<BackupResult> {
-  const valid = list.filter((b): b is V1Book => !!b && typeof b === 'object' && 'title' in b && 'status' in b && !!(b as V1Book).title)
+  const valid = list.map(v1Book).filter((b): b is V1Book => !!b)
   if (!valid.length) throw new BackupError('El archivo no contiene ningún libro reconocible.')
   // Reimportar no duplica: se reconoce el libro por su id de Goodreads, su obra o su título y autor.
   const live = await db.books.where('deleted').equals(0).toArray()
@@ -235,7 +321,11 @@ async function importV1(list: unknown[], today: IsoDate): Promise<BackupResult> 
   const books: Book[] = []
   const readings: Reading[] = []
   for (const v of valid) {
-    const keys = [v.goodreadsId && `gr:${v.goodreadsId}`, v.ref?.provider === 'openlibrary' && `w:${v.ref.id}`, `t:${normalize(v.title)}|${normalize(v.authors?.[0] ?? '')}`].filter(Boolean) as string[]
+    const keys = [
+      v.goodreadsId && `gr:${v.goodreadsId}`,
+      v.ref?.provider === 'openlibrary' && `w:${v.ref.id}`,
+      `t:${normalize(v.title)}|${normalize(v.authors?.[0] ?? '')}`,
+    ].filter(Boolean) as string[]
     if (keys.some((k) => known.has(k))) {
       res.skipped++
       continue

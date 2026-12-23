@@ -91,7 +91,9 @@ export async function restore(snap: Snapshot): Promise<void> {
 async function applyChange(book: Book, change: ReadingsChange, extra: Partial<Book> = {}): Promise<void> {
   await db.transaction('rw', db.books, db.readings, async () => {
     await writeReadings(book.id, change.readings)
-    await db.books.put({ ...book, ...extra, status: change.status, updatedAt: stamp() })
+    // Se relee: lo que escribieron mientras tanto las tareas en segundo plano no se pierde.
+    const current = (await db.books.get(book.id)) ?? book
+    await db.books.put({ ...current, ...extra, status: change.status, updatedAt: stamp() })
   })
 }
 
@@ -168,11 +170,15 @@ export async function finishBook(bookId: string, today: IsoDate): Promise<Change
 }
 
 export async function updateBook(bookId: string, patch: Partial<Omit<Book, 'id' | 'updatedAt' | 'deleted'>>): Promise<Snapshot> {
-  const undo = await snapshot(bookId)
-  const next = { ...undo.book, ...patch, updatedAt: stamp() }
-  if (patch.rating !== undefined) next.rating = clampRating(patch.rating)
-  await db.books.put(next)
-  return undo
+  // Lectura y escritura en la misma transacción: solo cambia lo del parche, aunque el enriquecimiento
+  // o la cola estén escribiendo a la vez.
+  return db.transaction('rw', db.books, db.readings, async () => {
+    const undo = await snapshot(bookId)
+    const next = { ...undo.book, ...patch, updatedAt: stamp() }
+    if (patch.rating !== undefined) next.rating = clampRating(patch.rating)
+    await db.books.put(next)
+    return undo
+  })
 }
 
 /** Borra un libro (y sus lecturas). Se puede deshacer con la instantánea. */

@@ -28,7 +28,15 @@ const SHELF_SLUGS: Record<string, Status> = {
 export const shelfSlug = (s: Status) => Object.entries(SHELF_SLUGS).find(([, v]) => v === s)![0]
 
 export function parse(path: string, search = ''): Route {
-  const parts = path.replace(/\/+$/, '').split('/').filter(Boolean).map(decodeURIComponent)
+  // Una dirección mal codificada («/libro/%E0») no puede romper la app: se deja tal cual.
+  const decode = (p: string) => {
+    try {
+      return decodeURIComponent(p)
+    } catch {
+      return p
+    }
+  }
+  const parts = path.replace(/\/+$/, '').split('/').filter(Boolean).map(decode)
   const [a, b] = parts
   if (!a) return { name: 'library' }
   if (a === 'estante' && b && SHELF_SLUGS[b]) return { name: 'shelf', status: SHELF_SLUGS[b] }

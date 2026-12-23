@@ -530,3 +530,40 @@ test('ficha: quitar de la biblioteca sin entrar a editar, y deshacer', async ({ 
     .click()
   await expect(page.getByRole('link', { name: /Dune/ })).toBeVisible()
 })
+
+test('si una pantalla falla, se explica y se puede salir (no queda en blanco)', async ({ page }) => {
+  await setup(page)
+  await page.goto('/')
+  // Un libro dañado metido directamente en IndexedDB (sin pasar por la limpieza de copias).
+  await page.evaluate(async () => {
+    const req = indexedDB.open('incipit')
+    const db: IDBDatabase = await new Promise((r) => (req.onsuccess = () => r(req.result)))
+    await new Promise((r) => {
+      const tx = db.transaction('books', 'readwrite')
+      tx.objectStore('books').put({
+        id: 'roto',
+        title: 'Roto',
+        authors: 'no es una lista',
+        status: 'toRead',
+        deleted: 0,
+        updatedAt: 1,
+        rating: 0,
+        notes: '',
+        addedAt: '2026-01-01',
+        source: 'manual',
+        editionPinned: false,
+        language: 'es',
+        progressUnit: null,
+      })
+      tx.oncomplete = r
+    })
+    db.close()
+  })
+  await page.goto('/estante/pendientes')
+  await expect(page.getByRole('alert')).toContainText('Algo ha fallado')
+  await expect(page.getByRole('button', { name: 'Guardar una copia de mis datos' })).toBeVisible()
+  // Las demás pantallas siguen funcionando.
+  await page.getByRole('link', { name: 'Volver a la biblioteca' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Incipit' })).toBeVisible()
+  // (La dirección mal codificada, «/libro/%E0», la cubre la prueba del router: el servidor de pruebas la rechaza antes.)
+})

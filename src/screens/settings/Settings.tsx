@@ -43,6 +43,7 @@ export function Settings() {
       const parts = [`${r.added} libros nuevos`]
       if (r.updated) parts.push(`${r.updated} actualizados`)
       if (r.skipped) parts.push(`${r.skipped} ya estaban`)
+      if (r.invalid) parts.push(`${r.invalid} ${r.invalid === 1 ? 'registro dañado descartado' : 'registros dañados descartados'}`)
       toast({ message: `Copia importada: ${parts.join(', ')}.` })
       if (r.toMatch) void startMatchQueue()
     } catch (e) {

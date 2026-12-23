@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
+import { ErrorBoundary } from './ui/ErrorBoundary'
 import { LibraryProvider, useBooks, useSettings } from './db/hooks'
 import { coverPriority, prefetchCovers } from './catalog/prefetch'
 import { applyAppearance } from './lib/appearance'
@@ -132,12 +133,16 @@ function Shell() {
     // La importación sigue donde se quedó si se cerró la app a medias.
     void resumeMatching()
     preloadScreens()
-    window.addEventListener('online', () => void resumeMatching())
+    const onOnline = () => void resumeMatching()
+    window.addEventListener('online', onOnline)
     // Que el navegador no borre los datos para liberar espacio.
     void navigator.storage?.persist?.()
     const onUpdate = () => setUpdate(true)
     window.addEventListener(UPDATE_EVENT, onUpdate)
-    return () => window.removeEventListener(UPDATE_EVENT, onUpdate)
+    return () => {
+      window.removeEventListener(UPDATE_EVENT, onUpdate)
+      window.removeEventListener('online', onOnline)
+    }
   }, [])
 
   return (
@@ -154,9 +159,12 @@ function Shell() {
         </div>
       )}
       <div id="main" className="main">
-        <Suspense fallback={<main className="screen" aria-busy="true" />}>
-          <Screen route={route} />
-        </Suspense>
+        {/* Si una pantalla falla, se explica y se ofrece salir (en vez de quedarse en blanco). */}
+        <ErrorBoundary resetKey={`${route.name}:${'id' in route ? route.id : ''}`}>
+          <Suspense fallback={<main className="screen" aria-busy="true" />}>
+            <Screen route={route} />
+          </Suspense>
+        </ErrorBoundary>
       </div>
       <TabBar current={route} />
     </ToastProvider>

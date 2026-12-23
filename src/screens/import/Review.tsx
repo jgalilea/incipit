@@ -54,11 +54,14 @@ export function Review() {
 
   const setSeriesLanguage = async (list: Book[], original: boolean) => {
     const language = original ? 'original' : 'es'
-    await db.books.bulkPut(
-      list
-        .filter((b) => !b.editionPinned)
-        .map((b) => ({ ...b, language, match: { ...b.match!, state: 'pending' as const, attempts: 0 }, updatedAt: stamp() })),
-    )
+    // Se releen dentro de la transacción (los de la lista pueden estar viejos: la cola escribe sin parar).
+    await db.transaction('rw', db.books, async () => {
+      for (const old of list) {
+        const b = await db.books.get(old.id)
+        if (!b || b.deleted || b.editionPinned) continue
+        await db.books.put({ ...b, language, match: { ...b.match!, state: 'pending' as const, attempts: 0 }, updatedAt: stamp() })
+      }
+    })
     void startMatchQueue()
   }
 

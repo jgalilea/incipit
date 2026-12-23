@@ -103,3 +103,33 @@ describe('identificadores', () => {
     }
   })
 })
+
+describe('escrituras a la vez (usuario y tareas en segundo plano)', () => {
+  it('editar el libro mientras el enriquecimiento escribe no pierde ninguno de los dos cambios', async () => {
+    const b = await addBook({ title: 'Dune', authors: ['Frank Herbert'], source: 'manual' }, 'read', TODAY)
+    // Lo que hace el enriquecimiento: releer dentro de una transacción y escribir sus campos.
+    const background = (i: number) =>
+      db.transaction('rw', db.books, async () => {
+        const cur = (await db.books.get(b.id))!
+        await db.books.put({ ...cur, countries: [`País ${i}`] })
+      })
+    await Promise.all(Array.from({ length: 20 }, (_, i) => (i % 2 ? updateBook(b.id, { rating: (i % 10) + 1 }) : background(i))))
+    const after = (await getBook(b.id))!
+    expect(after.rating).toBe(10) // la última edición del usuario (i = 19)
+    expect(after.countries).toEqual(['País 18']) // la última del segundo plano
+  })
+
+  it('cambiar el estado conserva lo que escribieron mientras tanto', async () => {
+    const b = await addBook({ title: 'Nada', authors: ['Carmen Laforet'], source: 'manual' }, 'toRead', TODAY)
+    await Promise.all([
+      setStatus(b.id, 'reading', TODAY),
+      db.transaction('rw', db.books, async () => {
+        const cur = (await db.books.get(b.id))!
+        await db.books.put({ ...cur, series: 'Sin saga', seriesSource: 'wikidata' })
+      }),
+    ])
+    const after = (await getBook(b.id))!
+    expect(after.status).toBe('reading')
+    expect(after.series).toBe('Sin saga')
+  })
+})

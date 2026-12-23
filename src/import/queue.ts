@@ -33,8 +33,7 @@ export function startMatchQueue(): Promise<void> {
   return running
 }
 
-const pendingBooks = async () =>
-  (await db.books.where('match.state').equals('pending').toArray()).filter((b) => !b.deleted)
+const pendingBooks = async () => (await db.books.where('match.state').equals('pending').toArray()).filter((b) => !b.deleted)
 
 async function waitOnline(): Promise<void> {
   if (navigator.onLine) return
@@ -139,7 +138,13 @@ export async function unifySeries(seriesKeys?: Set<string>): Promise<void> {
     for (const v of volumes) {
       const pick = near.get(v.id)?.find((c) => publisherKey(c.edition.publishers?.[0]) === winner)
       if (!pick || publisherKey(v.publisher) === winner) continue
-      await db.books.put({ ...v, ...editionFields(pick, v.workId!), updatedAt: stamp() })
+      // Se relee dentro de la transacción: entre la lectura de arriba y aquí han podido pasar
+      // segundos (comprobación de portadas) y el usuario o el enriquecimiento haber cambiado el libro.
+      await db.transaction('rw', db.books, async () => {
+        const cur = await db.books.get(v.id)
+        if (!cur || cur.deleted || cur.editionPinned || cur.workId !== v.workId || cur.editionId !== v.editionId) return
+        await db.books.put({ ...cur, ...editionFields(pick, v.workId!), updatedAt: stamp() })
+      })
     }
   }
 }

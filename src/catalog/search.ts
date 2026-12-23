@@ -1,7 +1,7 @@
 /**
  * Búsqueda para la interfaz y alta de un libro desde el catálogo.
  */
-import { addBook } from '../db/repo'
+import { addBook, updateBook } from '../db/repo'
 import { db } from '../db/db'
 import type { Book, IsoDate, Status } from '../lib/model'
 import { applyMatch } from './apply'
@@ -100,7 +100,7 @@ export async function addFromSearch(
   const complete = (id: string) => void enrichBook(id).catch(() => undefined)
   if (resolved) {
     const id = await applyMatch(book.id, resolved, { reviewed: true })
-    if (opts.pinned) await db.books.update(id, { editionPinned: true })
+    if (opts.pinned) await updateBook(id, { editionPinned: true })
     complete(id)
     return (await db.books.get(id)) ?? book
   }
