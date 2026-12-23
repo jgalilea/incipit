@@ -9,6 +9,7 @@ import { updateBook } from '../../db/repo'
 import type { Book } from '../../lib/model'
 import { t } from '../../strings'
 import { Cover } from '../../ui/Cover'
+import { CloseButton } from '../../ui/CloseButton'
 
 const LANG_NAME: Record<string, string> = {
   spa: 'Español',
@@ -114,6 +115,10 @@ export function EditionPicker({ book, onClose }: { book: Book; onClose: () => vo
 
   return (
     <div className="edition-picker">
+      <div className="panel-head">
+        <span className="caps">{t.editions.title}</span>
+        <CloseButton label={t.closeLabels.editions} onClick={onClose} />
+      </div>
       <p className="note">{t.editions.intro}</p>
       {book.editionPinned && (
         <button

@@ -370,6 +370,9 @@ test('importación: los dudosos y los de datos incompletos se marcan y llevan a 
   await expect(page.locator('.book-item').filter({ hasText: 'Dudoso' })).toContainText('Dudoso')
   await expect(page.locator('.book-item').filter({ hasText: 'Sin páginas' })).toContainText('Faltan datos')
   await expect(page.locator('.book-item').filter({ hasText: 'Completo' }).locator('.check-tag')).toHaveCount(0)
+  // Todas las filas miden lo mismo, tengan aviso o no.
+  const heights = await page.locator('.book-item').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
+  expect(new Set(heights).size, `alturas: ${heights.join(', ')}`).toBe(1)
   // En la ficha: «Dejarlo así» quita el aviso.
   await page.locator('.book-item').filter({ hasText: 'Sin páginas' }).click()
   await expect(page.getByRole('note')).toContainText('Faltan las páginas.')
@@ -426,6 +429,10 @@ test('buscar: elegir la edición en el detalle antes de añadirla', async ({ pag
   await page.getByRole('button', { name: /^Nada/ }).click()
   const preview = page.locator('.hit-preview')
   await expect(preview).toContainText('Destino, 2020')
+  // La lista de ediciones se cierra con la «×».
+  await preview.getByRole('button', { name: 'Cambiar edición' }).click()
+  await preview.getByRole('button', { name: 'Cerrar la lista de ediciones' }).click()
+  await expect(preview.locator('.edition-picker')).toHaveCount(0)
   await preview.getByRole('button', { name: 'Cambiar edición' }).click()
   await preview.locator('.edition-picker .hit').filter({ hasText: 'Booket' }).click()
   // La ficha previa pasa a ser la de la edición elegida…
@@ -483,4 +490,16 @@ test('estante: ordenar por nota, de mayor a menor y al revés', async ({ page })
   // Caben los cinco órdenes sin ensanchar la página, también en un móvil estrecho.
   await page.setViewportSize({ width: 320, height: 700 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('buscar: la «×» cierra el detalle de un resultado', async ({ page }) => {
+  await setup(page)
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('dune herbert')
+  const hit = page.getByRole('button', { name: /^Dune/ })
+  await hit.click()
+  await expect(page.locator('.hit-preview')).toBeVisible()
+  await page.getByRole('button', { name: 'Cerrar el detalle' }).click()
+  await expect(page.locator('.hit-preview')).toHaveCount(0)
+  await expect(hit).toHaveAttribute('aria-expanded', 'false')
 })

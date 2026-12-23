@@ -63,6 +63,26 @@ const surnameKey = (b: Book) => {
   return `${parts.at(-1) ?? ''} ${name}`
 }
 
+/**
+ * Saga y aviso («Dudoso», «Faltan datos») en una sola línea: así todas las
+ * filas miden lo mismo (antes el aviso añadía una línea y la fila crecía).
+ */
+function ShelfMeta({ book: b }: { book: Book }) {
+  const tag = needsReview(b) ? t.check.tagDoubtful : missingData(b).length ? t.check.tagIncomplete : null
+  if (!b.series && !tag) return null
+  return (
+    <small className="caps book-item-meta">
+      {b.series && `${b.series}${b.seriesIndex ? ` · ${b.seriesIndex}` : ''}`}
+      {tag && (
+        <span className="check-tag">
+          {b.series ? ' · ' : ''}
+          {tag}
+        </span>
+      )}
+    </small>
+  )
+}
+
 export function Shelf({ status }: { status: Status }) {
   const books = useBooks()
   const readings = useReadingsByBook()
@@ -114,17 +134,7 @@ export function Shelf({ status }: { status: Status }) {
               <span className="book-item-text">
                 <b>{b.title}</b>
                 <small>{b.authors.join(', ')}</small>
-                {b.series && (
-                  <small className="caps">
-                    {b.series}
-                    {b.seriesIndex ? ` · ${b.seriesIndex}` : ''}
-                  </small>
-                )}
-                {needsReview(b) ? (
-                  <small className="check-tag caps">{t.check.tagDoubtful}</small>
-                ) : (
-                  missingData(b).length > 0 && <small className="check-tag caps">{t.check.tagIncomplete}</small>
-                )}
+                <ShelfMeta book={b} />
               </span>
               {b.rating > 0 && (
                 <span className="book-item-rating num" aria-label={ratingText(b.rating)}>

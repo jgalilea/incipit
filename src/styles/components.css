@@ -974,7 +974,9 @@
   grid-template-columns: 40px 1fr auto;
   align-items: center;
   gap: 12px;
-  min-height: 64px;
+  /* Todas las filas igual de altas: título en dos líneas como mucho; autor y saga, en una. */
+  box-sizing: border-box;
+  height: 86px;
   padding: 8px 0;
   border-bottom: 1px solid var(--rule-soft);
   text-decoration: none;
@@ -992,13 +994,21 @@
 }
 
 .book-item-text b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   font: 700 15.5px/1.15 var(--sans);
   letter-spacing: -0.02em;
 }
 
 .book-item-text small {
+  overflow: hidden;
   color: var(--ink-2);
   font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .book-item-rating {
@@ -2037,4 +2047,44 @@
 
 .book-check .actions {
   margin-top: 10px;
+}
+
+/* «×» para cerrar el detalle de un resultado o la lista de ediciones */
+.close-x {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -8px -10px -8px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.hit-preview {
+  position: relative;
+}
+
+.hit-preview-close {
+  position: absolute;
+  /* Bajo la raya de los datos, a la altura de «Autor». */
+  top: 20px;
+  right: 0;
+  z-index: 1;
+  margin: 0 -10px 0 0;
+}
+
+/* Que el autor (primera fila de datos) no quede debajo de la «×». */
+.hit-preview .book-data > div:first-child {
+  padding-right: 34px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin-bottom: 6px;
+  color: var(--ink-3);
 }

@@ -257,6 +257,7 @@ export function Search({ initial }: { initial?: string }) {
                     onUndo={() => void undo(h.workId)}
                     onEdition={(e) => setChosen((c) => ({ ...c, [h.workId]: e }))}
                     knownSeries={hitSeries[h.workId]}
+                    onClose={() => setOpen(null)}
                     onSeries={(found) => setSeries((s) => (s[h.workId] ? s : { ...s, [h.workId]: found }))}
                   />
                 )}

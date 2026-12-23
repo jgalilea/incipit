@@ -214,6 +214,8 @@ export const t = {
     rereads: 'Relecturas',
   },
 
+  closeLabels: { detail: 'Cerrar el detalle', editions: 'Cerrar la lista de ediciones' },
+
   /** Cómo se lee cada sentido de un orden: [ascendente, descendente]. */
   sortSays: {
     date: ['de más antiguo a más reciente', 'de más reciente a más antiguo'],

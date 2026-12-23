@@ -9,6 +9,7 @@ import { wikipediaSummary, type WikidataInfo, type WikidataSeries } from '../../
 import { STATUSES, type Status } from '../../lib/model'
 import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
+import { CloseButton } from '../../ui/CloseButton'
 import { Link } from '../../ui/TabBar'
 import { Description } from '../../ui/Description'
 import { EditionList } from '../book/EditionPicker'
@@ -28,6 +29,7 @@ export function HitPreview({
   onEdition,
   onSeries,
   knownSeries,
+  onClose,
 }: {
   hit: SearchHit
   /** Si ya se añadió desde aquí: el detalle sigue abierto con la confirmación. */
@@ -42,6 +44,8 @@ export function HitPreview({
   onSeries?: (s: WikidataSeries) => void
   /** La saga que ya encontró la lista (si la ficha previa no la encuentra por su cuenta). */
   knownSeries?: WikidataSeries
+  /** Cerrar el detalle (además de volver a tocar el resultado). */
+  onClose: () => void
 }) {
   const [work, setWork] = useState<OLWork | null | undefined>(undefined)
   const addRef = useRef<HTMLDivElement>(null)
@@ -100,6 +104,7 @@ export function HitPreview({
 
   return (
     <div className="hit-preview">
+      <CloseButton className="hit-preview-close" label={t.closeLabels.detail} onClick={onClose} />
       <div className="hit-preview-head">
         <Cover
           book={{ title: edition?.title ?? hit.title, authors: hit.authors, coverId: edition?.coverId ?? hit.coverId }}
@@ -185,6 +190,10 @@ export function HitPreview({
 
       {picking && (
         <div className="edition-picker">
+          <div className="panel-head">
+            <span className="caps">{t.editions.title}</span>
+            <CloseButton label={t.closeLabels.editions} onClick={() => setPicking(false)} />
+          </div>
           <EditionList
             workId={hit.workId}
             authors={hit.authors}
