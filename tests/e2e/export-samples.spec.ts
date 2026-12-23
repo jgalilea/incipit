@@ -90,7 +90,7 @@ function backup(n: number) {
   return { format: 'incipit-backup', version: 2, exportedAt: '2026-12-21T10:00:00Z', books, readings }
 }
 
-for (const n of [6, 12, 45, 120]) {
+for (const n of [4, 6, 12, 45, 120]) {
   test(`muestras con ${n} libros`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-21T10:00:00+01:00'))
     await page.goto('/ajustes')

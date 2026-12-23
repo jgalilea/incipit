@@ -7,27 +7,37 @@ const plate = (f: keyof typeof FORMATS) => (f === '1:1' ? [150, 94] : [150, 110]
 
 describe('muro de portadas', () => {
   for (const [f, [W, H]] of Object.entries(FORMATS) as [keyof typeof FORMATS, readonly [number, number]][]) {
-    for (const n of [1, 2, 3, 5, 6, 7, 12, 19, 45, 120]) {
-      it(`${f}, ${n} libros: caben todos, la placa no tapa ninguno y las casillas parecen portadas`, () => {
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 12, 19, 45, 120]) {
+      it(`${f}, ${n} libros: caben todos, sin recortar, y la placa tiene sitio`, () => {
         const [pw, ph] = plate(f)
         const L = wallLayout(n, W, H, pw!, ph!)
-        const w = W / L.cols
-        const h = H / L.rows
-        // Todas las casillas: libros + placa + sobrantes.
-        expect(L.cols * L.rows).toBe(n + L.blockCols * L.blockRows + L.empty)
-        // La placa cabe en su bloque.
-        expect(L.blockCols * w).toBeGreaterThanOrEqual(pw! - 1e-6)
-        expect(L.blockRows * h).toBeGreaterThanOrEqual(ph! - 1e-6)
-        // Forma de portada: entre 1,05 y 2,1 de alto por ancho.
-        expect(h / w).toBeGreaterThanOrEqual(1.05)
-        expect(h / w).toBeLessThanOrEqual(2.1)
-        // Las sobrantes caben en la fila de abajo, junto a la placa.
-        expect(L.blockCols + L.empty).toBeLessThanOrEqual(L.cols)
-        // La placa (con las sobrantes) no se come más de un tercio de la imagen; con pocos libros, algo más.
-        const plateShare = ((L.blockCols * L.blockRows + L.empty) * w * h) / (W * H)
-        if (n >= 12) expect(plateShare).toBeLessThanOrEqual(0.34)
-        else if (n >= 6) expect(plateShare).toBeLessThanOrEqual(0.45)
+        // Todas caben dentro del lienzo, con su forma (2:3).
+        expect(L.cols * L.rows).toBeGreaterThanOrEqual(n)
+        expect(L.cols * L.rows - n).toBe(L.empty)
+        expect(L.h / L.w).toBeCloseTo(1.5)
+        expect(L.cols * L.w).toBeLessThanOrEqual(W + 1e-6)
+        expect(L.rows * L.h).toBeLessThanOrEqual(H + 1e-6)
+        // El texto de la placa cabe en su hueco (como mucho al 60 %), dentro del lienzo y sin tapar portadas.
+        expect(L.scale).toBeGreaterThanOrEqual(0.6)
+        expect(L.box.w).toBeGreaterThanOrEqual(pw! * L.scale - 1e-6)
+        // Alto: el texto pequeño (60) no encoge; solo la cifra.
+        expect(L.box.h).toBeGreaterThanOrEqual(60 + (ph! - 60) * L.scale - 1e-6)
+        expect(L.box.x + L.box.w).toBeLessThanOrEqual(W + 1e-6)
+        expect(L.box.y + L.box.h).toBeLessThanOrEqual(H + 1e-6)
+        for (let k = 0; k < n; k++) {
+          const x = (k % L.cols) * L.w
+          const y = Math.floor(k / L.cols) * L.h
+          const overlap =
+            x < L.box.x + L.box.w - 1e-6 && x + L.w > L.box.x + 1e-6 && y < L.box.y + L.box.h - 1e-6 && y + L.h > L.box.y + 1e-6
+          expect(overlap, `portada ${k}`).toBe(false)
+        }
       })
     }
   }
+
+  it('con 4 libros en 9:16, portadas grandes (dos columnas) y la cifra abajo', () => {
+    const L = wallLayout(4, 360, 640, 150, 110)
+    expect(L.cols).toBe(2)
+    expect(L.box.y).toBeGreaterThan(400)
+  })
 })

@@ -111,8 +111,8 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   menú del sistema. Solo existe en HTTPS, así que en la copia local por IP no aparece; se prueba al desplegar.
 - **Plantillas de la imagen** (decidido el 22-12-2026, boceto F): la E y tres más: **tipográfica** (cartel sin portadas),
   **muro de portadas** (a sangre, con una placa del acento; corregido el 22-12-2026 a petición del usuario: salen
-  **todos** los libros, en una cuadrícula que llena el lienzo justo, y la placa va en sus propias casillas sin tapar
-  ninguno) y **calendario** (los meses con sus portadas y páginas).
+  **todos** los libros y la placa no tapa ninguno; y el 23-12-2026: **sin recortar ninguna portada**, todas con su forma
+  2:3 y tan grandes como quepan; lo que sobra es la placa del acento, con la cifra en el hueco más grande) y **calendario** (los meses con sus portadas y páginas).
 - **Técnica de la imagen** (decidido el 22-12-2026 tras la prueba): canvas 2D. Satori + resvg pesaban 1,8 MB comprimidos;
   canvas, 5 KB, nítido a 2160 px.
 - **Sin Worker de portadas** (decidido el 22-12-2026): las portadas de Open Library tienen CORS y se dibujan en el canvas

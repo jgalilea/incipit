@@ -502,53 +502,78 @@ async function renderTipo(data: ExportData, format: ExportFormat, accent: Accent
 export interface WallLayout {
   cols: number
   rows: number
-  /** Casillas de la placa, abajo a la izquierda: `blockCols` × `blockRows`. */
-  blockCols: number
-  blockRows: number
-  /** Casillas sobrantes: alargan la placa por la fila de abajo, a su derecha. */
+  /** Ancho y alto de cada portada (siempre 2:3: no se recorta ninguna). */
+  w: number
+  h: number
+  /** Casillas libres al final de la última fila. */
   empty: number
+  /** Hueco del texto de la placa (lo que no tapan las portadas es todo del acento). */
+  box: { x: number; y: number; w: number; h: number }
+  /** Escala del texto de la placa (0,6–1) para que quepa en su hueco. */
+  scale: number
 }
 
 /**
- * Cuadrícula del muro: llena el lienzo justo, con todos los libros a la vista
- * (antes se cortaban los de abajo) y una placa en sus propias casillas, sin
- * tapar ninguno. Las casillas se acercan todo lo posible a la forma de una
- * portada (2:3); si no es exacta, la portada se recorta un poco.
+ * Muro: todas las portadas **con su forma** (2:3, sin recortarlas: antes se
+ * estiraban las casillas para llenar el lienzo y con pocos libros quedaban
+ * casi cuadradas), tan grandes como quepan, arriba a la izquierda. Lo que
+ * sobra (la franja de abajo, la de la derecha o las casillas libres de la
+ * última fila) es la placa del acento; la cifra va en el hueco más grande.
  */
-export function wallLayout(n: number, W: number, H: number, plateW: number, plateH: number): WallLayout {
+export function wallLayout(
+  n: number,
+  W: number,
+  H: number,
+  plateW: number,
+  plateH: number,
+  /** Lo que no encoge en la placa: los dos textos pequeños y los márgenes (solo encoge la cifra). */
+  fixedH = 60,
+): WallLayout {
   let best: (WallLayout & { score: number }) | null = null
-  const max = n + 4
-  for (let cols = 1; cols <= max; cols++) {
-    const w = W / cols
-    const minBc = Math.ceil(plateW / w - 1e-9)
-    if (minBc > cols) continue
-    for (let rows = 1; rows <= max; rows++) {
-      const h = H / rows
-      const aspect = h / w
-      if (aspect < 1.05 || aspect > 2.1) continue
-      const minBr = Math.ceil(plateH / h - 1e-9)
-      if (minBr > rows) continue
-      for (let bc = minBc; bc <= cols; bc++) {
-        for (let br = minBr; br <= rows; br++) {
-          const empty = cols * rows - bc * br - n
-          if (empty < 0 || empty > cols - bc) continue
-          const score =
-            2 * Math.abs(Math.log(aspect / 1.5)) +
-            // Placa más grande de lo necesario: resta sitio a las portadas.
-            (3 * ((bc * br + empty) * w * h - plateW * plateH)) / (W * H) +
-            // Las sobrantes hacen una escalera en la placa si tiene más de una fila.
-            (br > 1 ? 0.15 * empty : 0)
-          if (!best || score < best.score) best = { cols, rows, blockCols: bc, blockRows: br, empty, score }
-        }
+  const count = Math.max(1, n)
+  for (let cols = 1; cols <= count + 4; cols++) {
+    const rows = Math.ceil(count / cols)
+    const empty = rows * cols - count
+    const fit = (w: number, hh: number) => Math.min(w / cols, hh / (rows * 1.5))
+    // Tamaños posibles: lo más grande que cabe, o un poco menos para dejar sitio a la placa abajo o a la derecha.
+    const sizes = new Set<number>()
+    for (const k of [0, 0.85, 1]) {
+      sizes.add(fit(W, H - k * plateH))
+      sizes.add(fit(W - k * plateW, H))
+    }
+    for (const w of sizes) {
+      if (w <= 0) continue
+      const h = w * 1.5
+      const gw = cols * w
+      const gh = rows * h
+      const boxes = [
+        { x: 0, y: gh, w: W, h: H - gh }, // franja de abajo
+        { x: gw, y: 0, w: W - gw, h: H }, // franja de la derecha
+        ...(empty ? [{ x: (cols - empty) * w, y: (rows - 1) * h, w: W - (cols - empty) * w, h: H - (rows - 1) * h }] : []), // casillas libres
+      ]
+      for (const box of boxes) {
+        // Solo encoge la cifra: el texto pequeño de arriba y de abajo ocupa siempre lo mismo.
+        const scale = Math.min(1, box.w >= plateW ? 1 : (box.w - 32) / (plateW - 32), (box.h - fixedH) / (plateH - fixedH))
+        if (scale < 0.6) continue
+        // Cuanto más lienzo tapan las portadas, mejor. Peor si el texto de la placa queda pequeño o si
+        // sobra color fuera de su hueco (una franja a la derecha y otra abajo, por ejemplo).
+        const covered = (count * w * h) / (W * H)
+        const loose = Math.max(0, 1 - covered - (box.w * box.h) / (W * H))
+        const score = covered - 0.6 * loose - (scale >= 0.85 ? 0 : 0.06) + scale * 0.001
+        if (!best || score > best.score) best = { cols, rows, w, h, empty, box, scale, score }
       }
     }
   }
-  if (!best) return { cols: 1, rows: n + 1, blockCols: 1, blockRows: 1, empty: 0 }
+  if (!best) {
+    // No debería pasar (con muchas columnas siempre sobra una franja), pero por si acaso: una fila.
+    const w = W / count
+    return { cols: count, rows: 1, w, h: w * 1.5, empty: 0, box: { x: 0, y: w * 1.5, w: W, h: H - w * 1.5 }, scale: 0.6 }
+  }
   const { score: _, ...layout } = best
   return layout
 }
 
-/** Todas las portadas, de borde a borde, con una placa del acento con la cifra. */
+/** Todas las portadas, de borde a borde y sin recortar, con una placa del acento con la cifra. */
 async function renderMuro(
   data: ExportData,
   format: ExportFormat,
@@ -559,8 +584,6 @@ async function renderMuro(
   const { canvas, ctx, W, H } = await setup(format)
   const { font, caps } = textTools(ctx)
   const colors = accentById(accent).light
-  ctx.fillStyle = '#0b0b0b'
-  ctx.fillRect(0, 0, W, H)
 
   // Lo que ocupa la placa como mínimo.
   const big = format === '11' ? 44 : 64
@@ -572,39 +595,27 @@ async function renderMuro(
   const plateW = Math.max(numW, headW, 80) + 32
   const plateH = 14 + 9 + 8 + big * 0.78 + 8 + 9 + 12
 
-  const L = wallLayout(data.covers.length, W, H, plateW, plateH)
-  const w = W / L.cols
-  const h = H / L.rows
-  const imgs = await loadAll(data.covers, w, loadCover, onProgress)
-  const inPlate = (r: number, c: number) =>
-    (r >= L.rows - L.blockRows && c < L.blockCols) || (r === L.rows - 1 && c < L.blockCols + L.empty)
-  let k = 0
-  for (let r = 0; r < L.rows; r++) {
-    for (let c = 0; c < L.cols; c++) {
-      if (inPlate(r, c)) continue
-      drawCover(ctx, imgs[k] ?? null, data.covers[k]!, c * w, r * h, w, h)
-      k++
-    }
-  }
-
-  // La placa, abajo a la izquierda (alargada por las sobrantes), con el texto pegado abajo.
-  ctx.fillStyle = colors.fill
-  ctx.fillRect(0, H - L.blockRows * h, L.blockCols * w, L.blockRows * h)
-  ctx.fillRect(0, H - h, (L.blockCols + L.empty) * w, h)
-  // Si la placa ha salido más grande de lo justo, la cifra crece hasta llenarla (hasta el doble).
   const fixedH = plateH - big * 0.78
-  font(800, big, -0.065)
-  const grow = Math.min(
-    2,
-    (L.blockCols * w - 30) / Math.max(1, ctx.measureText(String(data.books)).width),
-    (L.blockRows * h - fixedH) / (big * 0.78),
-  )
-  const size = big * Math.max(1, grow)
+  const L = wallLayout(data.covers.length, W, H, plateW, plateH, fixedH)
+  // El fondo es la placa: lo que no tapan las portadas queda del acento.
+  ctx.fillStyle = colors.fill
+  ctx.fillRect(0, 0, W, H)
+  const imgs = await loadAll(data.covers, L.w, loadCover, onProgress)
+  data.covers.forEach((c, k) => drawCover(ctx, imgs[k] ?? null, c, (k % L.cols) * L.w, Math.floor(k / L.cols) * L.h, L.w, L.h))
+
+  // El texto, en su hueco, pegado abajo a la izquierda.
+  const box = L.box
+  const base = big * L.scale
+  font(800, base, -0.065)
+  // Si el hueco es más grande de lo justo, la cifra crece hasta llenarlo (hasta el doble).
+  const grow = Math.min(2, (box.w - 30) / Math.max(1, ctx.measureText(String(data.books)).width), (box.h - fixedH) / (base * 0.78))
+  const size = base * Math.max(1, grow)
+  const bottom = box.y + box.h
   ctx.fillStyle = colors.on
-  caps(head, 16, H - 12 - 9 - 8 - size * 0.78 - 8)
+  caps(head, box.x + 16, bottom - 12 - 9 - 8 - size * 0.78 - 8)
   font(800, size, -0.065)
-  ctx.fillText(String(data.books), 14 - size * 0.02, H - 12 - 9 - 8)
-  caps(data.books === 1 ? 'Libro leído' : 'Libros leídos', 16, H - 12)
+  ctx.fillText(String(data.books), box.x + 14 - size * 0.02, bottom - 12 - 9 - 8)
+  caps(data.books === 1 ? 'Libro leído' : 'Libros leídos', box.x + 16, bottom - 12)
   return canvas
 }
 
