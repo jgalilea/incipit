@@ -11,11 +11,15 @@ import { originalLanguage, pickMainEdition, writtenLanguage } from './edition'
 import type { MatchResult } from './match'
 import { getAuthor, getEditions, getWork, idOf, searchWorks, searchWorksByIds, type FetchOptions, type OLSearchDoc } from './openLibrary'
 import { cleanTitle, splitTitle } from './text'
+import { romanize } from './authors'
+import { isLatinName } from '../lib/names'
 
 export interface SearchHit {
   workId: string
   title: string
   authors: string[]
+  /** Claves de Open Library de los autores, en el mismo orden (para romanizar sus nombres). */
+  authorKeys?: string[]
   year?: number
   coverId?: number
   editions: number
@@ -29,6 +33,7 @@ export function toHit(d: OLSearchDoc): SearchHit {
     workId: idOf(d.key),
     title: splitTitle(cleanTitle(es?.title ?? d.title)).title || d.title,
     authors: d.author_name ?? [],
+    authorKeys: d.author_key,
     year: d.first_publish_year,
     coverId: es?.cover_i ?? d.cover_i,
     editions: d.edition_count ?? 0,
@@ -39,6 +44,26 @@ export function toHit(d: OLSearchDoc): SearchHit {
 /** Obras concretas como resultados de búsqueda (los tomos de una saga que la búsqueda no devolvió). */
 export async function hitsByIds(workIds: string[], opts: FetchOptions = {}): Promise<SearchHit[]> {
   return (await searchWorksByIds(workIds, opts)).map(toHit)
+}
+
+/**
+ * Los resultados con los autores en alfabeto latino (Open Library da «Лев Толстой»):
+ * una consulta a Wikidata para todos, y solo si alguno lo necesita. Devuelve solo
+ * los que cambian.
+ */
+export async function romanizeHits(hits: SearchHit[], opts: FetchOptions = {}): Promise<SearchHit[]> {
+  const pending = hits.filter((h) => h.authors.some((a) => !isLatinName(a)))
+  if (!pending.length) return []
+  const entries = pending.flatMap((h) => h.authors.map((name, i) => ({ name, key: h.authorKeys?.[i] })))
+  // Cada búsqueda trae autores distintos: guardar la respuesta solo llenaría la caché.
+  const names = await romanize(entries, { persist: false, ...opts })
+  let at = 0
+  return pending
+    .map((h) => {
+      const authors = names.slice(at, (at += h.authors.length))
+      return authors.some((a, i) => a !== h.authors[i]) ? { ...h, authors } : null
+    })
+    .filter((h): h is SearchHit => !!h)
 }
 
 export async function search(q: string, opts: FetchOptions & { offset?: number } = {}) {
@@ -55,9 +80,10 @@ export async function resolveWork(workId: string, language: Book['language'] = '
     .map((a) => a.author?.key)
     .filter((k): k is string => !!k)
     .slice(0, 3)
-  const authors = (await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null))))
-    .map((a) => a?.name)
-    .filter((n): n is string => !!n)
+  const docs = await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null)))
+  const entries = keys.map((key, i) => ({ key, doc: docs[i], name: docs[i]?.name ?? '' })).filter((e) => e.name)
+  // En alfabeto latino: la ficha de Open Library trae a muchos en el suyo («Фёдор Достоевский»).
+  const authors = await romanize(entries, o)
   const editions = await getEditions(workId, o)
   const original = originalLanguage(editions)
   let main = await pickMainEdition(editions, language === 'original' ? (writtenLanguage(editions) ?? original ?? 'eng') : 'spa', checkCover)

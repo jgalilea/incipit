@@ -169,6 +169,10 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
   5. Con portada válida.
   6. Con ISBN-13 y número de páginas.
 - Si el usuario **fija una edición**, la app nunca la vuelve a cambiar.
+- **Nombres de autor en alfabeto latino, sin traducirlos** (decidido con el usuario el 23-12-2026: «quiero romanizar los
+  nombres pero no traducirlos al español; Leo Tolstoy se quedaría así»). Open Library da a muchos autores en su alfabeto
+  («Лев Толстой», «村上春樹»): se cambian por su nombre de Wikidata multilingüe o en inglés («Leo Tolstoy», «Haruki
+  Murakami») o, si no lo tiene, por el nombre personal de su ficha. Los que ya están en alfabeto latino no se tocan.
 - Si una sinopsis solo existe en inglés, se muestra en inglés con un botón «Traducir»: el traductor del navegador si lo hay y, si no, Workers AI con caché.
 
 ## Importación desde Goodreads

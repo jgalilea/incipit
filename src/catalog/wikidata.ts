@@ -12,6 +12,7 @@
  */
 import { catalogFetch, type FetchOptions } from './openLibrary'
 import { normalize } from './text'
+import { isLatinName } from '../lib/names'
 
 const SPARQL = 'https://query.wikidata.org/sparql'
 
@@ -255,6 +256,31 @@ export async function seriesByTitle(
     const list = byPair.get(`${p.title}|${p.author}`)
     const best = list && pickSeries([...list.values()])
     if (best && !out.has(p.workId)) out.set(p.workId, best)
+  }
+  return out
+}
+
+/**
+ * Nombres de autores en alfabeto latino, por su id de Open Library (OL…A): la
+ * etiqueta multilingüe o, si no, la inglesa de Wikidata. Romanizado, pero sin
+ * traducir al español («Leo Tolstoy», no «León Tolstói»; decidido con el usuario
+ * el 23-12-2026). Una sola consulta para todos.
+ */
+export async function latinAuthorNames(olKeys: string[], opts: FetchOptions = {}): Promise<Map<string, string>> {
+  const ids = [...new Set(olKeys.filter((k) => /^OL\d+A$/.test(k)))]
+  const out = new Map<string, string>()
+  if (!ids.length) return out
+  const rows = await sparql(
+    `SELECT ?olid ?mul ?en WHERE {
+      VALUES ?olid { ${ids.map((id) => `"${id}"`).join(' ')} } ?a wdt:P648 ?olid .
+      OPTIONAL { ?a rdfs:label ?mul FILTER(lang(?mul) = "mul") }
+      OPTIONAL { ?a rdfs:label ?en FILTER(lang(?en) = "en") } }`,
+    { persist: true, ...opts },
+  )
+  for (const r of rows) {
+    const id = r.olid?.value
+    const name = [r.mul?.value, r.en?.value].find((n): n is string => !!n && isLatinName(n))
+    if (id && name && !out.has(id)) out.set(id, name)
   }
   return out
 }

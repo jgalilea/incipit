@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CatalogError } from '../../catalog/openLibrary'
-import { addFromSearch, hitsByIds, search, type SearchHit } from '../../catalog/search'
+import { addFromSearch, hitsByIds, romanizeHits, search, type SearchHit } from '../../catalog/search'
 import { deleteBook } from '../../db/repo'
 import { seriesByTitle, seriesForWorks, seriesMembers, type WikidataSeries } from '../../catalog/wikidata'
 import { splitTitle } from '../../catalog/text'
@@ -56,6 +56,16 @@ export function Search({ initial }: { initial?: string }) {
       const { hits, total } = await search(term, { signal: ctrl.signal })
       if (ctrl.signal.aborted) return
       setState({ kind: 'done', hits, total })
+      // Autores en otro alfabeto («Лев Толстой»): romanizados en cuanto llegan, sin frenar la lista.
+      const romanized = (list: SearchHit[]) =>
+        void romanizeHits(list, { signal: ctrl.signal })
+          .then((fixed) => {
+            if (ctrl.signal.aborted || !fixed.length) return
+            const byId = new Map(fixed.map((h) => [h.workId, h]))
+            setState((st) => (st.kind === 'done' ? { ...st, hits: st.hits.map((h) => byId.get(h.workId) ?? h) } : st))
+          })
+          .catch(() => undefined)
+      romanized(hits)
       // La saga de todos los resultados, sin frenar la lista: primero por enlace directo y,
       // para los que falten, por título y autor (cada pasada, una sola consulta a Wikidata).
       setSeriesLoading(true)
@@ -98,6 +108,7 @@ export function Search({ initial }: { initial?: string }) {
           const added = extra.filter((h) => !have.has(h.workId)).map((h) => (member(h)?.spanish ? { ...h, title: member(h)!.title } : h))
           if (added.length) {
             setState((st) => (st.kind === 'done' ? { ...st, hits: [...st.hits, ...added] } : st))
+            romanized(added)
             setSeries((s) => ({
               ...s,
               ...Object.fromEntries(added.map((h) => [h.workId, { ...wanted, index: member(h)?.index }] as const)),

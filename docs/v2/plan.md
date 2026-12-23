@@ -214,6 +214,15 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
   se colaba junto al botón de borrar.
 - [x] Pruebas de toda la sincronización y **revisión independiente** (23-12-2026): lo encontrado y arreglado, en
   [sincronizacion.md](sincronizacion.md) («Revisión independiente»).
+- [x] Sagas y autores, tras probar en el ordenador (23-12-2026):
+  - Al tocar la saga no salía la búsqueda por saga, las sagas de Buscar no llegaban y un libro añadido se quedó sin saga.
+    La causa: la fecha de corte para repasar libros (`ENRICH_FIX`) estaba en el futuro, así que cada apertura de la app
+    repasaba la biblioteca entera contra Wikidata (en el ordenador, recién vinculado y sin caché, cientos de consultas) y
+    ocupaba sus dos huecos. Arreglado, y lo de fondo deja siempre un hueco libre a lo que pide el usuario y espera tras
+    un 429. Además, al añadir desde Buscar se guarda la saga que decía la lista, y los libros que llegan de otro
+    dispositivo sin completar se completan aquí al cabo de un minuto.
+  - Autores en otro alfabeto, romanizados sin traducir (ver [decisiones.md](decisiones.md)): en la lista, la ficha previa,
+    al añadir y al emparejar, y una vez en los libros que ya los tenían así.
 - [ ] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt`.
 - [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
 

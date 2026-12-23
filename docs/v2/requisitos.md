@@ -144,6 +144,15 @@ Además:
   en uno y visitar el otro al rato». «Cubre toda la sincronización con tests». «Lanza un revisor independiente sin
   contexto para comprobar que todo está ok».
 
+## Ronda 12 — Sagas y autores en el ordenador (23-12-2026)
+
+- «En desktop, al pulsar sobre la saga de un libro no se abre el buscador por sagas.»
+- «En desktop, cuando hago una búsqueda no parece que se carguen las sagas al esperar.»
+- «He agregado el libro en desktop, que no salen las sagas, y ya no se muestra; pero si hago la búsqueda en el móvil sí que
+  sale la saga en la lista de la búsqueda, pero no en el detalle.»
+- «Hay nombres de autores extranjeros que no se traducen» (captura: «Лев Толстой» en Buscar). Preguntado qué hacer:
+  **«Quiero romanizar los nombres pero no traducirlos al español; Leo Tolstoy se quedaría así.»**
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

@@ -112,6 +112,15 @@ describe('emparejar por ISBN', () => {
     expect(urls.some((u) => u.pathname === '/search.json')).toBe(false)
   })
 
+  it('un autor que Open Library da en otro alfabeto llega romanizado (sin Wikidata, con su nombre personal)', async () => {
+    const c = mistborn()
+    c.isbn = { '9788466658898': esEdition('OL11M', 'OL1W') }
+    c.authors = { OL1A: { name: 'Фёдор Достоевский', personal_name: 'Dostoyevsky, Fyodor' } }
+    serve(c)
+    const r = await matchBook({ title: 'El imperio final', author: 'Fyodor Dostoyevsky', isbn: '9788466658898' })
+    expect(r.found && r.authors).toEqual(['Fyodor Dostoyevsky'])
+  })
+
   it('si la obra no tiene autor, el ISBN basta', async () => {
     const c = mistborn()
     c.works = { OL1W: work('OL1W', 'The Final Empire', '') }

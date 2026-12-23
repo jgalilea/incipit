@@ -4,10 +4,10 @@ import type { Book } from '../lib/model'
 import { bneByIsbn } from './bne'
 import { enrichBook, enrichment, wikidataForWork } from './enrich'
 import { getAuthor, getWork } from './openLibrary'
-import { findWikidata, type WikidataInfo } from './wikidata'
+import { findWikidata, latinAuthorNames, type WikidataInfo } from './wikidata'
 
 // Ninguna fuente de verdad: Wikidata, la BNE y Open Library simuladas.
-vi.mock('./wikidata', () => ({ findWikidata: vi.fn() }))
+vi.mock('./wikidata', () => ({ findWikidata: vi.fn(), latinAuthorNames: vi.fn(async () => new Map()) }))
 vi.mock('./bne', async (importOriginal) => ({ ...(await importOriginal<typeof import('./bne')>()), bneByIsbn: vi.fn() }))
 vi.mock('./openLibrary', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./openLibrary')>()),
@@ -54,6 +54,7 @@ beforeEach(async () => {
   bne.mockResolvedValue(null)
   work.mockResolvedValue({ key: '/works/OL1W', title: 'The Final Empire', authors: [{ author: { key: '/authors/OL1A' } }] })
   author.mockResolvedValue({ name: 'Brandon Sanderson', remote_ids: { wikidata: 'Q370827' } })
+  vi.mocked(latinAuthorNames).mockResolvedValue(new Map())
 })
 
 describe('la obra en Wikidata', () => {
@@ -215,5 +216,24 @@ describe('completar y guardar', () => {
     expect(await enrichBook('b1')).toBe(false)
     expect(await enrichBook('nada')).toBe(false)
     expect(wd).not.toHaveBeenCalled()
+  })
+})
+
+describe('autores en otro alfabeto', () => {
+  it('se romanizan con los de su obra (sin traducir); los latinos no se tocan', async () => {
+    author.mockResolvedValue({ name: 'Фёдор Достоевский', personal_name: 'Fyodor Mikhaylovich Dostoyevsky' })
+    vi.mocked(latinAuthorNames).mockResolvedValue(new Map([['OL1A', 'Fyodor Dostoyevsky']]))
+    const { patch } = await enrichment(book({ authors: ['Фёдор Достоевский', 'Juan López-Morillas'] }))
+    expect(patch.authors).toEqual(['Fyodor Dostoyevsky', 'Juan López-Morillas'])
+    // Sin nada que romanizar, ni se pregunta.
+    vi.mocked(latinAuthorNames).mockClear()
+    expect((await enrichment(book())).patch.authors).toBeUndefined()
+    expect(latinAuthorNames).not.toHaveBeenCalled()
+  })
+
+  it('si no hay nombre romanizado, se quedan como estaban', async () => {
+    author.mockResolvedValue({ name: 'Фёдор Достоевский' })
+    const { patch } = await enrichment(book({ authors: ['Фёдор Достоевский'] }))
+    expect(patch.authors).toBeUndefined()
   })
 })

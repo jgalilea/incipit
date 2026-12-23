@@ -4,6 +4,7 @@
  * catálogo.
  */
 import type { Book } from '../lib/model'
+import { isLatinName } from '../lib/names'
 
 /**
  * Los completados antes de este momento se repasan una vez:
@@ -20,7 +21,16 @@ import type { Book } from '../lib/model'
  */
 export const ENRICH_FIX = Date.UTC(2026, 11, 23, 11, 0)
 
+/**
+ * Los completados antes de este momento con algún autor en otro alfabeto se repasan una
+ * vez para romanizarlo (23-12-2026, decidido con el usuario). Solo esos, no toda la
+ * biblioteca. Como ENRICH_FIX, nunca en el futuro.
+ */
+export const AUTHORS_FIX = Date.UTC(2026, 11, 23, 20, 50)
+
 export function needsEnrichment(b: Book): boolean {
   if (b.deleted || !(b.workId || b.isbn) || b.match?.state === 'pending') return false
-  return !b.enrichedAt || (b.enrichedAt < ENRICH_FIX && !!b.workId)
+  if (!b.enrichedAt) return true
+  if (!b.workId) return false
+  return b.enrichedAt < ENRICH_FIX || (b.enrichedAt < AUTHORS_FIX && b.authors.some((a) => !isLatinName(a)))
 }

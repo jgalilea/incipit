@@ -200,6 +200,24 @@ export const WORKS: W[] = [
       }),
     ],
   },
+  // Un autor en otro alfabeto, como lo da Open Library (en la búsqueda y en su ficha): «Лев Толстой».
+  {
+    id: 'OL12W',
+    title: 'Guerra y paz',
+    author: { key: '/authors/OL12A', name: 'Лев Толстой' },
+    year: 1869,
+    description: 'Rusia, 1805.',
+    editions: [
+      ed(121, {
+        title: 'Guerra y paz',
+        publishers: ['Alba'],
+        publish_date: '2021',
+        isbn_13: ['9788490657000'],
+        number_of_pages: 1800,
+        covers: [12001],
+      }),
+    ],
+  },
   // Una saga con la misma obra repetida en Open Library (como «Juramentada»): la 2.ª no tiene enlace en Wikidata.
   ...(
     [
@@ -278,6 +296,9 @@ export const WIKIDATA: Record<
   },
 }
 
+/** Nombres de autores en Wikidata, por su id de Open Library (romanizados: multilingüe o inglés). */
+const AUTHOR_NAMES: Record<string, string> = { OL12A: 'Leo Tolstoy' }
+
 /** BNE simulada, por ISBN: corrige páginas (y el título, si hiciera falta). */
 export const BNE: Record<string, { title: string; pages: number; publisher: string; year: number }> = {
   '9788408163435': { title: 'La sombra del viento', pages: 569, publisher: 'Planeta', year: 2016 },
@@ -340,6 +361,12 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
           const sr = TITLE_SERIES[`${p.t.toLowerCase()}|${p.au}`]!
           return { t: { value: p.t }, au: { value: p.au }, s: ent(sr.item), ses: { value: sr.name }, n: { value: sr.n } }
         })
+      return json(route, { results: { bindings } })
+    }
+    // Nombres romanizados de autores, por su id de Open Library.
+    if (q.includes('?a wdt:P648 ?olid')) {
+      const ids = [...q.matchAll(/"(OL\d+A)"/g)].map((m) => m[1]!)
+      const bindings = ids.filter((id) => AUTHOR_NAMES[id]).map((id) => ({ olid: { value: id }, en: { value: AUTHOR_NAMES[id]! } }))
       return json(route, { results: { bindings } })
     }
     // Saga de varios resultados de Buscar a la vez.

@@ -30,6 +30,7 @@ import {
   type OLWork,
 } from './openLibrary'
 import { sameAuthor, similarity } from './text'
+import { romanize } from './authors'
 
 export interface MatchSeed {
   title: string
@@ -104,7 +105,8 @@ export async function matchBook(seed: MatchSeed, opts: FetchOptions = {}): Promi
     .map((a) => a.author?.key)
     .filter((k): k is string => !!k)
     .slice(0, 3)
-  const authorDocs = (await Promise.all(authorKeys.map((k) => getAuthor(k, o).catch(() => null)))).filter((a) => !!a)
+  const authorDocsAll = await Promise.all(authorKeys.map((k) => getAuthor(k, o).catch(() => null)))
+  const authorDocs = authorDocsAll.filter((a) => !!a)
   const names = authorDocs
     .flatMap((a) => [a.name, a.personal_name, a.fuller_name, ...(a.alternate_names ?? [])])
     .filter((n): n is string => !!n)
@@ -144,7 +146,11 @@ export async function matchBook(seed: MatchSeed, opts: FetchOptions = {}): Promi
     found: true,
     workId,
     work,
-    authors: authorDocs.map((a) => a.name).filter((x): x is string => !!x),
+    // En alfabeto latino: la ficha de Open Library trae a muchos en el suyo («Фёдор Достоевский»).
+    authors: await romanize(
+      authorKeys.map((key, i) => ({ key, doc: authorDocsAll[i], name: authorDocsAll[i]?.name ?? '' })).filter((e) => e.name),
+      o,
+    ),
     via,
     confidence,
     main,

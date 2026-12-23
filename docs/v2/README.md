@@ -57,8 +57,8 @@ Material de apoyo:
 ```sh
 N=~/.nvm/versions/node/v24.16.0/bin
 export PATH=$N:$PATH
-npm run typecheck && npm test   # tipos, 491 pruebas de lógica, motor y Worker (D1 simulado) y, aparte, el presupuesto de CPU
-npm run build && npm run e2e    # 56 pruebas (las de tiempos con 1.000 libros, al final y solas) de extremo a extremo contra el Worker de verdad (workerd y D1 local)
+npm run typecheck && npm test   # tipos, 508 pruebas de lógica, motor y Worker (D1 simulado) y, aparte, el presupuesto de CPU
+npm run build && npm run e2e    # 59 pruebas (las de tiempos con 1.000 libros, al final y solas) de extremo a extremo contra el Worker de verdad (workerd y D1 local)
 CAPTURAS=/carpeta npx playwright test screenshots   # capturas en claro y oscuro
 REAL_MATCH=1 npx vitest run src/catalog/real-match.test.ts   # emparejador con la biblioteca real (datos/)
 npm run dev                     # para probarla en el navegador (también la API, con D1 local)

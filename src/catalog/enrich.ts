@@ -16,6 +16,8 @@ import { isSpanishIsbn } from './language'
 import { getAuthor, getWork, type FetchOptions } from './openLibrary'
 import { splitTitle } from './text'
 import { findWikidata, type WikidataInfo } from './wikidata'
+import { latinAuthorsOfWork, romanizeWith } from './authors'
+import { isLatinName } from '../lib/names'
 
 /** La obra en Wikidata a partir de la de Open Library (con sus autores). */
 export async function wikidataForWork(workId: string, titles: string[], opts: FetchOptions = {}): Promise<WikidataInfo | null> {
@@ -43,11 +45,19 @@ export async function enrichment(
       failed = true
       return null
     })
-  const [wd, bne] = await Promise.all([
+  const foreign = !!book.workId && book.authors.some((a) => !isLatinName(a))
+  const [wd, bne, workAuthors] = await Promise.all([
     book.workId ? soft(wikidataForWork(book.workId, titles, opts)) : null,
     book.isbn && isSpanishIsbn(book.isbn) ? soft(bneByIsbn(book.isbn, opts)) : null,
+    // Autores en otro alfabeto («Фёдор Достоевский»): se romanizan con los de su obra.
+    foreign ? soft(latinAuthorsOfWork(book.workId!, opts)) : null,
   ])
   const patch: Partial<Book> = {}
+
+  if (workAuthors) {
+    const authors = romanizeWith(book.authors, workAuthors)
+    if (authors.some((a, i) => a !== book.authors[i])) patch.authors = authors
+  }
 
   if (bne) {
     const work = book.workId ? await db.works.get(book.workId) : undefined
