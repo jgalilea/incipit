@@ -26,6 +26,10 @@ export interface FetchOptions {
   /** Antigüedad máxima de lo guardado (30 días por defecto). */
   maxAge?: number
   retries?: number
+  /** Leer la respuesta como texto (la BNE responde en XML). */
+  text?: boolean
+  /** Cabeceras extra (Wikidata pide un Accept concreto). */
+  headers?: Record<string, string>
 }
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -37,7 +41,10 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     })
   })
 
-/** JSON de Open Library; null si no existe (404). */
+/**
+ * JSON (o texto) de un catálogo: Open Library, Wikidata, Wikipedia o la BNE.
+ * null si no existe (404). Con `persist`, la respuesta se guarda en IndexedDB.
+ */
 export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Promise<T | null> {
   const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${OL}${pathOrUrl}`
   const maxAge = opts.maxAge ?? 30 * 86_400_000
@@ -54,7 +61,7 @@ export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Pro
     try {
       const timeout = AbortSignal.timeout(20_000)
       res = await fetch(url, {
-        headers: { Accept: 'application/json' },
+        headers: { Accept: 'application/json', ...opts.headers },
         signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout,
       })
     } catch (err) {
@@ -74,7 +81,7 @@ export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Pro
       continue
     }
     if (!res.ok) throw new CatalogError(`Open Library respondió ${res.status}`, 'server')
-    const body = (await res.json()) as T
+    const body = (opts.text ? await res.text() : await res.json()) as T
     if (opts.persist) await db.http.put({ url, body, fetchedAt: Date.now() })
     return body
   }
@@ -134,6 +141,7 @@ export interface OLEdition {
 }
 
 export interface OLAuthor {
+  remote_ids?: { wikidata?: string }
   name?: string
   personal_name?: string
   fuller_name?: string
@@ -141,7 +149,11 @@ export interface OLAuthor {
 }
 
 /** Escapa lo que rompería la sintaxis de búsqueda (Solr). */
-export const cleanQuery = (s: string) => s.replace(/["\\:()[\]{}^~*?!/]/g, ' ').replace(/\s+/g, ' ').trim()
+export const cleanQuery = (s: string) =>
+  s
+    .replace(/["\\:()[\]{}^~*?!/]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 const SEARCH_FIELDS = [
   'key',
@@ -180,6 +192,20 @@ export async function searchWorks(q: string, opts: FetchOptions & { limit?: numb
   return { total: res?.numFound ?? 0, docs: (res?.docs ?? []).filter((d) => d.key && d.title) }
 }
 
+/** Varias obras por su id, con los mismos campos que la búsqueda (para completar una saga). */
+export async function searchWorksByIds(workIds: string[], opts: FetchOptions = {}) {
+  const ids = workIds.filter((id) => /^OL\d+W$/.test(id))
+  if (!ids.length) return []
+  const params = new URLSearchParams({
+    q: `key:(${ids.map((id) => `/works/${id}`).join(' OR ')})`,
+    lang: 'es',
+    fields: SEARCH_FIELDS,
+    limit: String(ids.length),
+  })
+  const res = await olJson<{ docs: OLSearchDoc[] }>(`/search.json?${params}`, opts)
+  return (res?.docs ?? []).filter((d) => d.key && d.title)
+}
+
 export const getWork = (workId: string, opts?: FetchOptions) => olJson<OLWork>(`/works/${workId}.json`, opts)
 export const getEditionByIsbn = (isbn: string, opts?: FetchOptions) => olJson<OLEdition>(`/isbn/${isbn}.json`, opts)
 export const getAuthor = (key: string, opts?: FetchOptions) => olJson<OLAuthor>(`${key}.json`, opts)
@@ -189,10 +215,7 @@ export async function getEditions(workId: string, opts: FetchOptions & { max?: n
   const all: OLEdition[] = []
   const max = opts.max ?? 1200
   for (let offset = 0; offset < max; offset += 200) {
-    const page = await olJson<{ entries?: OLEdition[]; size?: number }>(
-      `/works/${workId}/editions.json?limit=200&offset=${offset}`,
-      opts,
-    )
+    const page = await olJson<{ entries?: OLEdition[]; size?: number }>(`/works/${workId}/editions.json?limit=200&offset=${offset}`, opts)
     const entries = page?.entries ?? []
     all.push(...entries)
     if (entries.length < 200) break
@@ -203,3 +226,6 @@ export async function getEditions(workId: string, opts: FetchOptions & { max?: n
 export const idOf = (key: string) => key.replace(/^\/(works|books|authors)\//, '')
 
 export const descriptionOf = (d: OLWork['description']) => (typeof d === 'string' ? d : d?.value)
+
+/** Alias con nombre general: sirve para cualquier catálogo, no solo Open Library. */
+export const catalogFetch = olJson

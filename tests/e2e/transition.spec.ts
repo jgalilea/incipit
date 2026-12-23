@@ -46,10 +46,12 @@ test('la portada vuela de la lista a la ficha y vuelve al ir atrás', async ({ p
   // Atrás: regresa a su sitio en la lista.
   await page.getByRole('button', { name: '← Biblioteca' }).click()
   await expect(page.locator('.now-row')).toBeVisible()
-  await expect.poll(() => transitions(page)).toEqual([
-    { before: [''], after: ['book-cover'] },
-    { before: ['book-cover'], after: [''] },
-  ])
+  await expect
+    .poll(() => transitions(page))
+    .toEqual([
+      { before: [''], after: ['book-cover'] },
+      { before: ['book-cover'], after: [''] },
+    ])
   // Desde el título de «Leyendo ahora»: vuela la portada de esa fila.
   await page.locator('.now-row h3 a').first().click()
   await expect.poll(async () => ((await transitions(page)) as unknown[]).at(-1)).toEqual({ before: ['now-cover'], after: ['book-cover'] })

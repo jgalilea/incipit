@@ -16,6 +16,28 @@ export function needsReview(b: Book): boolean {
   return b.match.state === 'notFound' || b.match.state === 'error' || (b.match.state === 'matched' && b.match.confidence !== 'high')
 }
 
+export type MissingField = 'pages' | 'cover'
+
+/**
+ * Lo que le falta a un libro: páginas, o portada si viene del catálogo (se
+ * puede conseguir cambiando de edición). No cuenta mientras se empareja o se
+ * completa con Wikidata y la BNE (aún puede llegar), ni si el usuario lo dio
+ * por bueno.
+ */
+export function missingData(b: Book): MissingField[] {
+  if (b.deleted || b.dataReviewed || b.match?.state === 'pending') return []
+  if (!b.enrichedAt && (b.workId || b.isbn)) return []
+  const out: MissingField[] = []
+  if (!b.pages) out.push('pages')
+  if (!b.coverId && b.workId) out.push('cover')
+  return out
+}
+
+/** Los avisos de un libro: dudoso de la importación, datos incompletos, o nada. */
+export function toCheck(b: Book): { doubtful: boolean; missing: MissingField[] } {
+  return { doubtful: needsReview(b), missing: missingData(b) }
+}
+
 export function importStats(books: Book[]): ImportStats {
   const s: ImportStats = { total: 0, pending: 0, good: 0, review: 0, notFound: 0 }
   for (const b of books) {

@@ -1,12 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { applyMatch } from '../../catalog/apply'
+import { enrichBook } from '../../catalog/enrich'
 import { resolveWork } from '../../catalog/search'
 import { normalize } from '../../catalog/text'
 import { db } from '../../db/db'
 import { stamp, updateBook } from '../../db/repo'
 import { startMatchQueue } from '../../import/queue'
-import { needsReview } from '../../import/stats'
+import { missingData, needsReview } from '../../import/stats'
+import { t } from '../../strings'
 import type { Book } from '../../lib/model'
 import { back } from '../../router'
 import { Cover } from '../../ui/Cover'
@@ -28,6 +30,8 @@ export function Review() {
   const [seen, setSeen] = useState<string[]>([])
 
   const items = useMemo(() => (books ?? []).filter((b) => needsReview(b) || seen.includes(b.id)), [books, seen])
+  // Con datos incompletos (y no dudosos: esos ya están arriba).
+  const incomplete = useMemo(() => (books ?? []).filter((b) => !needsReview(b) && missingData(b).length), [books])
 
   const series = useMemo(() => {
     const groups = new Map<string, { name: string; books: Book[] }>()
@@ -110,7 +114,7 @@ export function Review() {
                     const m = await resolveWork(hit.workId, b.language)
                     if (!m) throw new Error('Sin obra')
                     setSeen((s) => [...s, b.id])
-                    await applyMatch(b.id, m, { reviewed: true, confidence: 'high' })
+                    void enrichBook(await applyMatch(b.id, m, { reviewed: true, confidence: 'high' })).catch(() => undefined)
                     setPicking(null)
                   }}
                 />
@@ -120,9 +124,40 @@ export function Review() {
         })}
       </ul>
 
+      {incomplete.length > 0 && (
+        <>
+          <Section n={2} title={t.check.section} aside={incomplete.length} />
+          <ul className="review-list">
+            {incomplete.map((b) => (
+              <li key={b.id}>
+                <div className="review-row">
+                  <Cover book={b} className="review-cover" />
+                  <div>
+                    <span className="tag caps">{t.check.tagIncomplete}</span>
+                    <h3>
+                      <Link to={{ name: 'book', id: b.id }}>{b.title}</Link>
+                    </h3>
+                    <p>{b.authors.join(', ')}</p>
+                    <p className="note">{t.check.missingLine(missingData(b).map((m) => t.check.missing[m]))}</p>
+                  </div>
+                </div>
+                <div className="actions tight">
+                  <Link className="btn-small btn-solid" to={{ name: 'book', id: b.id }}>
+                    {t.check.edit}
+                  </Link>
+                  <button type="button" className="btn-small" onClick={() => void updateBook(b.id, { dataReviewed: true })}>
+                    {t.check.keep}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       {series.length > 0 && (
         <>
-          <Section n={2} title="Idioma por saga" aside={series.length} />
+          <Section n={incomplete.length > 0 ? 3 : 2} title="Idioma por saga" aside={series.length} />
           <p className="note">Cada saga se muestra en español si hay edición. Activa «Original» para pasarla a su idioma original.</p>
           <ul className="switch-list">
             {series.map((g) => {

@@ -59,8 +59,11 @@ npm run dev                     # para probarla en el navegador
 
 1. Que el usuario instale la app en el móvil, importe su CSV real, revise los dudosos y la use a diario. Con eso, la fase 1
    está terminada. Lo que salga de ese uso, se corrige.
-2. **Investigar otras fuentes de datos** (Google Books, BNE, Wikidata…): ver «Investigación pendiente» en [plan.md](plan.md).
-3. Después, la **fase 2** (resumen anual, exportaciones y el Worker de portadas).
+2. ~~Investigar otras fuentes de datos~~: hecho; Wikidata y BNE ya completan los libros. Google Books, pendiente de clave.
+3. **Fase 2 hecha en la rama `fuentes`** (sin publicar), con todos los ajustes que pidió el usuario al probarla en el
+   móvil (ver plan.md). Falta cerrarla: unir `fuentes` a `main`, desplegar (`npm run deploy`; Workers Builds sigue sin
+   conectar) y que el usuario comparta su resumen desde el móvil en producción. Después, la fase 3 (cuentas y
+   sincronización).
 
 Para desplegar: push a `main` (Workers Builds construye y publica). A mano, `npm run deploy` con la sesión de
 `npx cf auth login`. En ambos casos, pregunta antes al usuario.

@@ -6,14 +6,65 @@ import { STATUSES, type Book } from '../../lib/model'
 import { back, navigate } from '../../router'
 import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
+import { Link } from '../../ui/TabBar'
 import { Rating } from '../../ui/Rating'
 import { Section } from '../../ui/Section'
 import { Segmented } from '../../ui/Segmented'
 import { useToast } from '../../ui/Toast'
+import { toCheck } from '../../import/stats'
 import { BookForm } from './BookForm'
 import { EditionPicker } from './EditionPicker'
 import { Readings } from './Readings'
 import { Synopsis } from './Synopsis'
+import { SeriesBooks, useSeriesBooks } from './SeriesBooks'
+
+/** Aviso de la ficha si el libro es dudoso (de la importación) o le faltan datos, con cómo arreglarlo. */
+function BookCheck({ book, onEdit, onEditions }: { book: Book; onEdit: () => void; onEditions: () => void }) {
+  const { doubtful, missing } = toCheck(book)
+  if (!doubtful && !missing.length) return null
+  return (
+    <div className="book-check" role="note">
+      {doubtful && (
+        <p>
+          <b>{t.check.doubtfulLine}</b> {book.match?.sourceTitle && t.check.fromGoodreads(book.match.sourceTitle)}
+        </p>
+      )}
+      {missing.length > 0 && <p>{t.check.missingLine(missing.map((m) => t.check.missing[m]))}</p>}
+      <div className="actions">
+        {doubtful ? (
+          <>
+            <button
+              type="button"
+              className="btn-small btn-solid"
+              onClick={() => void updateBook(book.id, { match: { ...book.match!, reviewed: true } })}
+            >
+              {t.check.ok}
+            </button>
+            <button type="button" className="btn-small" onClick={() => navigate({ name: 'review' })}>
+              {t.check.review}
+            </button>
+          </>
+        ) : (
+          <>
+            {missing.includes('pages') && (
+              <button type="button" className="btn-small btn-solid" onClick={onEdit}>
+                {t.check.edit}
+              </button>
+            )}
+            {missing.includes('cover') && (
+              <button type="button" className={missing.includes('pages') ? 'btn-small' : 'btn-small btn-solid'} onClick={onEditions}>
+                {t.check.changeEdition}
+              </button>
+            )}
+            <button type="button" className="btn-small" onClick={() => void updateBook(book.id, { dataReviewed: true })}>
+              {t.check.keep}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
 
 export function BookDetail({ id }: { id: string }) {
   const book = useBook(id)
@@ -21,6 +72,7 @@ export function BookDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState(false)
   const [editions, setEditions] = useState(false)
   const toast = useToast()
+  const siblings = useSeriesBooks(book ?? ({ id: '' } as Book))
 
   if (book === undefined || readings === undefined) return <main className="screen" aria-busy="true" />
   if (book === null) {
@@ -41,7 +93,8 @@ export function BookDetail({ id }: { id: string }) {
           submitLabel={t.save}
           onCancel={() => setEditing(false)}
           onSubmit={async (f) => {
-            const undo = await updateBook(book.id, f)
+            const seriesChanged = (f.series ?? '') !== (book.series ?? '') || (f.seriesIndex ?? '') !== (book.seriesIndex ?? '')
+            const undo = await updateBook(book.id, seriesChanged ? { ...f, seriesSource: 'manual' } : f)
             setEditing(false)
             toast({ message: 'Datos guardados', undo: () => restore({ book: undo.book, readings: undo.readings }) })
           }}
@@ -80,13 +133,27 @@ export function BookDetail({ id }: { id: string }) {
             <dl className="book-data">
               <div>
                 <dt className="caps">{t.book.author}</dt>
-                <dd>{book.authors.join(', ') || '—'}</dd>
+                <dd>
+                  {/* Autor y saga: al tocarlos se busca por ese término. */}
+                  {book.authors.length
+                    ? book.authors.map((a, i) => (
+                        <span key={a}>
+                          {i > 0 && ', '}
+                          <Link className="data-link" to={{ name: 'search', q: a }}>
+                            {a}
+                          </Link>
+                        </span>
+                      ))
+                    : '—'}
+                </dd>
               </div>
               {book.series && (
                 <div>
                   <dt className="caps">{t.book.series}</dt>
                   <dd>
-                    {book.series}
+                    <Link className="data-link" to={{ name: 'search', q: book.series }}>
+                      {book.series}
+                    </Link>
                     {book.seriesIndex ? `, ${book.seriesIndex}` : ''}
                   </dd>
                 </div>
@@ -119,6 +186,7 @@ export function BookDetail({ id }: { id: string }) {
         </aside>
 
         <div className="book-main">
+          <BookCheck book={book} onEdit={() => setEditing(true)} onEditions={() => setEditions(true)} />
           <Section n={1} title={t.book.status} as="h2" />
           <Segmented
             variant="wide"
@@ -144,6 +212,13 @@ export function BookDetail({ id }: { id: string }) {
 
           <Section n={5} title={t.book.synopsis} />
           <Synopsis workId={book.workId} />
+
+          {siblings.length > 0 && (
+            <>
+              <Section n={6} title={t.book.otherInSeries} aside={book.series} />
+              <SeriesBooks books={siblings} />
+            </>
+          )}
         </div>
       </div>
     </main>

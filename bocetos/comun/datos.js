@@ -195,6 +195,7 @@
         ['c-suave.html', 'C · Suave'],
         ['d-oscuro.html', 'D · Oscuro'],
         ['e-propuesta.html', 'E · Propuesta'],
+        ['f-resumen.html', 'F · Resumen'],
         ['puntuacion.html', 'Puntuación'],
         ['index.html', 'Índice'],
       ]

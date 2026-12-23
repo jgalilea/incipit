@@ -9,6 +9,7 @@ import { updateBook } from '../../db/repo'
 import type { Book } from '../../lib/model'
 import { t } from '../../strings'
 import { Cover } from '../../ui/Cover'
+import { CloseButton } from '../../ui/CloseButton'
 
 const LANG_NAME: Record<string, string> = {
   spa: 'Español',
@@ -24,21 +25,33 @@ const LANG_NAME: Record<string, string> = {
 }
 
 /**
- * «Cambiar edición»: todas las ediciones de la obra, las del idioma del libro
- * primero y ordenadas con las mismas reglas que la edición principal. Elegir
- * una la fija: la app no la vuelve a cambiar.
+ * Lista de ediciones de una obra para elegir una: las del idioma pedido
+ * primero, ordenadas con las mismas reglas que la edición principal. La usan
+ * la ficha y el detalle de Buscar (para elegir la edición antes de añadirla).
  */
-export function EditionPicker({ book, onClose }: { book: Book; onClose: () => void }) {
+export function EditionList({
+  workId,
+  authors,
+  language,
+  currentId,
+  onChoose,
+}: {
+  workId: string
+  authors: string[]
+  language: Book['language']
+  currentId?: string
+  onChoose: (c: Candidate) => void
+}) {
   const [list, setList] = useState<Candidate[] | null>(null)
   const [shown, setShown] = useState(20)
   const [error, setError] = useState(false)
 
   useEffect(() => {
     let alive = true
-    getEditions(book.workId!, { persist: true })
+    getEditions(workId, { persist: true })
       .then((eds) => {
         if (!alive) return
-        const lang = book.language === 'original' ? undefined : 'spa'
+        const lang = language === 'original' ? undefined : 'spa'
         const first = lang ? rankEditions(eds, lang) : []
         const firstKeys = new Set(first.map((c) => c.edition.key))
         const rest = eds
@@ -50,43 +63,22 @@ export function EditionPicker({ book, onClose }: { book: Book; onClose: () => vo
     return () => {
       alive = false
     }
-  }, [book.workId, book.language])
-
-  const choose = async (c: Candidate) => {
-    await db.editions.put(toEdition(c.edition, book.workId!))
-    await updateBook(book.id, { ...editionFields(c, book.workId!), editionPinned: true })
-    onClose()
-  }
+  }, [workId, language])
 
   return (
-    <div className="edition-picker">
-      <p className="note">{t.editions.intro}</p>
-      {book.editionPinned && (
-        <button
-          type="button"
-          className="btn-small"
-          onClick={async () => {
-            await updateBook(book.id, { editionPinned: false })
-            const m = await resolveWork(book.workId!, book.language)
-            if (m) await applyMatch(book.id, m)
-            onClose()
-          }}
-        >
-          {t.editions.automatic}
-        </button>
-      )}
+    <>
       {error && <p className="error">{t.search.error}</p>}
       {!list && !error && <p className="note">{t.editions.loading}</p>}
       {list && list.length === 0 && <p className="note">{t.editions.none}</p>}
       {list && (
         <ul className="hits compact">
           {list.slice(0, shown).map((c) => {
-            const e = toEdition(c.edition, book.workId!)
-            const current = e.id === book.editionId
+            const e = toEdition(c.edition, workId)
+            const current = e.id === currentId
             return (
               <li key={e.id}>
-                <button type="button" className="hit" aria-current={current || undefined} onClick={() => choose(c)}>
-                  <Cover book={{ title: e.title, authors: book.authors, coverId: e.coverId }} className="hit-cover" />
+                <button type="button" className="hit" aria-current={current || undefined} onClick={() => onChoose(c)}>
+                  <Cover book={{ title: e.title, authors, coverId: e.coverId }} className="hit-cover" />
                   <span>
                     <b>{e.title}</b>
                     <small>
@@ -107,6 +99,42 @@ export function EditionPicker({ book, onClose }: { book: Book; onClose: () => vo
           {t.editions.more}
         </button>
       )}
+    </>
+  )
+}
+
+/**
+ * «Cambiar edición» en la ficha. Elegir una la fija: la app no la vuelve a cambiar.
+ */
+export function EditionPicker({ book, onClose }: { book: Book; onClose: () => void }) {
+  const choose = async (c: Candidate) => {
+    await db.editions.put(toEdition(c.edition, book.workId!))
+    await updateBook(book.id, { ...editionFields(c, book.workId!), editionPinned: true })
+    onClose()
+  }
+
+  return (
+    <div className="edition-picker">
+      <div className="panel-head">
+        <span className="caps">{t.editions.title}</span>
+        <CloseButton label={t.closeLabels.editions} onClick={onClose} />
+      </div>
+      <p className="note">{t.editions.intro}</p>
+      {book.editionPinned && (
+        <button
+          type="button"
+          className="btn-small"
+          onClick={async () => {
+            await updateBook(book.id, { editionPinned: false })
+            const m = await resolveWork(book.workId!, book.language)
+            if (m) await applyMatch(book.id, m)
+            onClose()
+          }}
+        >
+          {t.editions.automatic}
+        </button>
+      )}
+      <EditionList workId={book.workId!} authors={book.authors} language={book.language} currentId={book.editionId} onChoose={choose} />
     </div>
   )
 }

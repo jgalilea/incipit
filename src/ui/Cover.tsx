@@ -12,13 +12,25 @@ export interface CoverSource {
 /** Si la imagen llega antes de esto, sale de la caché: se muestra sin fundido. */
 const INSTANT_MS = 120
 
-/** Una capa de imagen que aparece al cargar (con fundido solo si ha tardado). */
-function Layer({ src, eager, onLoad, onError }: { src: string; eager: boolean; onLoad: () => void; onError: () => void }) {
+/** Una capa de imagen que aparece al cargar (con fundido solo si ha tardado, o si sustituye a otra portada). */
+function Layer({
+  src,
+  eager,
+  alwaysFade = false,
+  onLoad,
+  onError,
+}: {
+  src: string
+  eager: boolean
+  alwaysFade?: boolean
+  onLoad: () => void
+  onError: () => void
+}) {
   const mounted = useRef(performance.now())
   const [state, setState] = useState<'loading' | 'instant' | 'fade'>('loading')
   const done = () => {
     if (state !== 'loading') return
-    setState(performance.now() - mounted.current < INSTANT_MS ? 'instant' : 'fade')
+    setState(!alwaysFade && performance.now() - mounted.current < INSTANT_MS ? 'instant' : 'fade')
     onLoad()
   }
   return (
@@ -26,7 +38,7 @@ function Layer({ src, eager, onLoad, onError }: { src: string; eager: boolean; o
       ref={(img) => {
         if (img?.complete && img.naturalWidth > 0) done()
       }}
-      className={`cover-img ${state}`}
+      className={`cover-img ${state}${alwaysFade ? ' slow' : ''}`}
       src={src}
       alt=""
       loading={eager ? 'eager' : 'lazy'}
@@ -44,6 +56,10 @@ function Layer({ src, eager, onLoad, onError }: { src: string; eager: boolean; o
  *
  * La grande (L) lleva debajo la mediana (M), que casi siempre está ya en
  * caché (se descarga por adelantado): así la ficha no pasa por la tipográfica.
+ *
+ * Si cambia la portada (en Buscar, al llegar la edición en español), la
+ * anterior se queda debajo hasta que la nueva aparece con un fundido, en vez
+ * de pasar de golpe por la tipográfica.
  */
 export function Cover({
   book,
@@ -58,24 +74,50 @@ export function Cover({
 }) {
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
+  // La portada que se ve ahora, y la anterior (que queda debajo mientras llega la nueva).
+  const [current, setCurrent] = useState<{ coverId?: number; loaded: boolean }>({ coverId: book.coverId, loaded: false })
+  const [under, setUnder] = useState<number | null>(null)
+  if (current.coverId !== book.coverId) {
+    // Cambio de portada: la anterior, si ya se veía, se queda debajo.
+    setUnder(current.coverId && loaded && !failed ? current.coverId : null)
+    setCurrent({ coverId: book.coverId, loaded: false })
+    setLoaded(false)
+    setFailed(false)
+  }
   const hasImage = !!book.coverId && !failed
+  const done = () => setLoaded(true)
   return (
     <div
       className={`cover ${className}`}
       data-cover-book={book.id}
       {...(hasImage ? {} : { role: 'img', 'aria-label': `${book.title} (sin portada)` })}
     >
-      {!loaded && (
+      {!loaded && (under === null || !hasImage) && (
         <div className="cover-empty" aria-hidden="true">
           <span className="cover-empty-title">{book.title}</span>
           <span className="cover-empty-author">{book.authors[0] ?? ''}</span>
         </div>
       )}
+      {under !== null && hasImage && <img className="cover-img instant" src={coverUrl(under, size)} alt="" />}
       {hasImage && size === 'L' && (
-        <Layer src={coverUrl(book.coverId!, 'M')} eager onLoad={() => setLoaded(true)} onError={() => undefined} />
+        <Layer
+          key={`m${book.coverId}`}
+          src={coverUrl(book.coverId!, 'M')}
+          eager
+          alwaysFade={under !== null}
+          onLoad={done}
+          onError={() => undefined}
+        />
       )}
       {hasImage && (
-        <Layer key={size} src={coverUrl(book.coverId!, size)} eager={eager} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
+        <Layer
+          key={`${size}${book.coverId}`}
+          src={coverUrl(book.coverId!, size)}
+          eager={eager}
+          alwaysFade={under !== null}
+          onLoad={done}
+          onError={() => setFailed(true)}
+        />
       )}
     </div>
   )

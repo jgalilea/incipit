@@ -13,7 +13,7 @@ async function addFromSearch(page: Page, query: string, title: string, status: s
   await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill(query)
   await page.getByRole('button', { name: new RegExp(title) }).click()
   await page.getByRole('button', { name: status, exact: true }).click()
-  await expect(page.getByRole('status')).toContainText(`«${title}» añadido`)
+  await expect(page.locator('.hit-added')).toContainText(`Añadido a ${status}`)
 }
 
 test('buscar, añadir, anotar el progreso y terminar un libro', async ({ page }) => {
@@ -26,24 +26,29 @@ test('buscar, añadir, anotar el progreso y terminar un libro', async ({ page })
   await page.getByRole('link', { name: 'Biblioteca' }).click()
 
   // La edición principal es la española de Planeta: ni la catalana (Columna) ni la de CreateSpace.
+  // Las páginas, de la BNE (569), que corrige las de Open Library (576).
   const row = page.locator('.now-row').filter({ hasText: 'La sombra del viento' })
   await expect(row).toBeVisible()
   await expect(row.getByText('Desde 21.12')).toBeVisible()
-  await expect.poll(() => page.evaluate(async () => {
-    const req = indexedDB.open('incipit')
-    const db: IDBDatabase = await new Promise((r) => (req.onsuccess = () => r(req.result)))
-    const books: { title: string; publisher?: string; pages?: number }[] = await new Promise((r) => {
-      const q = db.transaction('books').objectStore('books').getAll()
-      q.onsuccess = () => r(q.result)
-    })
-    db.close()
-    return books.map((b) => `${b.title}|${b.publisher}|${b.pages}`)
-  })).toEqual(['La sombra del viento|Planeta|576'])
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const req = indexedDB.open('incipit')
+        const db: IDBDatabase = await new Promise((r) => (req.onsuccess = () => r(req.result)))
+        const books: { title: string; publisher?: string; pages?: number }[] = await new Promise((r) => {
+          const q = db.transaction('books').objectStore('books').getAll()
+          q.onsuccess = () => r(q.result)
+        })
+        db.close()
+        return books.map((b) => `${b.title}|${b.publisher}|${b.pages}`)
+      }),
+    )
+    .toEqual(['La sombra del viento|Planeta|569'])
 
   // Progreso sin abrir el libro: «+», luego +5 %, luego escribir 62.
   await row.getByRole('button', { name: 'Anotar por dónde vas' }).click()
   await row.getByRole('button', { name: /avanzar/ }).click()
-  await expect(row.getByRole('slider', { name: 'Por dónde vas' })).toHaveAttribute('aria-valuetext', '5 %, página 29 de 576')
+  await expect(row.getByRole('slider', { name: 'Por dónde vas' })).toHaveAttribute('aria-valuetext', '5 %, página 28 de 569')
   await row.getByRole('spinbutton', { name: 'Porcentaje' }).fill('62')
   await expect(row.getByRole('slider', { name: 'Por dónde vas' })).toHaveAttribute('aria-valuenow', '62')
   // Con el teclado, de punto en punto.
@@ -51,17 +56,17 @@ test('buscar, añadir, anotar el progreso y terminar un libro', async ({ page })
   await expect(row.getByRole('slider', { name: 'Por dónde vas' })).toHaveAttribute('aria-valuenow', '63')
   // En páginas, ±10.
   await row.getByRole('button', { name: 'Pág.' }).click()
-  await expect(row.getByRole('spinbutton', { name: 'Página' })).toHaveValue('363')
+  await expect(row.getByRole('spinbutton', { name: 'Página' })).toHaveValue('358')
   await row.getByRole('button', { name: /avanzar/ }).click()
-  await expect(row.getByRole('spinbutton', { name: 'Página' })).toHaveValue('373')
+  await expect(row.getByRole('spinbutton', { name: 'Página' })).toHaveValue('368')
   await row.getByRole('button', { name: 'Listo' }).click()
   await expect(row.getByRole('button', { name: /Actualizar por dónde vas \(65 %\)/ })).toBeVisible()
-  await expect(row.getByText('Pág. 373 de 576')).toBeVisible()
+  await expect(row.getByText('Pág. 368 de 569')).toBeVisible()
 
   // Se guarda: sobrevive a recargar.
   await page.waitForTimeout(700)
   await page.reload()
-  await expect(page.locator('.now-row').getByText('Pág. 373 de 576')).toBeVisible()
+  await expect(page.locator('.now-row').getByText('Pág. 368 de 569')).toBeVisible()
 
   // «Lo terminé» pide la puntuación en la misma fila.
   await page.getByRole('button', { name: /Actualizar por dónde vas/ }).click()
@@ -83,7 +88,10 @@ test('ficha: estados, lecturas, deshacer y puntuación', async ({ page }) => {
   await page.goto('/')
   await addFromSearch(page, 'dune herbert', 'Dune', 'Leído')
   await page.getByRole('link', { name: 'Biblioteca' }).click()
-  await page.getByRole('link', { name: /Leídos/ }).first().click()
+  await page
+    .getByRole('link', { name: /Leídos/ })
+    .first()
+    .click()
   await page.getByRole('link', { name: /Dune/ }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'Dune' })).toBeVisible()
@@ -123,7 +131,7 @@ test('ficha: estados, lecturas, deshacer y puntuación', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Leído' })).toHaveAttribute('aria-pressed', 'true')
 
   // Sinopsis del catálogo.
-  await expect(page.getByText('Arrakis, el planeta desierto.')).toBeVisible()
+  await expect(page.getByText('Dune es una novela de ciencia ficción de Frank Herbert')).toBeVisible()
 })
 
 test('ajustes: acento y tema sin parpadeo al recargar', async ({ page }) => {
@@ -181,14 +189,327 @@ test('buscar: ficha previa con sinopsis y páginas antes de añadir', async ({ p
   const preview = page.locator('.hit-preview')
   // …y al abrirla, la cabecera pasa a ser la de la edición que se guardará.
   await expect(hit.locator('b')).toHaveText('Nada')
-  await expect(preview).toContainText('Andrea llega a Barcelona en 1939')
+  // Sinopsis en español de la Wikipedia, por delante de la de Open Library.
+  await expect(preview).toContainText('ganadora del primer premio Nadal')
+  await expect(preview).toContainText('Fuente: Wikipedia')
   await expect(preview).toContainText('Destino, 2020')
   await expect(preview).toContainText('312')
   await expect(preview).toContainText('1945')
-  // Al añadir, la edición de la ficha previa se aplica en el acto.
+  // Una línea explica que es la edición en español que se guardará.
+  await expect(preview).toContainText('Es la edición en español que se guardará')
+  // Al añadir, el detalle sigue abierto con la confirmación; «Deshacer» lo quita de la biblioteca.
+  // …sin cambiar de altura (en el móvil movía todo).
+  const height = () => page.locator('.hits li.open').evaluate((li) => li.getBoundingClientRect().height)
+  const before = await height()
   await preview.getByRole('button', { name: 'Pendiente', exact: true }).click()
-  await page.getByRole('button', { name: 'Abrir' }).click()
+  await expect(preview.getByRole('status')).toContainText('Añadido a Pendiente')
+  expect(Math.abs((await height()) - before)).toBeLessThan(1)
+  await preview.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(preview.getByRole('button', { name: 'Leído', exact: true })).toBeVisible()
+  expect(Math.abs((await height()) - before)).toBeLessThan(1)
+  // Se vuelve a añadir y se abre la ficha. La edición de la ficha previa se aplica en el acto.
+  await preview.getByRole('button', { name: 'Pendiente', exact: true }).click()
+  await preview.getByRole('button', { name: 'Abrir ficha' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Nada' })).toBeVisible()
   await expect(page.getByText('Destino, 2020')).toBeVisible()
-  await expect(page.getByText('312', { exact: true })).toBeVisible()
+  // Y al guardarlo, la BNE corrige las páginas.
+  await expect(page.getByText('320', { exact: true })).toBeVisible()
+})
+
+test('sin zoom, como una app nativa', async ({ page }) => {
+  await setup(page)
+  await page.goto('/')
+  expect(await page.locator('meta[name=viewport]').getAttribute('content')).toContain('user-scalable=no')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe('manipulation')
+})
+
+test('buscar: la saga sale en la lista de resultados (una sola consulta a Wikidata)', async ({ page }) => {
+  const log = await setup(page)
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('dune herbert')
+  await expect(page.getByRole('button', { name: /^Dune/ })).toContainText('Saga · Crónicas de Dune · 1')
+  expect(log.urls.filter((u) => u.includes('?olid'))).toHaveLength(1)
+})
+
+test('buscar: en un móvil estrecho, añadir tampoco cambia la altura', async ({ page }) => {
+  await setup(page)
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('dune herbert')
+  await page.getByRole('button', { name: /^Dune/ }).click()
+  const preview = page.locator('.hit-preview')
+  await expect(preview).toContainText('Es la edición en español')
+  const height = () => page.locator('.hits li.open').evaluate((li) => li.getBoundingClientRect().height)
+  const before = await height()
+  await preview.getByRole('button', { name: 'Abandonado', exact: true }).click()
+  await expect(preview.getByRole('status')).toContainText('Añadido a Abandonado')
+  expect(Math.abs((await height()) - before)).toBeLessThan(1)
+})
+
+test('buscar: ordenar los resultados, saga heredada y estante tras añadir', async ({ page }) => {
+  await setup(page)
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('sanderson')
+  const titles = () => page.locator('.hits .hit b').allTextContents()
+  const sort = page.getByRole('group', { name: 'Ordenar resultados' })
+  await expect(sort.getByRole('button', { name: 'Relevancia' })).toHaveAttribute('aria-pressed', 'true')
+  // La «Juramentada» repetida (sin enlace en Wikidata) hereda la saga de su gemela.
+  await expect(page.locator('.hits li').filter({ hasText: '2023' })).toContainText('Saga · El archivo de las tormentas · 3')
+  // «Palabras radiantes» no tiene enlace directo: se encuentra por título y autor sin abrirla.
+  await expect(page.locator('.hits li').filter({ hasText: 'Palabras radiantes' })).toContainText('El archivo de las tormentas · 2')
+  await sort.getByRole('button', { name: 'A–Z' }).click()
+  expect(await titles()).toEqual([
+    'El camino de los reyes',
+    'Juramentada',
+    'Juramentada',
+    'Palabras radiantes',
+    'Rytm Wojny I',
+    'Words of Radiance',
+  ])
+  // Tocar otra vez el orden activo lo invierte.
+  await sort.getByRole('button', { name: /A–Z/ }).click()
+  await expect(sort.getByRole('button', { name: 'A–Z, de la Z a la A' })).toBeVisible()
+  expect(await titles()).toEqual([
+    'Words of Radiance',
+    'Rytm Wojny I',
+    'Palabras radiantes',
+    'Juramentada',
+    'Juramentada',
+    'El camino de los reyes',
+  ])
+  await sort.getByRole('button', { name: 'Año' }).click()
+  await expect(page.locator('.hits li').first()).toContainText('2010')
+  await sort.getByRole('button', { name: /Año/ }).click()
+  await expect(page.locator('.hits li').first()).toContainText('2023')
+  await sort.getByRole('button', { name: 'Saga' }).click()
+  // (Aquí los dos últimos no tienen saga: no se busca la saga, sino el autor. Van al final.)
+  expect(await titles()).toEqual([
+    'El camino de los reyes',
+    'Palabras radiantes',
+    'Juramentada',
+    'Juramentada',
+    'Rytm Wojny I',
+    'Words of Radiance',
+  ])
+  await sort.getByRole('button', { name: /Saga/ }).click()
+  await expect(page.locator('.hits li').first()).toContainText('Juramentada')
+  // Sin saga, siempre al final, también al revés.
+  expect(await titles()).toEqual([
+    'Juramentada',
+    'Juramentada',
+    'Palabras radiantes',
+    'El camino de los reyes',
+    'Rytm Wojny I',
+    'Words of Radiance',
+  ])
+  await sort.getByRole('button', { name: /Saga/ }).click()
+
+  // Tras añadir y cerrar el detalle, el resultado dice en qué estante está (sin recargar).
+  const first = page.getByRole('button', { name: /^El camino de los reyes/ })
+  await first.click()
+  await page.locator('.hit-preview').getByRole('button', { name: 'Pendiente', exact: true }).click()
+  await expect(page.locator('.hit-added')).toContainText('Añadido a Pendiente')
+  await first.click()
+  await expect(first).toContainText('En tu biblioteca · Pendiente')
+})
+
+test('ficha: el autor y la saga buscan por ese término', async ({ page }) => {
+  await setup(page)
+  await page.goto('/')
+  await addFromSearch(page, 'sombra viento', 'La sombra del viento', 'Leído')
+  await page.locator('.hit-preview').getByRole('button', { name: 'Abrir ficha' }).click()
+  await page.getByRole('link', { name: 'Carlos Ruiz Zafón' }).click()
+  await expect(page).toHaveURL(/\/buscar\?q=Carlos/)
+  await expect(page.getByRole('searchbox')).toHaveValue('Carlos Ruiz Zafón')
+  await expect(page.getByRole('button', { name: /La sombra del viento/ })).toBeVisible()
+  await page.goBack()
+  await page.getByRole('link', { name: 'El Cementerio de los Libros Olvidados' }).click()
+  await expect(page.getByRole('searchbox')).toHaveValue('El Cementerio de los Libros Olvidados')
+})
+
+test('importación: los dudosos y los de datos incompletos se marcan y llevan a Revisar', async ({ page }) => {
+  await setup(page)
+  const books = [
+    {
+      id: 'a',
+      title: 'Dudoso',
+      match: { state: 'matched', confidence: 'medium', sourceTitle: 'Dudoso (Goodreads)' },
+      pages: 100,
+      coverId: 1,
+      workId: 'OL90W',
+      enrichedAt: 1,
+    },
+    { id: 'b', title: 'Sin páginas', match: { state: 'matched', confidence: 'high' }, coverId: 1, workId: 'OL91W', enrichedAt: 1 },
+    { id: 'c', title: 'Completo', match: { state: 'matched', confidence: 'high' }, pages: 10, coverId: 1, workId: 'OL92W', enrichedAt: 1 },
+  ].map((b) => ({
+    updatedAt: 1,
+    deleted: 0,
+    editionPinned: false,
+    language: 'es',
+    authors: ['X'],
+    status: 'toRead',
+    rating: 0,
+    notes: '',
+    progressUnit: null,
+    addedAt: '2026-01-01',
+    source: 'goodreads',
+    ...b,
+  }))
+  await page.goto('/ajustes')
+  await page.getByLabel(/Importar copia/).setInputFiles({
+    name: 'c.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'incipit-backup', version: 2, exportedAt: '2026-12-21T10:00:00Z', books, readings: [] })),
+  })
+  await expect(page.getByRole('status')).toContainText('Copia importada')
+  await page.goto('/')
+  const notice = page.getByRole('link', { name: /Por revisar/ })
+  await expect(notice).toContainText('1 dudoso · 1 con datos incompletos')
+  // En el estante, cada uno con su etiqueta.
+  await page.getByRole('link', { name: /Pendientes/ }).click()
+  await expect(page.locator('.book-item').filter({ hasText: 'Dudoso' })).toContainText('Dudoso')
+  await expect(page.locator('.book-item').filter({ hasText: 'Sin páginas' })).toContainText('Faltan datos')
+  await expect(page.locator('.book-item').filter({ hasText: 'Completo' }).locator('.check-tag')).toHaveCount(0)
+  // Todas las filas miden lo mismo, tengan aviso o no.
+  const heights = await page.locator('.book-item').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
+  expect(new Set(heights).size, `alturas: ${heights.join(', ')}`).toBe(1)
+  // En la ficha: «Dejarlo así» quita el aviso.
+  await page.locator('.book-item').filter({ hasText: 'Sin páginas' }).click()
+  await expect(page.getByRole('note')).toContainText('Faltan las páginas.')
+  await page.getByRole('button', { name: 'Dejarlo así' }).click()
+  await expect(page.getByRole('note')).toHaveCount(0)
+  // Revisar: el dudoso sigue ahí.
+  await page.goto('/revisar')
+  await expect(page.locator('.review-list').first()).toContainText('Dudoso')
+})
+
+test('buscar una saga la completa con los tomos que Open Library no devuelve', async ({ page }) => {
+  await setup(page)
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('el archivo de las tormentas')
+  // Se ordena solo por tomo, y aparece el 4 (que la búsqueda no devolvía), sacado de Wikidata, con su
+  // título en español (Open Library solo tenía la polaca) y sin repetir el 2 («Words of Radiance»).
+  await expect(page.getByRole('group', { name: 'Ordenar resultados' }).getByRole('button', { name: /Saga/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  const ritmo = page.locator('.hits li').filter({ hasText: 'El ritmo de la guerra' })
+  await expect(ritmo).toContainText('El archivo de las tormentas · 4')
+  await expect(page.locator('.hits .hit b')).toHaveText([
+    'El camino de los reyes',
+    'Palabras radiantes',
+    'Juramentada',
+    'Juramentada',
+    'El ritmo de la guerra',
+  ])
+})
+
+test('buscar: el autor y la saga del detalle de un resultado buscan por ese término, y «atrás» vuelve', async ({ page }) => {
+  await setup(page)
+  await page.goto('/buscar')
+  const box = page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' })
+  await box.fill('juramentada')
+  await page.locator('.hits .hit').first().click()
+  const preview = page.locator('.hit-preview')
+  await preview.getByRole('link', { name: 'El archivo de las tormentas' }).click()
+  await expect(box).toHaveValue('El archivo de las tormentas')
+  await expect(page.locator('.hits li').filter({ hasText: 'El ritmo de la guerra' })).toBeVisible()
+  await page.goBack()
+  await expect(box).toHaveValue('juramentada')
+  await page.locator('.hits .hit').first().click()
+  await page.locator('.hit-preview').getByRole('link', { name: 'Brandon Sanderson' }).click()
+  await expect(box).toHaveValue('Brandon Sanderson')
+  await expect(page.locator('.hits li')).toHaveCount(6)
+})
+
+test('buscar: elegir la edición en el detalle antes de añadirla', async ({ page }) => {
+  await setup(page)
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('nada laforet')
+  await page.getByRole('button', { name: /^Nada/ }).click()
+  const preview = page.locator('.hit-preview')
+  await expect(preview).toContainText('Destino, 2020')
+  // La lista de ediciones se cierra con la «×».
+  await preview.getByRole('button', { name: 'Cambiar edición' }).click()
+  await preview.getByRole('button', { name: 'Cerrar la lista de ediciones' }).click()
+  await expect(preview.locator('.edition-picker')).toHaveCount(0)
+  await preview.getByRole('button', { name: 'Cambiar edición' }).click()
+  await preview.locator('.edition-picker .hit').filter({ hasText: 'Booket' }).click()
+  // La ficha previa pasa a ser la de la edición elegida…
+  await expect(preview).toContainText('Booket, 2015')
+  await expect(preview).toContainText('304')
+  await expect(preview).toContainText('Edición elegida por ti')
+  // …se puede volver a la automática…
+  await preview.getByRole('button', { name: 'Volver a la automática' }).click()
+  await expect(preview).toContainText('Destino, 2020')
+  await preview.getByRole('button', { name: 'Cambiar edición' }).click()
+  await preview.locator('.edition-picker .hit').filter({ hasText: 'Booket' }).click()
+  // …y al añadir se guarda esa, fijada (la BNE no la cambia: no tiene su ISBN).
+  await preview.getByRole('button', { name: 'Leído', exact: true }).click()
+  await preview.getByRole('button', { name: 'Abrir ficha' }).click()
+  await expect(page.getByText('Booket, 2015')).toBeVisible()
+  await expect(page.getByText('Edición elegida por ti')).toBeVisible()
+})
+
+test('estante: ordenar por nota, de mayor a menor y al revés', async ({ page }) => {
+  await setup(page)
+  const books = [
+    ['a', 'Siete', 7],
+    ['b', 'Sin nota', 0],
+    ['c', 'Nueve', 9],
+  ].map(([id, title, rating]) => ({
+    id,
+    title,
+    rating,
+    updatedAt: 1,
+    deleted: 0,
+    editionPinned: false,
+    language: 'es',
+    authors: ['X'],
+    status: 'read',
+    notes: '',
+    progressUnit: null,
+    addedAt: '2026-01-01',
+    source: 'manual',
+    pages: 100,
+  }))
+  await page.goto('/ajustes')
+  await page.getByLabel(/Importar copia/).setInputFiles({
+    name: 'c.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'incipit-backup', version: 2, exportedAt: '2026-12-21T10:00:00Z', books, readings: [] })),
+  })
+  await expect(page.getByRole('status')).toContainText('Copia importada')
+  await page.goto('/estante/leidos')
+  const sort = page.getByRole('group', { name: 'Ordenar' })
+  await sort.getByRole('button', { name: 'Nota' }).click()
+  await expect(page.locator('.book-item b')).toHaveText(['Nueve', 'Siete', 'Sin nota'])
+  await sort.getByRole('button', { name: /Nota/ }).click()
+  await expect(sort.getByRole('button', { name: 'Nota, de menor a mayor nota' })).toBeVisible()
+  await expect(page.locator('.book-item b')).toHaveText(['Siete', 'Nueve', 'Sin nota'])
+  // Cuadrícula: solo portadas, con la nota en una esquina; se recuerda al volver.
+  await page.getByRole('button', { name: 'Ver en cuadrícula' }).click()
+  await expect(page.locator('.book-item')).toHaveCount(0)
+  await expect(page.locator('.shelf-grid li')).toHaveCount(3)
+  await expect(page.locator('.shelf-grid .cover-rating')).toHaveText(['7', '9'])
+  await expect(page.getByRole('link', { name: 'Nueve, 9 de 10' })).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.shelf-grid li')).toHaveCount(3)
+  await page.getByRole('button', { name: 'Ver en lista' }).click()
+  await expect(page.locator('.book-item')).toHaveCount(3)
+  // Caben los cinco órdenes y el botón de vista sin ensanchar la página, también en un móvil estrecho.
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('buscar: la «×» cierra el detalle de un resultado', async ({ page }) => {
+  await setup(page)
+  await page.goto('/buscar')
+  await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('dune herbert')
+  const hit = page.getByRole('button', { name: /^Dune/ })
+  await hit.click()
+  await expect(page.locator('.hit-preview')).toBeVisible()
+  await page.getByRole('button', { name: 'Cerrar el detalle' }).click()
+  await expect(page.locator('.hit-preview')).toHaveCount(0)
+  await expect(hit).toHaveAttribute('aria-expanded', 'false')
 })

@@ -72,7 +72,9 @@ export const t = {
     filter: 'Filtrar',
     filterPlaceholder: 'Título, autor o saga',
     sort: 'Ordenar',
-    sorts: { added: 'Fecha', title: 'Título', author: 'Autor', series: 'Saga' } as const,
+    sorts: { added: 'Fecha', title: 'Título', author: 'Autor', series: 'Saga', rating: 'Nota' } as const,
+    showGrid: 'Ver en cuadrícula',
+    showList: 'Ver en lista',
     empty: 'No hay libros en este estante.',
     noMatches: 'Ningún libro coincide con el filtro.',
     count: (x: number) => plural(x, 'libro', 'libros'),
@@ -108,6 +110,11 @@ export const t = {
     noSynopsis: 'Sin sinopsis en el catálogo.',
     loadingSynopsis: 'Cargando la sinopsis…',
     source: (s: string) => `Fuente: ${s}`,
+    showOlSynopsis: 'Ver la sinopsis de Open Library',
+    hideOlSynopsis: 'Ocultar la sinopsis de Open Library',
+    inSeries: 'Saga',
+    otherInSeries: 'Otros libros de la saga',
+    seriesLine: (name: string, index?: string) => (index ? `${name} · ${index}` : name),
     changeEdition: 'Cambiar edición',
     pinned: 'Edición elegida por ti',
     notFound: 'Este libro no está en la biblioteca.',
@@ -162,7 +169,15 @@ export const t = {
       editions: 'Ediciones',
       loading: 'Buscando…',
       noSpanish: 'Sin edición en español',
+      savesSpanish: 'Es la edición en español que se guardará. Puedes cambiarla aquí o luego en la ficha.',
+      savesOriginal: 'No hay edición en español: se guardará esta. Puedes cambiarla luego en la ficha.',
+      savesPicked: 'Edición elegida por ti: se guardará esta y la app no la cambiará.',
     },
+    addedTo: (s: string) => `Añadido a ${s}`,
+    sortLabel: 'Ordenar resultados',
+    sorts: { relevance: 'Relevancia', year: 'Año', series: 'Saga', title: 'A–Z' } as const,
+    seriesLoading: 'Buscando las sagas…',
+    openBook: 'Abrir ficha',
   },
 
   settings: {
@@ -201,8 +216,37 @@ export const t = {
     rereads: 'Relecturas',
   },
 
+  closeLabels: { detail: 'Cerrar el detalle', editions: 'Cerrar la lista de ediciones' },
+
+  /** Cómo se lee cada sentido de un orden: [ascendente, descendente]. */
+  sortSays: {
+    date: ['de más antiguo a más reciente', 'de más reciente a más antiguo'],
+    alpha: ['de la A a la Z', 'de la Z a la A'],
+    series: ['del primer tomo al último', 'del último tomo al primero'],
+    rating: ['de menor a mayor nota', 'de mayor a menor nota'],
+  } as const,
+
+  check: {
+    title: 'Por revisar',
+    doubtful: (n: number) => plural(n, 'dudoso', 'dudosos'),
+    incomplete: (n: number) => `${n} con datos incompletos`,
+    tagDoubtful: 'Dudoso',
+    tagIncomplete: 'Faltan datos',
+    missing: { pages: 'las páginas', cover: 'la portada' } as const,
+    missingLine: (fields: string[]) => `Faltan ${fields.join(' y ')}.`,
+    doubtfulLine: 'La importación no está segura de que sea este libro.',
+    fromGoodreads: (t: string) => `En Goodreads: «${t}».`,
+    ok: 'Está bien',
+    review: 'Revisar',
+    edit: 'Editar',
+    changeEdition: 'Cambiar edición',
+    keep: 'Dejarlo así',
+    section: 'Datos incompletos',
+  },
+
   toast: {
     added: (title: string, s: string) => `«${title}» añadido a ${s}`,
+    addFailed: 'No se ha podido añadir el libro. Inténtalo de nuevo.',
     progressSaved: 'Progreso guardado',
   },
 }

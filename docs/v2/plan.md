@@ -118,49 +118,69 @@ en inglés. Hay que medir, con la biblioteca real y el mismo método que la prue
   resúmenes en español de las obras conocidas.
 - [x] **Otras:** ISBNdb (de pago), Hardcover (API abierta, centrada en inglés) y las librerías (Casa del Libro,
   Todostuslibros), que no tienen API pública utilizable. Descartar o confirmar.
-- [ ] **Saga y número de tomo** (pedido por el usuario el 21-12-2026). Hoy solo la tienen los libros importados de
+- [x] **Saga y número de tomo** (pedido por el usuario el 21-12-2026; hecho con Wikidata, ver «Saga en la app»). Hoy solo la tienen los libros importados de
   Goodreads (que la lleva en el título, a menudo en inglés: «Mistborn») y los que se editan a mano; los añadidos desde
   Buscar no la traen, porque Open Library no tiene un dato fiable de saga (su campo `series` es una etiqueta de la
   comunidad, casi siempre en inglés y con pocos tomos). Medir con la biblioteca real qué fuente da saga, número y nombre
   en español: Wikidata (saga y número de tomo), Google Books, BNE. **Medido:** Wikidata da saga en 118 de 209 obras (100 con
   número, 95 con nombre en español); la BNE no tiene sagas. Resultados en [analisis.md](analisis.md) §9.
-- [ ] Con los resultados, decidir con el usuario qué fuentes se combinan, en qué orden y en qué fase.
+- [x] Con los resultados, decidir con el usuario qué fuentes se combinan, en qué orden y en qué fase. **Decidido el
+  22-12-2026: Wikidata y BNE ya; Google Books, cuando haya clave y se mida.**
+- [x] **Wikidata y BNE en la app** (`src/catalog/wikidata.ts`, `bne.ts`, `enrich.ts`, `enrichQueue.ts`): al emparejar o
+  añadir, y en segundo plano para los libros que ya había.
 
 ### Saga en la app (después de la investigación)
 
-- [ ] Rellenar la saga y el número al añadir o emparejar un libro, con la fuente que resulte mejor, y pasar al español
-  el nombre de la saga que viene de Goodreads cuando exista.
-- [ ] Mostrarla en más sitios: «Leyendo ahora», la ficha previa de Buscar y la ficha («Otros libros de la saga», con los
+- [x] Rellenar la saga y el número al añadir o emparejar un libro, con la fuente que resulte mejor, y pasar al español
+  el nombre de la saga que viene de Goodreads cuando exista. (Wikidata; la saga escrita a mano no se toca.)
+- [x] En la **lista de resultados de Buscar** (pedido el 22-12-2026): una sola consulta a Wikidata por los ids de Open
+  Library de todos los resultados; la saga aparece bajo el autor al llegar, sin frenar la lista.
+- [x] Mostrarla en más sitios: «Leyendo ahora», la ficha previa de Buscar y la ficha («Otros libros de la saga», con los
   tomos que tenga el usuario y su estado). Hoy solo sale en la ficha y en los estantes (con orden por saga).
 
 ---
 
-## Fase 2 — Resumen anual y exportaciones (y el Worker de catálogo y portadas)
+## Fase 2 — Resumen anual y exportaciones
 
 **Terminada cuando:** el usuario genera y comparte su resumen de 2026 en 9:16, 4:5 y 1:1 desde el móvil, y se ve nítido al
 hacer zoom.
 
-- [ ] **Worker de Cloudflare:**
-  - `/api/portada`: proxy con caché; sin él no se pueden dibujar las portadas en un canvas;
-  - `/api/libros`: caché de las respuestas de Open Library;
-  - sin cálculo pesado, por el límite de 10 ms de CPU.
-- [ ] **Estadísticas** (con pruebas):
+- [x] ~~**Worker de Cloudflare** (`/api/portada`, `/api/libros`)~~: **descartado el 22-12-2026.** Las portadas de Open
+  Library tienen CORS y se dibujan en el canvas sin proxy.
+- [x] **Estadísticas** (con pruebas, `src/lib/stats.ts`):
   - libros y páginas;
   - nota media;
   - **páginas por mes** repartidas entre los días de cada lectura (usando el progreso si lo hay; sin inicio, todo al mes del fin), y el mejor mes sacado de esa línea;
   - favorito (si hay empate, lo elige el usuario);
   - relecturas;
   - **países de los autores** (Wikidata, con caché).
-- [ ] **Periodos:** año, mes, verano, rango libre y «desde siempre». Falta diseñar el selector.
-- [ ] **Pantalla Resumen** y **aviso en Biblioteca** solo del 1 de diciembre al 15 de enero.
-- [ ] **Exportación** en 9:16, 4:5 y 1:1:
+- [x] **Periodos:** año, mes, estación (antes «verano»; por meses completos), rango libre y «desde siempre». La lógica
+  está hecha y probada. **Selector: variante A del boceto F (segmentado con flechas).**
+- [x] **Pantalla Resumen** y **aviso en Biblioteca** solo del 1 de diciembre al 15 de enero (del 1 al 15 de enero, el
+  Resumen se abre con el año recién terminado).
+- [x] **Exportación** en 9:16, 4:5 y 1:1 (plantilla E, `src/export/render.ts`):
   - a **2160 px** de ancho;
   - portada M o L según el tamaño real de cada una;
   - mosaico con todas las portadas y el espacio sobrante centrado;
   - la imagen no depende del tema de la app.
-  - Técnica: Satori + resvg en el navegador, o canvas 2D (decidirlo con una prueba de calidad y de peso).
-- [ ] Compartir con la Web Share API (archivo) en el móvil; descargar en el ordenador.
-- [ ] Más plantillas llamativas (pendiente de diseñar).
+  - Técnica: Satori + resvg en el navegador, o canvas 2D (decidirlo con una prueba de calidad y de peso). **Prueba hecha
+    el 22-12-2026:** Satori + resvg pesan 1,8 MB comprimidos; canvas 2D, 5 KB, nítido a 2160 px y 4 s como mucho por
+    imagen con 120 portadas reales (`tests/e2e/export-samples.spec.ts`). **Confirmado: canvas 2D.**
+- [x] Compartir con la Web Share API (archivo) en el móvil; descargar en el ordenador.
+- [x] **Ajustes pedidos al probar en el móvil (22-12-2026):** estaciones en vez de verano; sin zoom; Buscar más suave
+  (fundido al llegar la edición, confirmación en el sitio sin saltos, estante visible tras añadir); orden de resultados
+  (relevancia, año, saga, A–Z; por tomo si se busca una saga); saga también en la lista (y heredada por obras repetidas);
+  autor y saga de la ficha enlazados a Buscar; marcas de **dudosos** y **datos incompletos** con aviso en la Biblioteca,
+  etiqueta en los estantes, aviso en la ficha y apartado en Revisar.
+- [x] **Más ajustes (23-12-2026):** elegir la edición en Buscar antes de añadir; buscar una saga la completa con los
+  tomos que Open Library no devuelve; saga de los resultados antes de abrirlos; órdenes reversibles; autor y saga
+  enlazados también en los resultados; «×» para cerrar el detalle y las ediciones; estantes con orden por nota, vista
+  de cuadrícula y filas iguales; **países: uno por autor, donde nació** (antes todas las nacionalidades); tipográfica
+  sin hueco y favorito completo; «págs.» en el calendario; muro con todos los libros; selector de periodo de altura fija.
+- [ ] **Cierre de la fase:** unir `fuentes` a `main`, desplegar y que el usuario genere y comparta su resumen desde el
+  móvil en producción (el botón «Compartir» solo existe en HTTPS).
+- [x] Más plantillas llamativas: **las tres del boceto F** (tipográfica, muro de portadas y calendario), elegidas el
+  22-12-2026.
 
 ---
 
@@ -181,11 +201,12 @@ hacer zoom.
 - [ ] Cómics y manga, si algún día interesan.
 - [ ] Email con enlace mágico, si algún día hay dominio propio.
 - [ ] Rendimiento con bibliotecas grandes (listas virtualizadas).
+- [ ] **Ediciones de otros países de habla hispana** en Ajustes (México, Argentina…; hoy solo España). Pedido el
+  22-12-2026 y aplazado aquí.
 
 ---
 
 ## Pendiente de decidir o de recibir del usuario
 
-- Selector de periodos y plantillas extra de exportación (fase 2).
 - Escáner de ISBN (fase 4).
 - **No se ha subido nada a GitHub.** La rama `v2` y la etiqueta `v1.0.0` son locales. Preguntar antes de hacer push.

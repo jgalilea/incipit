@@ -1,0 +1,1028 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boceto F · Resumen: periodos y plantillas — Incipit 2.0</title>
+    <link rel="preconnect" href="https://fonts.bunny.net" />
+    <link href="https://fonts.bunny.net/css?family=inter-tight:400,500,600,700,800" rel="stylesheet" />
+    <link rel="stylesheet" href="comun/marco.css" />
+    <style>
+      body {
+        --pagina: #dcdcdc;
+        --pagina-tinta: #0b0b0b;
+        --fondo: #ffffff;
+        --tinta: #0b0b0b;
+        --t2: #5c5c5c;
+        --t3: #767676;
+        --hilo: #0b0b0b;
+        --hilo-suave: #e6e6e6;
+        --acento: #2347ff;
+        --sobre: #ffffff;
+        --sans: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;
+      }
+
+      .pantalla {
+        font-family: var(--sans);
+        letter-spacing: -0.01em;
+        background: var(--fondo);
+        color: var(--tinta);
+      }
+
+      .pantalla button {
+        font-family: var(--sans);
+      }
+
+      .mayus {
+        font: 600 10.5px/1 var(--sans);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .portada {
+        display: block;
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        object-fit: cover;
+        background: #0b0b0b;
+      }
+
+      .sin-portada {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 9%;
+        background: #0b0b0b;
+        color: #f2f2f2;
+        overflow: hidden;
+        container-type: inline-size;
+      }
+
+      .sp-titulo {
+        font-weight: 700;
+        font-size: max(5px, 13cqi);
+        line-height: 1;
+      }
+
+      .sp-autor {
+        font-size: max(4px, 8cqi);
+        color: #9b9b9b;
+      }
+
+      /* ----------------------------------------------------- pantalla */
+      .rz {
+        padding: 58px 20px 110px;
+      }
+
+      .rz h1 {
+        margin: 6px 0 14px;
+        font: 800 44px/0.92 var(--sans);
+        letter-spacing: -0.055em;
+      }
+
+      .seg {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        border: 2px solid var(--hilo);
+      }
+
+      .seg button {
+        padding: 10px 2px;
+        border: 0;
+        border-left: 1px solid var(--hilo);
+        background: var(--fondo);
+        color: var(--tinta);
+        font: 600 12px/1 var(--sans);
+        cursor: pointer;
+      }
+
+      .seg button:first-child {
+        border-left: 0;
+      }
+
+      .seg button[aria-pressed='true'] {
+        background: var(--tinta);
+        color: var(--fondo);
+      }
+
+      .paso {
+        display: grid;
+        grid-template-columns: 44px 1fr 44px;
+        align-items: center;
+        margin-top: 10px;
+        border-bottom: 1px solid var(--hilo-suave);
+      }
+
+      .paso button {
+        height: 44px;
+        border: 0;
+        background: none;
+        font: 600 22px/1 var(--sans);
+        cursor: pointer;
+        color: var(--tinta);
+      }
+
+      .paso button:disabled {
+        opacity: 0.25;
+      }
+
+      .paso b {
+        text-align: center;
+        font: 700 17px var(--sans);
+        letter-spacing: -0.02em;
+        text-transform: capitalize;
+      }
+
+      .rango {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .rango label {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        color: var(--t3);
+      }
+
+      .rango input {
+        height: 40px;
+        padding: 0 8px;
+        border: 1.5px solid var(--hilo);
+        font: 600 13px var(--sans);
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border: 2px solid var(--hilo);
+        background: var(--fondo);
+        font: 700 17px var(--sans);
+        letter-spacing: -0.02em;
+        cursor: pointer;
+      }
+
+      .hoja {
+        position: absolute;
+        inset: auto 0 0;
+        z-index: 30;
+        padding: 14px 20px 34px;
+        background: var(--fondo);
+        border-top: 2px solid var(--hilo);
+        box-shadow: 0 -30px 60px rgba(0, 0, 0, 0.15);
+      }
+
+      .hoja[hidden] {
+        display: none;
+      }
+
+      .hoja button {
+        display: flex;
+        width: 100%;
+        justify-content: space-between;
+        padding: 13px 0;
+        border: 0;
+        border-bottom: 1px solid var(--hilo-suave);
+        background: none;
+        color: var(--tinta);
+        font: 600 16px var(--sans);
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .hoja button[aria-checked='true'] {
+        color: var(--acento);
+      }
+
+      .sec {
+        display: flex;
+        gap: 10px;
+        margin: 24px 0 12px;
+        padding-top: 8px;
+        border-top: 1px solid var(--hilo);
+      }
+
+      .sec span:first-child {
+        color: var(--t3);
+      }
+
+      .sec em {
+        margin-left: auto;
+        font-style: normal;
+        color: var(--t3);
+      }
+
+      .heroe {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+      }
+
+      .heroe b {
+        font: 800 110px/0.8 var(--sans);
+        letter-spacing: -0.07em;
+      }
+
+      .datos {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        margin-top: 12px;
+        border-top: 2px solid var(--hilo);
+      }
+
+      .datos div {
+        padding: 8px 0 10px;
+        border-bottom: 1px solid var(--hilo-suave);
+      }
+
+      .datos div:nth-child(even) {
+        padding-left: 12px;
+        border-left: 1px solid var(--hilo-suave);
+      }
+
+      .datos b {
+        display: block;
+        font: 700 26px/1 var(--sans);
+        letter-spacing: -0.04em;
+      }
+
+      .datos span {
+        display: block;
+        margin-top: 5px;
+        color: var(--t3);
+      }
+
+      .barras {
+        display: grid;
+        gap: 4px;
+        height: 64px;
+        align-items: end;
+      }
+
+      .barras i {
+        display: block;
+        background: color-mix(in srgb, var(--acento) 35%, var(--fondo));
+      }
+
+      .barras i.mejor {
+        background: var(--acento);
+      }
+
+      .barras-l {
+        display: grid;
+        gap: 4px;
+        margin-top: 4px;
+        color: var(--t3);
+        text-align: center;
+      }
+
+      .vacio {
+        color: var(--t3);
+        font-size: 14px;
+      }
+
+      .tabs {
+        position: absolute;
+        inset: auto 0 0;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        padding: 0 20px 30px;
+        background: var(--fondo);
+        border-top: 2px solid var(--hilo);
+      }
+
+      .tabs span {
+        display: flex;
+        justify-content: center;
+        gap: 7px;
+        padding-top: 14px;
+        color: var(--t3);
+      }
+
+      .tabs span.activo {
+        color: var(--tinta);
+      }
+
+      .tabs span::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        background: var(--hilo-suave);
+      }
+
+      .tabs span.activo::before {
+        background: var(--acento);
+      }
+
+      /* ---------------------------------------------------- plantillas */
+      .historia.f-45 {
+        height: 450px;
+      }
+
+      .historia.f-11 {
+        height: 360px;
+      }
+
+      .tpl {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        font-family: var(--sans);
+        overflow: hidden;
+      }
+
+      .tpl .mayus {
+        font-size: 8.5px;
+      }
+
+      /* E: la aprobada */
+      .tpl-e {
+        padding: 18px 20px 14px;
+        background: var(--acento);
+        color: var(--sobre);
+        --linea: color-mix(in srgb, var(--sobre) 45%, transparent);
+      }
+
+      .tpl-e .top {
+        display: flex;
+        justify-content: space-between;
+        padding-bottom: 7px;
+        border-bottom: 1px solid var(--linea);
+        opacity: 0.8;
+      }
+
+      .tpl-e .cifra {
+        margin-top: 10px;
+        font: 800 150px/0.78 var(--sans);
+        letter-spacing: -0.065em;
+      }
+
+      .f-45 .tpl-e .cifra {
+        font-size: 110px;
+      }
+
+      .f-11 .tpl-e .cifra {
+        font-size: 88px;
+      }
+
+      .tpl-e .mosaico {
+        flex: 1;
+        display: grid;
+        align-content: center;
+        margin: 10px 0;
+      }
+
+      .tpl-e .pie {
+        display: flex;
+        justify-content: space-between;
+        opacity: 0.75;
+      }
+
+      .tpl-e .pie b {
+        font: 800 11px var(--sans);
+        letter-spacing: -0.04em;
+      }
+
+      /* Tipográfica: un cartel suizo, sin portadas */
+      .tpl-tipo {
+        padding: 20px;
+        background: #ffffff;
+        color: #0b0b0b;
+      }
+
+      .tpl-tipo .top {
+        display: flex;
+        justify-content: space-between;
+        padding-bottom: 8px;
+        border-bottom: 2px solid #0b0b0b;
+      }
+
+      .tpl-tipo .cifra {
+        /* La cifra se ajusta al ancho: con tres, más pequeña. */
+        margin: 8px 0 0 -8px;
+        font: 800 230px/0.8 var(--sans);
+        letter-spacing: -0.07em;
+      }
+
+      .f-45 .tpl-tipo .cifra {
+        font-size: 160px;
+      }
+
+      .f-11 .tpl-tipo .cifra {
+        font-size: 120px;
+      }
+
+      .tpl-tipo .cifra.tres {
+        font-size: 160px;
+      }
+
+      .f-45 .tpl-tipo .cifra.tres {
+        font-size: 115px;
+      }
+
+      .f-11 .tpl-tipo .cifra.tres {
+        font-size: 86px;
+      }
+
+      .tpl-tipo .sub {
+        font: 700 26px/1 var(--sans);
+        letter-spacing: -0.04em;
+      }
+
+      .tpl-tipo .lineas {
+        margin-top: auto;
+      }
+
+      .tpl-tipo .linea {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 7px 0;
+        border-top: 1px solid #0b0b0b;
+        font: 700 30px/1 var(--sans);
+        letter-spacing: -0.045em;
+      }
+
+      .f-45 .tpl-tipo .linea {
+        font-size: 22px;
+        padding: 5px 0;
+      }
+
+      .f-11 .tpl-tipo .linea {
+        font-size: 17px;
+        padding: 4px 0;
+      }
+
+      .tpl-tipo .linea span {
+        font: 600 9px var(--sans);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .tpl-tipo .fav {
+        color: var(--acento);
+      }
+
+      .tpl-tipo .barras {
+        height: 40px;
+        margin-top: 10px;
+      }
+
+      .f-11 .tpl-tipo .barras {
+        display: none;
+      }
+
+      .tpl-tipo .barras i {
+        background: #d6d6d6;
+      }
+
+      .tpl-tipo .barras i.mejor {
+        background: var(--acento);
+      }
+
+      /* Muro: portadas a sangre */
+      .tpl-muro {
+        background: #0b0b0b;
+      }
+
+      .tpl-muro .mosaico {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        align-content: start;
+        overflow: hidden;
+      }
+
+      .tpl-muro .placa {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        padding: 14px 16px 12px;
+        background: var(--acento);
+        color: var(--sobre);
+      }
+
+      .tpl-muro .placa b {
+        display: block;
+        font: 800 64px/0.8 var(--sans);
+        letter-spacing: -0.065em;
+      }
+
+      .f-11 .tpl-muro .placa b {
+        font-size: 44px;
+      }
+
+      .tpl-muro .placa span {
+        display: block;
+        margin-top: 8px;
+      }
+
+      /* Calendario: los doce meses con lo que terminaste en cada uno */
+      .tpl-cal {
+        padding: 18px 20px 14px;
+        background: #ffffff;
+        color: #0b0b0b;
+      }
+
+      .tpl-cal .top {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding-bottom: 8px;
+        border-bottom: 2px solid #0b0b0b;
+      }
+
+      .tpl-cal .top b {
+        font: 800 56px/0.8 var(--sans);
+        letter-spacing: -0.06em;
+        color: var(--acento);
+      }
+
+      .f-11 .tpl-cal .top b {
+        font-size: 40px;
+      }
+
+      .tpl-cal .meses {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-rows: repeat(12, minmax(0, 1fr));
+      }
+
+      .tpl-cal .mes {
+        display: grid;
+        grid-template-columns: 30px 1fr 44px;
+        align-items: center;
+        gap: 6px;
+        border-bottom: 1px solid #e6e6e6;
+        min-height: 0;
+      }
+
+      .tpl-cal .mes .ps {
+        display: flex;
+        gap: 2px;
+        height: 82%;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .tpl-cal .mes .ps .portada {
+        height: 100%;
+        width: auto;
+        aspect-ratio: 2 / 3;
+        flex: none;
+      }
+
+      .tpl-cal .mes em {
+        font: 700 9px var(--sans);
+        font-style: normal;
+        text-align: right;
+        color: #767676;
+      }
+
+      .tpl-cal .mes.mejor em {
+        color: var(--acento);
+      }
+
+      .tpl-cal .pie {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 8px;
+      }
+
+      .formatos button {
+        padding: 5px 10px;
+        border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+        border-radius: 99px;
+        background: transparent;
+        color: inherit;
+        font: 500 12px system-ui, sans-serif;
+        cursor: pointer;
+      }
+
+      .formatos button[aria-pressed='true'] {
+        background: #0b0b0b;
+        border-color: #0b0b0b;
+        color: #fff;
+      }
+
+      .calculo {
+        width: 360px;
+        padding: 16px 18px 18px;
+        border-radius: 14px;
+        background: #fff;
+        font-size: 13.5px;
+        line-height: 1.5;
+        color: #333;
+      }
+
+      .calculo h3 {
+        margin: 0 0 4px;
+        font: 600 14px/1.2 system-ui, sans-serif;
+        color: #0b0b0b;
+      }
+
+      .calculo p,
+      .calculo ul {
+        margin: 8px 0 0;
+      }
+
+      .calculo ul {
+        padding-left: 18px;
+      }
+
+      .controles {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 0 24px;
+      }
+
+      .controles .formatos {
+        display: flex;
+        gap: 6px;
+      }
+
+      .bloque {
+        width: 100%;
+        max-width: 1380px;
+        margin: 0 auto;
+        padding: 12px 40px 0;
+      }
+
+      .bloque h2 {
+        margin: 24px 0 0;
+        font: 600 20px/1.2 system-ui, sans-serif;
+      }
+
+      .bloque p {
+        margin: 6px 0 0;
+        max-width: 80ch;
+        opacity: 0.75;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body class="boceto">
+    <div id="cab"></div>
+
+    <section class="bloque">
+      <h2>1 · Selector de periodos</h2>
+      <p>Dos formas de elegir el periodo del resumen. Las dos funcionan: cambia el periodo y las cifras se recalculan con la misma lógica que la app (cada lectura cuenta en el periodo en que termina; las páginas por mes se reparten entre los días de cada lectura). El verano va del 1 de junio al 31 de agosto.</p>
+    </section>
+    <main class="telefonos" id="selectores"></main>
+
+    <section class="bloque">
+      <h2>2 · Plantillas de la imagen</h2>
+      <p>La E es la aprobada (ya funciona en la app). Las otras tres son nuevas. Todas usan el color de acento elegido y se exportan a 2160 px. Prueba con más libros: solo cambian la cifra y las portadas.</p>
+    </section>
+    <div class="controles">
+      <div class="formatos" id="t-formatos" role="group" aria-label="Formato"></div>
+      <div class="formatos" id="t-n" role="group" aria-label="Libros"></div>
+    </div>
+    <main class="telefonos" id="plantillas"></main>
+
+    <script src="comun/datos.js"></script>
+    <script>
+      const I = INCIPIT
+      const L = (id) => I.libro(id)
+      const MESES = I.MESES
+      const may = (s) => s[0].toUpperCase() + s.slice(1)
+      const HOY = '2026-12-21'
+      // Una lectura anterior (2015) para que «desde siempre» y las relecturas tengan sentido.
+      const LECTURAS = [{ id: 'sombra', nota: 9, inicio: '2015-03-12', fin: '2015-04-09' }, ...I.anio]
+
+      /* ============================================ cálculo del resumen */
+      const dia = (s) => new Date(`${s}T12:00`)
+      const iso = (d) => d.toISOString().slice(0, 10)
+      function rango(p) {
+        if (p.kind === 'year') return [`${p.year}-01-01`, `${p.year}-12-31`]
+        if (p.kind === 'month') {
+          const fin = new Date(Date.UTC(p.year, p.month, 0)).getUTCDate()
+          return [`${p.year}-${String(p.month).padStart(2, '0')}-01`, `${p.year}-${String(p.month).padStart(2, '0')}-${fin}`]
+        }
+        if (p.kind === 'summer') return [`${p.year}-06-01`, `${p.year}-08-31`]
+        if (p.kind === 'range') return [p.from, p.to]
+        return ['2015-04-09', HOY]
+      }
+      function resumen(p) {
+        const [desde, hasta] = rango(p)
+        const ls = LECTURAS.filter((x) => x.fin >= desde && x.fin <= hasta)
+        const libros = [...new Set(ls.map((x) => x.id))]
+        const meses = new Map()
+        for (const x of ls) {
+          const pags = L(x.id).p
+          const a = dia(x.inicio)
+          const b = dia(x.fin)
+          const n = Math.round((b - a) / 864e5) + 1
+          for (let d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) {
+            const k = iso(d).slice(0, 7)
+            if (iso(d) >= desde && iso(d) <= hasta) meses.set(k, (meses.get(k) ?? 0) + pags / n)
+          }
+        }
+        const lista = []
+        for (let d = dia(desde.slice(0, 7) + '-01'); iso(d) <= hasta; d.setMonth(d.getMonth() + 1)) {
+          const k = iso(d).slice(0, 7)
+          lista.push({ k, m: d.getMonth(), v: Math.round(meses.get(k) ?? 0) })
+        }
+        const notas = libros.map((id) => ls.find((x) => x.id === id).nota)
+        const media = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null
+        const mejor = lista.reduce((b, x) => (x.v > (b?.v ?? 0) ? x : b), null)
+        return {
+          libros: libros.length,
+          ids: libros,
+          paginas: ls.reduce((s, x) => s + L(x.id).p, 0),
+          media,
+          relecturas: ls.filter((x) => LECTURAS.some((o) => o !== x && o.id === x.id && o.fin < x.fin)).length,
+          meses: lista,
+          mejor,
+        }
+      }
+      const num = (n) => n.toLocaleString('es-ES')
+
+      function pintaResumen(p, cont) {
+        const r = resumen(p)
+        // Con muchos meses (desde siempre, rangos largos) las barras van por año.
+        let barras = r.meses
+        if (barras.length > 24) {
+          const porAnio = new Map()
+          for (const m of barras) porAnio.set(m.k.slice(0, 4), (porAnio.get(m.k.slice(0, 4)) ?? 0) + m.v)
+          barras = [...porAnio].map(([k, v]) => ({ k, etiqueta: k.slice(2), v }))
+        }
+        const max = Math.max(1, ...barras.map((x) => x.v))
+        const mejor = barras.reduce((b, x) => (x.v > (b?.v ?? 0) ? x : b), null)
+        cont.innerHTML = r.libros
+          ? `<div class="sec mayus"><span>02</span><span>${etiqueta(p)}</span><em class="num">${num(r.paginas)} págs.</em></div>
+             <div class="heroe"><b class="num">${r.libros}</b><span class="mayus">${r.libros === 1 ? 'libro leído' : 'libros leídos'}</span></div>
+             <div class="datos">
+               <div><b class="num">${num(r.paginas)}</b><span class="mayus">Páginas</span></div>
+               <div><b class="num">${r.media === null ? '—' : r.media.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</b><span class="mayus">Nota media</span></div>
+               <div><b class="num">${r.relecturas}</b><span class="mayus">Relecturas</span></div>
+               <div><b>${mejor && mejor.v ? may(mejor.etiqueta ? '20' + mejor.etiqueta : MESES[mejor.m]) : '—'}</b><span class="mayus">${mejor?.etiqueta ? 'Mejor año' : 'Mejor mes'}</span></div>
+             </div>
+             <div class="sec mayus"><span>03</span><span>Páginas por ${barras[0]?.etiqueta ? 'año' : barras.length > 1 ? 'mes' : 'día'}</span></div>
+             <div class="barras" style="grid-template-columns:repeat(${barras.length},1fr)">${barras
+               .map((x) => `<i class="${x === mejor ? 'mejor' : ''}" style="height:${x.v ? Math.max(3, (x.v / max) * 64) : 2}px"></i>`)
+               .join('')}</div>
+             <div class="barras-l mayus" style="grid-template-columns:repeat(${barras.length},1fr)">${barras
+               .map((x) => `<span>${x.etiqueta ?? (barras.length > 12 ? '' : 'EFMAMJJASOND'[x.m])}</span>`)
+               .join('')}</div>`
+          : `<div class="sec mayus"><span>02</span><span>${etiqueta(p)}</span></div><p class="vacio">No terminaste ningún libro en este periodo.</p>`
+      }
+
+      function etiqueta(p) {
+        if (p.kind === 'year') return String(p.year)
+        if (p.kind === 'month') return `${MESES[p.month - 1]} ${p.year}`
+        if (p.kind === 'summer') return `Verano ${p.year}`
+        if (p.kind === 'range') return `${p.from.split('-').reverse().join('.')} — ${p.to.split('-').reverse().join('.')}`
+        return 'Desde siempre'
+      }
+
+      /* ======================================= variante A: segmentado */
+      const tabs = `<nav class="tabs mayus"><span>Biblioteca</span><span>Buscar</span><span class="activo">Resumen</span></nav>`
+      const a = { kind: 'year', year: 2026, month: 12, from: '2026-03-01', to: '2026-06-30' }
+      function pintaA() {
+        const el = document.getElementById('va')
+        const tipo = a.kind
+        el.querySelectorAll('[data-k]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === tipo)))
+        const ctl = el.querySelector('.ctl')
+        if (tipo === 'year' || tipo === 'summer' || tipo === 'month') {
+          const texto = tipo === 'month' ? `${MESES[a.month - 1]} ${a.year}` : tipo === 'summer' ? `Verano ${a.year}` : a.year
+          const ultimo = tipo === 'month' ? a.year === 2026 && a.month === 12 : a.year === 2026
+          ctl.innerHTML = `<div class="paso"><button data-paso="-1" aria-label="Anterior">‹</button><b class="num">${texto}</b><button data-paso="1" aria-label="Siguiente" ${ultimo ? 'disabled' : ''}>›</button></div>`
+        } else if (tipo === 'range') {
+          ctl.innerHTML = `<div class="rango"><label><span class="mayus">Desde</span><input type="date" data-r="from" value="${a.from}" max="${HOY}"></label><label><span class="mayus">Hasta</span><input type="date" data-r="to" value="${a.to}" max="${HOY}"></label></div>`
+        } else ctl.innerHTML = ''
+        const p = tipo === 'year' ? { kind: 'year', year: a.year } : tipo === 'month' ? { kind: 'month', year: a.year, month: a.month } : tipo === 'summer' ? { kind: 'summer', year: a.year } : tipo === 'range' ? { kind: 'range', from: a.from, to: a.to } : { kind: 'all' }
+        pintaResumen(p, el.querySelector('.res'))
+      }
+
+      /* ===================================== variante B: hoja de opciones */
+      const OPC_B = [
+        ['Este año', { kind: 'year', year: 2026 }],
+        ['El año pasado', { kind: 'year', year: 2025 }],
+        ['Este mes', { kind: 'month', year: 2026, month: 12 }],
+        ['Este verano', { kind: 'summer', year: 2026 }],
+        ['Desde siempre', { kind: 'all' }],
+        ['Elegir fechas…', { kind: 'range', from: '2026-03-01', to: '2026-06-30' }],
+      ]
+      let b = 0
+      function pintaB() {
+        const el = document.getElementById('vb')
+        const [nombre, p] = OPC_B[b]
+        el.querySelector('.chip span').textContent = nombre
+        el.querySelectorAll('.hoja button').forEach((x, i) => x.setAttribute('aria-checked', String(i === b)))
+        pintaResumen(p, el.querySelector('.res'))
+      }
+
+      document.getElementById('selectores').innerHTML =
+        I.telefono(
+          `<div class="rz" id="va">
+            <h1>Resumen</h1>
+            <div class="sec mayus" style="margin-top:0"><span>01</span><span>Periodo</span></div>
+            <div class="seg" role="group" aria-label="Periodo">${[
+              ['year', 'Año'],
+              ['month', 'Mes'],
+              ['summer', 'Verano'],
+              ['range', 'Fechas'],
+              ['all', 'Siempre'],
+            ]
+              .map(([k, t]) => `<button data-k="${k}" aria-pressed="false">${t}</button>`)
+              .join('')}</div>
+            <div class="ctl"></div>
+            <div class="res"></div>
+          </div>`,
+          { titulo: 'A · Segmentado (recomendado)', nota: 'El tipo de periodo a la vista y las flechas para ir al anterior. Fechas: dos campos.', extra: tabs },
+        ) +
+        I.telefono(
+          `<div class="rz" id="vb">
+            <h1>Resumen</h1>
+            <button class="chip" id="vb-chip" aria-haspopup="true"><span></span>▾</button>
+            <div class="res"></div>
+          </div>
+          <div class="hoja" id="vb-hoja" hidden>${OPC_B.map(([t], i) => `<button role="menuitemradio" data-i="${i}" aria-checked="false">${t}<span>${i === b ? '✓' : ''}</span></button>`).join('')}</div>`,
+          { titulo: 'B · Botón con lista', nota: 'Más compacto: los periodos habituales en una lista. Lo raro (otro mes, otro verano) pasa por «Elegir fechas».', extra: tabs },
+        ) +
+        `<figure><div class="calculo">
+          <h3>Cómo decidir</h3>
+          <ul>
+            <li><b>A</b> deja ver de un vistazo qué tipos de periodo hay y recorrerlos con ‹ ›: el mes de marzo de hace dos años está a cuatro toques. Ocupa algo más de alto.</li>
+            <li><b>B</b> es más limpio, pero esconde las opciones en una lista y para un mes concreto hay que pasar por las fechas.</li>
+            <li>En los dos, el aviso de diciembre lleva directo a «Este año», y la imagen se exporta del periodo elegido.</li>
+            <li>«Desde siempre» y los rangos largos agrupan las barras por año.</li>
+          </ul>
+        </div></figure>`
+
+      const va = document.getElementById('va')
+      va.addEventListener('click', (e) => {
+        const k = e.target.closest('[data-k]')?.dataset.k
+        if (k) {
+          a.kind = k
+          return pintaA()
+        }
+        const paso = Number(e.target.closest('[data-paso]')?.dataset.paso)
+        if (paso) {
+          if (a.kind === 'month') {
+            a.month += paso
+            if (a.month < 1) (a.month = 12), a.year--
+            if (a.month > 12) (a.month = 1), a.year++
+          } else a.year += paso
+          pintaA()
+        }
+      })
+      va.addEventListener('change', (e) => {
+        const r = e.target.dataset.r
+        if (r) {
+          a[r] = e.target.value
+          pintaA()
+        }
+      })
+      document.getElementById('vb-chip').addEventListener('click', () => (document.getElementById('vb-hoja').hidden = false))
+      document.getElementById('vb-hoja').addEventListener('click', (e) => {
+        const i = e.target.closest('[data-i]')?.dataset.i
+        if (i === undefined) return
+        b = Number(i)
+        document.getElementById('vb-hoja').hidden = true
+        pintaB()
+      })
+      pintaA()
+      pintaB()
+
+      /* ======================================================== plantillas */
+      const t = { formato: '916', n: 12 }
+      const RESERVA = Object.keys(I.libros)
+      const ids = () => (t.n === 12 ? I.anio.map((x) => x.id) : Array.from({ length: t.n }, (_, i) => RESERVA[i % RESERVA.length]))
+      const r26 = resumen({ kind: 'year', year: 2026 })
+      const max = Math.max(...r26.meses.map((m) => m.v))
+
+      function mosaico(n, ancho, alto, hueco) {
+        for (let c = 1; c <= n; c++) {
+          const w = (ancho - (c - 1) * hueco) / c
+          const filas = Math.ceil(n / c)
+          if (filas * w * 1.5 + (filas - 1) * hueco <= alto) return { c, w }
+        }
+        return { c: n, w: ancho / n }
+      }
+
+      const plantillas = {
+        e: {
+          nombre: 'E · La aprobada',
+          nota: 'Fondo del acento, cifra grande, todas las portadas y los datos. Ya está en la app.',
+          html: () => `<div class="tpl tpl-e">
+            <div class="top mayus"><span>Mi año en libros</span><span>2026</span></div>
+            <div class="cifra num">${t.n}</div><span class="mayus" style="margin-top:8px">Libros leídos</span>
+            <div class="mosaico" data-mosaico data-hueco="${t.n <= 24 ? 4 : t.n <= 60 ? 3 : 2}"></div>
+            <div class="pie mayus"><span>01.01 — 21.12.2026</span><b>incipit</b></div></div>`,
+        },
+        tipo: {
+          nombre: 'Tipográfica',
+          nota: 'Un cartel: sin portadas, solo cifras grandes en blanco y negro, con el acento en el favorito y el mejor mes. Lee bien en pequeño.',
+          html: () => `<div class="tpl tpl-tipo">
+            <div class="top mayus"><span>Mi año en libros</span><span>2026</span></div>
+            <div class="cifra num${String(t.n).length > 2 ? ' tres' : ''}">${t.n}</div>
+            <div class="sub">libros leídos</div>
+            <div class="lineas">
+              <div class="linea"><b class="num">${num(r26.paginas)}</b><span>páginas</span></div>
+              <div class="linea"><b class="num">${r26.media.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</b><span>de nota media</span></div>
+              <div class="linea"><b class="num">${I.resumen.paises}</b><span>países</span></div>
+              <div class="linea fav"><b>${L('paramo').t}</b><span>favorito</span></div>
+            </div>
+            <div class="barras" style="grid-template-columns:repeat(12,1fr)">${r26.meses.map((m) => `<i class="${m === r26.mejor ? 'mejor' : ''}" style="height:${Math.max(2, (m.v / max) * 40)}px"></i>`).join('')}</div>
+          </div>`,
+        },
+        muro: {
+          nombre: 'Muro de portadas',
+          nota: 'Todas las portadas a sangre, de borde a borde, y una placa del acento con la cifra. La más vistosa cuando hay muchos libros.',
+          html: () => `<div class="tpl tpl-muro">
+            <div class="mosaico" data-mosaico data-hueco="0" data-sangre></div>
+            <div class="placa"><span class="mayus">Mi año en libros · 2026</span><b class="num">${t.n}</b><span class="mayus">libros leídos</span></div>
+          </div>`,
+        },
+        cal: {
+          nombre: 'Calendario',
+          nota: 'Los doce meses, cada uno con las portadas de lo que terminaste en él y sus páginas. Cuenta el año como una historia.',
+          html: () => {
+            const porMes = Array.from({ length: 12 }, () => [])
+            if (t.n === 12) I.anio.forEach((x) => porMes[dia(x.fin).getMonth()].push(x.id))
+            else ids().forEach((id, i) => porMes[i % 12].push(id))
+            return `<div class="tpl tpl-cal">
+              <div class="top"><div><span class="mayus">Mi año en libros · 2026</span></div><b class="num">${t.n}</b></div>
+              <div class="meses">${porMes
+                .map(
+                  (lista, m) => `<div class="mes ${r26.mejor && r26.mejor.m === m ? 'mejor' : ''}"><span class="mayus">${MESES[m].slice(0, 3)}</span>
+                    <div class="ps">${lista.map((id) => I.portada(id)).join('')}</div><em class="num">${num(Math.round(r26.meses[m].v * (t.n / 12)))}</em></div>`,
+                )
+                .join('')}</div>
+              <div class="pie mayus"><span>Páginas por mes · mejor: ${may(MESES[r26.mejor.m])}</span><b>incipit</b></div>
+            </div>`
+          },
+        },
+      }
+
+      function pintaPlantillas() {
+        const cont = document.getElementById('plantillas')
+        cont.innerHTML = Object.entries(plantillas)
+          .map(
+            ([k, p]) => `<figure><div class="historia f-${t.formato}" data-tpl="${k}">${p.html()}</div>
+              <figcaption><b>${p.nombre}</b>${p.nota}</figcaption></figure>`,
+          )
+          .join('')
+        // Mosaicos: todas las portadas, al mayor tamaño que quepa.
+        cont.querySelectorAll('[data-mosaico]').forEach((m) => {
+          // A sangre se mide el lienzo entero (la placa va encima).
+          const caja = ('sangre' in m.dataset ? m.closest('.historia') : m).getBoundingClientRect()
+          const hueco = Number(m.dataset.hueco)
+          const lista = ids()
+          let { c, w } = mosaico(lista.length, caja.width, caja.height, hueco)
+          if ('sangre' in m.dataset) {
+            // A sangre: las columnas justas para cubrir todo el lienzo (lo que sobre abajo se corta).
+            c = 1
+            for (let k = 1; k <= lista.length; k++) if (Math.ceil(lista.length / k) * (caja.width / k) * 1.5 >= caja.height) c = k
+            w = caja.width / c
+          }
+          m.style.gridTemplateColumns = `repeat(${c}, minmax(0,1fr))`
+          m.style.gap = `${hueco}px`
+          m.innerHTML = lista.map((id) => I.portada(id, { tam: w * 6 > 180 ? 'L' : 'M' })).join('')
+        })
+        document.querySelectorAll('#t-formatos button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.f === t.formato)))
+        document.querySelectorAll('#t-n button').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.n) === t.n)))
+      }
+
+      document.getElementById('t-formatos').innerHTML = [
+        ['916', 'Historia 9:16'],
+        ['45', 'Publicación 4:5'],
+        ['11', 'Cuadrado 1:1'],
+      ]
+        .map(([f, n]) => `<button data-f="${f}">${n}</button>`)
+        .join('')
+      document.getElementById('t-n').innerHTML = [12, 45, 120].map((n) => `<button data-n="${n}">${n} libros</button>`).join('')
+      document.getElementById('t-formatos').addEventListener('click', (e) => {
+        if (e.target.dataset.f) (t.formato = e.target.dataset.f), pintaPlantillas()
+      })
+      document.getElementById('t-n').addEventListener('click', (e) => {
+        if (e.target.dataset.n) (t.n = Number(e.target.dataset.n)), pintaPlantillas()
+      })
+
+      document.getElementById('cab').outerHTML = I.cabecera(
+        'f-resumen.html',
+        'Dirección F · Resumen',
+        'Periodos y plantillas',
+        'Para decidir lo que falta de la fase 2: cómo se elige el periodo del resumen y qué plantillas más hay para la imagen. Todo funciona: cambia el periodo, el formato y el número de libros.',
+      )
+      pintaPlantillas()
+      document.fonts?.ready.then(pintaPlantillas)
+    </script>
+  </body>
+</html>

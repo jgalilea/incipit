@@ -45,10 +45,13 @@ export const isSpanishIsbn = (isbn: string | undefined) => !!isbn && /^97884/.te
 // Sellos que publican en catalán, euskera o gallego con ISBN 978-84.
 const CATALAN_PUBLISHERS =
   /\b(columna|labutxaca|la butxaca|edicions 62|empuries|proa|grup 62|rosa dels vents|angle editorial|bromera|edicions de 1984|l ?altra|amsterdam llibres|club editor|viena edicions|males herbes|ara llibres|cruilla|la galera|estrella polar|comanegra|raig verd|periscopi|quaderns crema|edicions b catala|cossetania|barcanova|tres i quatre|eumo|pages editors|enciclopedia catalana|la magrana|alrevés catala|fanbooks|univers llibres|edicions del cec|llibres del delicte|editorial empuries|edicions la campana)\b/
-const BASQUE_PUBLISHERS = /\b(elkar|erein|txalaparta|susa|alberdania|ibaizabal|igela|denonartean|elkarlanean|gaumin|harriet|ttarttalo|zubia|pamiela euskaraz)\b/
-const GALICIAN_PUBLISHERS = /\b(xerais|galaxia|rinoceronte|hugin e munin|sotelo blanco|edicions xerais|faktoria k|urco editora|cuarto de inverno|baia edicions|embora|ir indo|kalandraka galego|editorial galaxia|alvarellos)\b/
+const BASQUE_PUBLISHERS =
+  /\b(elkar|erein|txalaparta|susa|alberdania|ibaizabal|igela|denonartean|elkarlanean|gaumin|harriet|ttarttalo|zubia|pamiela euskaraz)\b/
+const GALICIAN_PUBLISHERS =
+  /\b(xerais|galaxia|rinoceronte|hugin e munin|sotelo blanco|edicions xerais|faktoria k|urco editora|cuarto de inverno|baia edicions|embora|ir indo|kalandraka galego|editorial galaxia|alvarellos)\b/
 
-const CATALAN_WORDS = / (els|amb|dels|pel|pels|pero|quan|tambe|aquest|aquesta|nit|llibre|historia d|mai|llum|ciutat|nostra|vostra|seva|cap a|fins|sobre els|de la nit|l [a-z]|d [a-z])/
+const CATALAN_WORDS =
+  / (els|amb|dels|pel|pels|pero|quan|tambe|aquest|aquesta|nit|llibre|historia d|mai|llum|ciutat|nostra|vostra|seva|cap a|fins|sobre els|de la nit|l [a-z]|d [a-z])/
 // Solo palabras que el castellano no tiene («da», «dos», «das» sí existen en castellano).
 const BASQUE_WORDS = / (eta|bat|ez|dira|baina|ere|gabe|nire|zure|beti|gaua|ipuin|liburua|etxea)( |$)|[a-z](aren|arekin|etik|tzen|tzeko) /
 const GALICIAN_WORDS = / (unha|unhas|coa|coas|cos|ao|aos|nunca mais|xente|noite|lingua|seu|sua|tamen|mais|cando|onde|moito|moita)( |$)/

@@ -51,7 +51,9 @@ export async function applyMatch(
   opts: { reviewed?: boolean; confidence?: MatchConfidence } = {},
 ): Promise<string> {
   const work = toWork(m.work, m.authors)
-  await db.works.put(work)
+  // Se conservan los datos de Wikidata que ya hubiera (los renueva luego el enriquecimiento).
+  const old = await db.works.get(work.id)
+  await db.works.put({ ...work, wikidataId: old?.wikidataId, titleEs: old?.titleEs, wikipediaEs: old?.wikipediaEs })
   if (m.main) await db.editions.put(toEdition(m.main.edition, m.workId))
 
   return db.transaction('rw', db.books, db.readings, async () => {
@@ -67,6 +69,8 @@ export async function applyMatch(
       authors: m.authors.length ? m.authors : book.authors,
       originalYear: book.originalYear ?? work.firstPublishYear,
       language: m.fellBackToOriginal ? 'original' : book.language,
+      // Edición nueva: hay que volver a completarla con Wikidata y la BNE.
+      enrichedAt: undefined,
       match: {
         ...book.match,
         state: 'matched',
@@ -93,7 +97,12 @@ export async function mergeDuplicates(book: Book): Promise<string> {
   const target = all[0]!
   const others = all.slice(1)
 
-  const moved = (await db.readings.where('bookId').anyOf(others.map((b) => b.id)).toArray()).filter((r) => !r.deleted)
+  const moved = (
+    await db.readings
+      .where('bookId')
+      .anyOf(others.map((b) => b.id))
+      .toArray()
+  ).filter((r) => !r.deleted)
   // Solo puede quedar una lectura abierta: las demás pasan a abandonadas.
   const own = (await db.readings.where('bookId').equals(target.id).toArray()).filter((r) => !r.deleted)
   let open = own.some((r) => r.result === 'ongoing')
@@ -109,10 +118,25 @@ export async function mergeDuplicates(book: Book): Promise<string> {
 
   const readings = [...own, ...moved]
   const statuses = all.map((b) => b.status)
-  const current = statuses.includes('reading') ? 'reading' : statuses.includes('read') ? 'read' : statuses.includes('abandoned') ? 'abandoned' : 'toRead'
-  const notes = all.map((b) => b.notes).filter(Boolean).join('\n\n')
-  const review = all.map((b) => b.imported?.review).filter(Boolean).join('\n\n')
-  const privateNotes = all.map((b) => b.imported?.privateNotes).filter(Boolean).join('\n\n')
+  const current = statuses.includes('reading')
+    ? 'reading'
+    : statuses.includes('read')
+      ? 'read'
+      : statuses.includes('abandoned')
+        ? 'abandoned'
+        : 'toRead'
+  const notes = all
+    .map((b) => b.notes)
+    .filter(Boolean)
+    .join('\n\n')
+  const review = all
+    .map((b) => b.imported?.review)
+    .filter(Boolean)
+    .join('\n\n')
+  const privateNotes = all
+    .map((b) => b.imported?.privateNotes)
+    .filter(Boolean)
+    .join('\n\n')
   await db.books.put({
     ...target,
     status: deduceStatus(current, readings),

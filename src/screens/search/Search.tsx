@@ -1,17 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import { CatalogError } from '../../catalog/openLibrary'
-import { addFromSearch, search, type SearchHit } from '../../catalog/search'
+import { addFromSearch, hitsByIds, search, type SearchHit } from '../../catalog/search'
+import { deleteBook } from '../../db/repo'
+import { seriesByTitle, seriesForWorks, seriesMembers, type WikidataSeries } from '../../catalog/wikidata'
+import { splitTitle } from '../../catalog/text'
+import { isSeriesQuery, querySeries, seriesOfHits, sortHits, type HitSort } from '../../catalog/searchSort'
+import { SortControl, type SortOption } from '../../ui/SortControl'
 import { useBooks } from '../../db/hooks'
 import { today } from '../../lib/dates'
 import type { Status } from '../../lib/model'
 import type { MatchResult } from '../../catalog/match'
 import { HitPreview } from './HitPreview'
-import { navigate } from '../../router'
+import { navigate, replaceUrlSilently } from '../../router'
 import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
 import { useToast } from '../../ui/Toast'
 
-type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; hits: SearchHit[]; total: number } | { kind: 'error'; offline: boolean }
+const HIT_SORTS: SortOption<HitSort>[] = [
+  { value: 'relevance', label: t.search.sorts.relevance },
+  { value: 'year', label: t.search.sorts.year, dir: 'asc', says: t.sortSays.date },
+  { value: 'series', label: t.search.sorts.series, dir: 'asc', says: t.sortSays.series },
+  { value: 'title', label: t.search.sorts.title, dir: 'asc', says: t.sortSays.alpha },
+]
+
+type State =
+  { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; hits: SearchHit[]; total: number } | { kind: 'error'; offline: boolean }
 
 /** Buscar en el catálogo (Open Library, con preferencia por las ediciones en español) y añadir a un estado. */
 export function Search({ initial }: { initial?: string }) {
@@ -20,6 +33,14 @@ export function Search({ initial }: { initial?: string }) {
   const [open, setOpen] = useState<string | null>(null)
   // Edición que se guardaría de cada resultado ya abierto: la cabecera muestra su título y portada.
   const [chosen, setChosen] = useState<Record<string, { title: string; coverId?: number }>>({})
+  // Lo añadido desde aquí (obra → libro y estado): su detalle sigue abierto con la confirmación.
+  const [added, setAdded] = useState<Record<string, { id: string; status: Status }>>({})
+  // Saga de cada resultado (de Wikidata), según va llegando.
+  const [series, setSeries] = useState<Record<string, WikidataSeries>>({})
+  // Orden elegido por el usuario para esta búsqueda (si no, relevancia, o saga si se busca una).
+  const [userSort, setUserSort] = useState<HitSort | null>(null)
+  const [reversed, setReversed] = useState(false)
+  const [seriesLoading, setSeriesLoading] = useState(false)
   const books = useBooks()
   const toast = useToast()
   const abort = useRef<AbortController>(undefined)
@@ -33,7 +54,58 @@ export function Search({ initial }: { initial?: string }) {
     setState({ kind: 'loading' })
     try {
       const { hits, total } = await search(term, { signal: ctrl.signal })
-      if (!ctrl.signal.aborted) setState({ kind: 'done', hits, total })
+      if (ctrl.signal.aborted) return
+      setState({ kind: 'done', hits, total })
+      // La saga de todos los resultados, sin frenar la lista: primero por enlace directo y,
+      // para los que falten, por título y autor (cada pasada, una sola consulta a Wikidata).
+      setSeriesLoading(true)
+      void (async () => {
+        const direct = await seriesForWorks(
+          hits.map((h) => h.workId),
+          { signal: ctrl.signal },
+        ).catch(() => new Map<string, WikidataSeries>())
+        if (ctrl.signal.aborted) return
+        setSeries((s) => ({ ...s, ...Object.fromEntries(direct) }))
+        const rest = hits.filter((h) => !direct.has(h.workId))
+        const byTitle = await seriesByTitle(
+          rest.map((h) => ({ workId: h.workId, titles: [h.title, splitTitle(h.title).title], author: h.authors[0] })),
+          { signal: ctrl.signal },
+        ).catch(() => new Map<string, WikidataSeries>())
+        if (ctrl.signal.aborted) return
+        setSeries((s) => ({ ...Object.fromEntries(byTitle), ...s }))
+        // Si lo buscado es una saga, sus tomos que Open Library no devolvió (su ficha no
+        // lleva el nombre de la saga: «El ritmo de la guerra»), sacados de Wikidata.
+        const wanted = querySeries(term, hits, seriesOfHits(hits, { ...Object.fromEntries(byTitle), ...Object.fromEntries(direct) }))
+        if (wanted) {
+          const members = await seriesMembers(wanted.item, { signal: ctrl.signal }).catch(() => [])
+          const have = new Set(hits.map((h) => h.workId))
+          // Los números de tomo que ya están (Open Library repite obras: no se añade otra copia).
+          const known = seriesOfHits(hits, { ...Object.fromEntries(byTitle), ...Object.fromEntries(direct) })
+          const indexes = new Set(
+            Object.values(known)
+              .filter((x) => x.item === wanted.item && x.index)
+              .map((x) => x.index),
+          )
+          const missing = members.filter((m) => m.workId && !have.has(m.workId) && !(m.index && indexes.has(m.index)))
+          const extra = await hitsByIds(
+            missing.map((m) => m.workId!),
+            { signal: ctrl.signal },
+          ).catch(() => [])
+          if (ctrl.signal.aborted) return
+          // Con el título en español de Wikidata: Open Library puede no tener edición en español
+          // y devolver otra («Rytm Wojny I» por «El ritmo de la guerra»).
+          const member = (h: SearchHit) => missing.find((m) => m.workId === h.workId)
+          const added = extra.filter((h) => !have.has(h.workId)).map((h) => (member(h)?.spanish ? { ...h, title: member(h)!.title } : h))
+          if (added.length) {
+            setState((st) => (st.kind === 'done' ? { ...st, hits: [...st.hits, ...added] } : st))
+            setSeries((s) => ({
+              ...s,
+              ...Object.fromEntries(added.map((h) => [h.workId, { ...wanted, index: member(h)?.index }] as const)),
+            }))
+          }
+        }
+        setSeriesLoading(false)
+      })()
     } catch (e) {
       if (e instanceof CatalogError && e.kind === 'aborted') return
       setState({ kind: 'error', offline: e instanceof CatalogError && e.kind === 'offline' })
@@ -42,7 +114,12 @@ export function Search({ initial }: { initial?: string }) {
 
   // Búsqueda mientras se escribe, con una pausa para no saturar Open Library.
   useEffect(() => {
-    const id = setTimeout(() => void run(q), 450)
+    const id = setTimeout(() => {
+      void run(q)
+      replaceUrlSilently({ name: 'search', q: q.trim() || undefined })
+    }, 450)
+    setUserSort(null)
+    setReversed(false)
     return () => clearTimeout(id)
   }, [q])
 
@@ -52,11 +129,28 @@ export function Search({ initial }: { initial?: string }) {
   }, [])
 
   const inLibrary = new Map((books ?? []).filter((b) => b.workId).map((b) => [b.workId!, b]))
+  const hits = state.kind === 'done' ? state.hits : []
+  const hitSeries = seriesOfHits(hits, series)
+  const sort: HitSort = userSort ?? (isSeriesQuery(q, hits, hitSeries) ? 'series' : 'relevance')
+  const sorted = sortHits(hits, sort, hitSeries, Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, v.title])), reversed)
 
-  const add = async (hit: SearchHit, status: Status, resolved: MatchResult | null) => {
-    const book = await addFromSearch(hit, status, today(), resolved)
-    setOpen(null)
-    toast({ message: t.toast.added(book.title, STATUS_LABEL[status]), undo: () => navigate({ name: 'book', id: book.id }), actionLabel: t.search.open })
+  const add = async (hit: SearchHit, status: Status, resolved: MatchResult | null, pinned: boolean) => {
+    let book
+    try {
+      book = await addFromSearch(hit, status, today(), resolved, { pinned })
+    } catch (e) {
+      // Antes fallaba en silencio: el botón parecía no hacer nada.
+      console.error(e)
+      return toast({ message: t.toast.addFailed })
+    }
+    setAdded((a) => ({ ...a, [hit.workId]: { id: book.id, status } }))
+  }
+
+  const undo = async (workId: string) => {
+    const a = added[workId]
+    if (!a) return
+    await deleteBook(a.id)
+    setAdded(({ [workId]: _, ...rest }) => rest)
   }
 
   return (
@@ -71,7 +165,15 @@ export function Search({ initial }: { initial?: string }) {
           input.current?.blur()
         }}
       >
-        <input ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.search.placeholder} aria-label={t.search.label} enterKeyHint="search" />
+        <input
+          ref={input}
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={t.search.placeholder}
+          aria-label={t.search.label}
+          enterKeyHint="search"
+        />
       </form>
 
       <div aria-live="polite" className="search-status">
@@ -88,10 +190,29 @@ export function Search({ initial }: { initial?: string }) {
         {state.kind === 'done' && state.hits.length === 0 && <p className="note">{t.search.none}</p>}
       </div>
 
-      {state.kind === 'done' && state.hits.length > 0 && (
+      {hits.length > 1 && (
+        <div className="hit-sort">
+          <SortControl
+            label={t.search.sortLabel}
+            value={sort}
+            reversed={reversed}
+            onChange={(v, r) => (setUserSort(v), setReversed(r))}
+            options={HIT_SORTS}
+          />
+          {sort === 'series' && seriesLoading && (
+            <p className="note" role="status">
+              {t.search.seriesLoading}
+            </p>
+          )}
+        </div>
+      )}
+
+      {hits.length > 0 && (
         <ul className="hits">
-          {state.hits.map((h) => {
-            const mine = inLibrary.get(h.workId)
+          {sorted.map((h) => {
+            const justAdded = added[h.workId]
+            // Lo recién añadido sigue mostrándose como resultado abierto, no como «En tu biblioteca».
+            const mine = justAdded ? undefined : inLibrary.get(h.workId)
             const shown = { ...h, ...chosen[h.workId] }
             const expanded = open === h.workId
             return (
@@ -106,21 +227,38 @@ export function Search({ initial }: { initial?: string }) {
                       : setOpen(expanded ? null : h.workId)
                   }
                 >
-                  <Cover key={shown.coverId} book={shown} size="M" className="hit-cover" />
+                  <Cover book={shown} size="M" className="hit-cover" />
                   <span>
-                    <b>{shown.title}</b>
+                    {/* Si llega la edición en español con otro título, el cambio entra con un fundido. */}
+                    <b key={shown.title} className={shown.title !== h.title ? 'swap-in' : undefined}>
+                      {shown.title}
+                    </b>
                     <small>
                       {h.authors.slice(0, 2).join(', ')}
                       {h.year ? ` · ${h.year}` : ''}
                     </small>
-                    {mine && <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[mine.status])}</small>}
+                    {hitSeries[h.workId] && (
+                      <small className="hit-series">
+                        {t.book.series} · {t.book.seriesLine(hitSeries[h.workId]!.name, hitSeries[h.workId]!.index)}
+                      </small>
+                    )}
+                    {/* Lo recién añadido, al cerrar el detalle: abierto lo dice la confirmación (y una línea más movería todo). */}
+                    {(mine || (justAdded && !expanded)) && (
+                      <small className="caps accent">{t.search.inLibrary(STATUS_LABEL[(mine ?? justAdded)!.status])}</small>
+                    )}
                   </span>
                 </button>
                 {expanded && (
                   <HitPreview
                     hit={h}
-                    onAdd={(status, resolved) => add(h, status, resolved)}
+                    added={justAdded?.status}
+                    onAdd={(status, resolved, pinned) => add(h, status, resolved, pinned)}
+                    onOpen={() => justAdded && navigate({ name: 'book', id: justAdded.id })}
+                    onUndo={() => void undo(h.workId)}
                     onEdition={(e) => setChosen((c) => ({ ...c, [h.workId]: e }))}
+                    knownSeries={hitSeries[h.workId]}
+                    onClose={() => setOpen(null)}
+                    onSeries={(found) => setSeries((s) => (s[h.workId] ? s : { ...s, [h.workId]: found }))}
                   />
                 )}
               </li>

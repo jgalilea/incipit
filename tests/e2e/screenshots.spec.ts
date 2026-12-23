@@ -65,7 +65,9 @@ for (const [device, viewport] of [
       await expect(page.getByRole('heading', { level: 1, name: 'Leídos' })).toBeVisible()
       await s('estante')
       await page.getByRole('link', { name: /La sombra del viento/ }).click()
-      await expect(page.getByText(/Barcelona, 1945/)).toBeVisible()
+      await expect(page.getByText(/novela del escritor español Carlos Ruiz Zafón/)).toBeVisible()
+      // Que termine la transición de la portada antes de capturar.
+      await page.waitForTimeout(500)
       await s('ficha')
 
       await page.getByRole('link', { name: 'Buscar' }).click()

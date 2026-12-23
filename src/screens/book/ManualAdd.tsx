@@ -22,7 +22,7 @@ export function ManualAdd() {
         submitLabel="Añadir"
         onCancel={() => back({ name: 'search' })}
         onSubmit={async (f) => {
-          const book = await addBook({ ...f, source: 'manual' }, status, today())
+          const book = await addBook({ ...f, source: 'manual', seriesSource: f.series ? 'manual' : undefined }, status, today())
           navigate({ name: 'book', id: book.id }, { replace: true })
         }}
       >

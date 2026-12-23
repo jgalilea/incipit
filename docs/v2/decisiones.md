@@ -15,7 +15,8 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 ## Arquitectura
 
 - **Primero local, sincronización opcional.** IndexedDB (Dexie) es la copia principal y la interfaz nunca espera a la red.
-- **Todo en Cloudflare:** un Worker sirve la PWA y la API (`/api/sync`, `/api/libros`, `/api/portada`, `/api/auth`). D1 para los datos de las cuentas.
+- **Todo en Cloudflare:** un Worker sirve la PWA y, en la fase 3, la API (`/api/sync`, `/api/auth`). D1 para los datos de
+  las cuentas. (`/api/libros` y `/api/portada` se descartaron el 22-12-2026: no hacen falta.)
 - **Dirección:** **https://incipit.jgalilea.workers.dev** (sin dominio propio por ahora). Se despliega con el CLI `cf`.
 - **Cuentas:** clave anónima con QR (también sirve de recuperación) y passkeys. Sin email hasta que haya dominio propio, porque enviar correo gratis lo exige.
 - **El Worker solo reenvía las peticiones y guarda las respuestas en caché**, porque el plan gratuito da 10 ms de CPU por petición. Emparejamientos, estadísticas e imágenes exportadas se calculan en el navegador.
@@ -67,6 +68,56 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 - **Mosaico:** todas las portadas, al mayor tamaño que quepa. Si sobra espacio, se reparte arriba y abajo.
 - **Formatos:** 9:16, 4:5 y 1:1. Se generan al **doble de la resolución de las redes** (2160 px de ancho) y con la portada en el tamaño adecuado para que aguanten el zoom. La imagen no depende del tema de la app.
 - **Aviso en Biblioteca:** solo del 1 de diciembre al 15 de enero. El resto del año, el resumen sigue en la pestaña Resumen.
+- **Periodos** (decidido el 22-12-2026, boceto F, variante A): control segmentado Año · Mes · Estación · Fechas · Siempre,
+  con flechas ‹ › para ir al anterior y dos campos de fecha para «Fechas». Con periodos largos, las barras van por año.
+  La imagen se exporta del periodo elegido.
+- **Estación en vez de verano** (pedido por el usuario el 22-12-2026): primavera, verano, otoño e invierno, por meses
+  completos: marzo–mayo, junio–agosto, septiembre–noviembre y diciembre–febrero («Invierno 2025–26»). Las flechas pasan
+  de una estación a la anterior o la siguiente.
+- **Ficha previa de Buscar** (22-12-2026): cuando llega la edición en español, la portada y el título cambian con un
+  fundido y una línea explica qué edición se guardará. Al añadir, el detalle **no se cierra**: los botones se cambian
+  por «✓ Añadido a Leído» con «Abrir ficha» y «Deshacer».
+- **Sin zoom** (pedido por el usuario el 22-12-2026, para que parezca una app nativa): `maximum-scale=1,
+  user-scalable=no` y sin zoom por doble toque. Los textos ya tienen buen tamaño y se respeta el tamaño de letra del
+  sistema.
+- **Orden en Buscar** (22-12-2026): Relevancia (la de Open Library, por defecto) · Año · Saga · A–Z. Si lo que buscas es
+  el nombre de una saga, se ordena solo por tomo. La saga se busca para todos los resultados antes de abrirlos: primero
+  por enlace directo y, para los que falten, por título y autor (dos consultas a Wikidata en total). **Si se busca una
+  saga, se completa** con los tomos que Open Library no devuelve (su ficha no lleva el nombre de la saga, como «El ritmo
+  de la guerra»): la lista de tomos sale de Wikidata, con su título en español y sin repetir números que ya estén.
+- **País de cada autor en el resumen** (23-12-2026, el usuario eligió «donde nació»): **uno por autor**, el país en
+  el que está hoy su lugar de nacimiento (Asimov → Rusia, Tolkien → Sudáfrica); si Wikidata no lo tiene, su
+  nacionalidad actual. Nunca estados desaparecidos. Antes se sumaban todas las nacionalidades: con la biblioteca real
+  salían 20 «países» (un autor irlandés aportaba cinco); ahora, 13. Los libros ya completados se repasan una vez.
+- **Elegir la edición en Buscar antes de añadir** (23-12-2026): «Cambiar edición» en el detalle del resultado, con la
+  misma lista que en la ficha. La cabecera y los datos pasan a ser los de la elegida, se puede volver a la automática y,
+  al añadir, se guarda fijada (como al cambiarla en la ficha).
+- **Autor y saga enlazados también en el detalle de los resultados de Buscar** (23-12-2026). Buscar guarda lo que se
+  escribe en la dirección, así que «atrás» vuelve a la búsqueda anterior (también al volver de una ficha).
+- **Vista de cuadrícula en los estantes** (23-12-2026): botón a la derecha de los órdenes para pasar de lista a
+  cuadrícula (solo portadas, con la nota en una esquina si la tiene). Se recuerda en el dispositivo.
+- **Orden por nota en los estantes** (23-12-2026): de mayor a menor por defecto, reversible; sin nota, al final.
+- **Selector de periodo de altura fija** (23-12-2026): año, mes, estación, fechas y «siempre» ocupan lo mismo, para que
+  lo de abajo no se mueva al cambiar; «Siempre» muestra desde cuándo cuenta.
+- **Órdenes reversibles** (22-12-2026, en Buscar y en los estantes): tocar otra vez el orden activo lo invierte, con una
+  flecha ↑/↓ que indica el sentido. Lo que no tiene el dato (año, saga) va siempre al final. La relevancia no se invierte.
+- **Autor y saga enlazados** en la ficha (22-12-2026): al tocarlos se busca por ese término.
+- **Libros por revisar** (22-12-2026, el usuario eligió «las dos cosas»): se marcan en la app los **dudosos** de la
+  importación (sin revisar) y los que tienen **datos incompletos** (sin páginas o sin portada), cada uno con su aviso, y
+  la Biblioteca lleva a «Revisar».
+- **Ediciones de otros países de habla hispana** (México, Argentina…) en Ajustes: aplazado a una fase posterior; por ahora,
+  España.
+- **Compartir a otras apps** (Instagram, Reddit…): ya lo hace el botón «Compartir» con la Web Share API, que abre el
+  menú del sistema. Solo existe en HTTPS, así que en la copia local por IP no aparece; se prueba al desplegar.
+- **Plantillas de la imagen** (decidido el 22-12-2026, boceto F): la E y tres más: **tipográfica** (cartel sin portadas),
+  **muro de portadas** (a sangre, con una placa del acento; corregido el 22-12-2026 a petición del usuario: salen
+  **todos** los libros, en una cuadrícula que llena el lienzo justo, y la placa va en sus propias casillas sin tapar
+  ninguno) y **calendario** (los meses con sus portadas y páginas).
+- **Técnica de la imagen** (decidido el 22-12-2026 tras la prueba): canvas 2D. Satori + resvg pesaban 1,8 MB comprimidos;
+  canvas, 5 KB, nítido a 2160 px.
+- **Sin Worker de portadas** (decidido el 22-12-2026): las portadas de Open Library tienen CORS y se dibujan en el canvas
+  sin proxy. El despliegue sigue siendo solo de archivos. Se recuperaría con muchos usuarios o para esconder la clave de
+  Google Books.
 
 ## Catálogo y ediciones
 
@@ -166,5 +217,14 @@ Detalles de implementación que no cambian ninguna decisión anterior. Se pueden
 - **Transición de la portada** (decidido con el usuario el 21-12-2026): al abrir un libro su portada vuela de la lista a la
   ficha y vuelve al ir atrás (API de transiciones de vista, 250 ms, sin rebotes). Solo se mueve la portada; el resto de
   la pantalla cambia al instante. Sin soporte o con «reducir movimiento», cambio instantáneo.
+- **Wikidata y BNE** (decidido con el usuario el 22-12-2026, medido en analisis.md §9). Tras emparejar con Open Library,
+  cada libro se completa en segundo plano:
+  - **Wikidata:** saga y número (con el nombre en español si existe; si solo está en inglés, se queda la de Goodreads), país
+    del autor, título en español y artículo de la Wikipedia en español. De varias sagas, la concreta (no el «universo»).
+  - **Wikipedia en español:** su resumen es la sinopsis principal, con la fuente enlazada (CC BY-SA); la de Open Library
+    queda a un toque.
+  - **BNE:** título y páginas de las ediciones de España. El título solo se acepta si la mayoría de sus palabras están en
+    algún título conocido del libro (a veces el ISBN apunta a otro libro).
+  - La saga escrita a mano no la cambia nadie. Si una fuente falla por la red, se reintenta en otra pasada.
 - **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en
   cada build en `dist/_headers`.

@@ -52,12 +52,19 @@ test('las portadas se descargan por adelantado y se ven sin conexión', async ({
   }
   // Sin abrir la Biblioteca: las portadas de los libros nuevos se guardan solas.
   await expect
-    .poll(() => page.evaluate(async () => (await (await caches.open('incipit-covers-v2')).keys()).map((r) => r.url.split('/').pop()).sort()), {
-      timeout: 15_000,
-    })
+    .poll(
+      () => page.evaluate(async () => (await (await caches.open('incipit-covers-v2')).keys()).map((r) => r.url.split('/').pop()).sort()),
+      {
+        timeout: 15_000,
+      },
+    )
     .toEqual(['2001-M.jpg', '5001-M.jpg'])
   // Guardadas con su tamaño real, no como respuestas opacas.
-  expect(await page.evaluate(async () => (await (await caches.open('incipit-covers-v2')).match('https://covers.openlibrary.org/b/id/2001-M.jpg'))?.type)).not.toBe('opaque')
+  expect(
+    await page.evaluate(
+      async () => (await (await caches.open('incipit-covers-v2')).match('https://covers.openlibrary.org/b/id/2001-M.jpg'))?.type,
+    ),
+  ).not.toBe('opaque')
 
   await page.reload()
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)

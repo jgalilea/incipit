@@ -14,7 +14,7 @@ describe('idioma de una edición', () => {
     expect(editionLanguage(ed('La sombra del viento', 'Planeta'))).toBe('spa')
     expect(editionLanguage(ed('Entre dos fuegos', 'Oz Editorial'))).toBe('spa')
     expect(editionLanguage(ed('Me da igual', 'Anagrama'))).toBe('spa')
-    expect(editionLanguage(ed('Las aventuras de D\'Artagnan', 'Austral'))).toBe('spa')
+    expect(editionLanguage(ed("Las aventuras de D'Artagnan", 'Austral'))).toBe('spa')
     expect(editionLanguage(ed('Inferno', 'Columna'))).toBe('cat')
     expect(editionLanguage(ed('Origen', 'labutxaca'))).toBe('cat')
     expect(editionLanguage(ed("L'ombra del vent", 'Edicions 62'))).toBe('cat')

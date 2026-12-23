@@ -5,10 +5,11 @@ import { addBook } from '../db/repo'
 import { db } from '../db/db'
 import type { Book, IsoDate, Status } from '../lib/model'
 import { applyMatch } from './apply'
+import { enrichBook } from './enrich'
 import { checkCover } from './covers'
 import { originalLanguage, pickMainEdition } from './edition'
 import type { MatchResult } from './match'
-import { getAuthor, getEditions, getWork, idOf, searchWorks, type FetchOptions, type OLSearchDoc } from './openLibrary'
+import { getAuthor, getEditions, getWork, idOf, searchWorks, searchWorksByIds, type FetchOptions, type OLSearchDoc } from './openLibrary'
 import { cleanTitle, splitTitle } from './text'
 
 export interface SearchHit {
@@ -35,6 +36,11 @@ export function toHit(d: OLSearchDoc): SearchHit {
   }
 }
 
+/** Obras concretas como resultados de búsqueda (los tomos de una saga que la búsqueda no devolvió). */
+export async function hitsByIds(workIds: string[], opts: FetchOptions = {}): Promise<SearchHit[]> {
+  return (await searchWorksByIds(workIds, opts)).map(toHit)
+}
+
 export async function search(q: string, opts: FetchOptions & { offset?: number } = {}) {
   const { total, docs } = await searchWorks(q, { ...opts, limit: 20 })
   return { total, hits: docs.map(toHit) }
@@ -45,8 +51,13 @@ export async function resolveWork(workId: string, language: Book['language'] = '
   const o = { persist: true, ...opts }
   const work = await getWork(workId, o)
   if (!work) return null
-  const keys = (work.authors ?? []).map((a) => a.author?.key).filter((k): k is string => !!k).slice(0, 3)
-  const authors = (await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null)))).map((a) => a?.name).filter((n): n is string => !!n)
+  const keys = (work.authors ?? [])
+    .map((a) => a.author?.key)
+    .filter((k): k is string => !!k)
+    .slice(0, 3)
+  const authors = (await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null))))
+    .map((a) => a?.name)
+    .filter((n): n is string => !!n)
   const editions = await getEditions(workId, o)
   const original = originalLanguage(editions)
   let main = await pickMainEdition(editions, language === 'original' ? (original ?? 'eng') : 'spa', checkCover)
@@ -63,20 +74,38 @@ export async function resolveWork(workId: string, language: Book['language'] = '
  * previa ya trajo la edición principal, se aplica en el acto, y si no, se
  * busca después (si falla, se queda con los datos del resultado).
  */
-export async function addFromSearch(hit: SearchHit, status: Status, today: IsoDate, resolved?: MatchResult | null): Promise<Book> {
+export async function addFromSearch(
+  hit: SearchHit,
+  status: Status,
+  today: IsoDate,
+  resolved?: MatchResult | null,
+  /** La edición la eligió el usuario en la ficha previa: queda fijada, como al cambiarla en la ficha. */
+  opts: { pinned?: boolean } = {},
+): Promise<Book> {
   const existing = (await db.books.where('workId').equals(hit.workId).toArray()).find((b) => !b.deleted)
   if (existing) return existing
   const book = await addBook(
-    { title: hit.title, authors: hit.authors, coverId: hit.coverId, isbn: hit.isbn, originalYear: hit.year, workId: hit.workId, source: 'search' },
+    {
+      title: hit.title,
+      authors: hit.authors,
+      coverId: hit.coverId,
+      isbn: hit.isbn,
+      originalYear: hit.year,
+      workId: hit.workId,
+      source: 'search',
+    },
     status,
     today,
   )
+  const complete = (id: string) => void enrichBook(id).catch(() => undefined)
   if (resolved) {
-    await applyMatch(book.id, resolved, { reviewed: true })
-    return (await db.books.get(book.id)) ?? book
+    const id = await applyMatch(book.id, resolved, { reviewed: true })
+    if (opts.pinned) await db.books.update(id, { editionPinned: true })
+    complete(id)
+    return (await db.books.get(id)) ?? book
   }
   void resolveWork(hit.workId)
-    .then((m) => m && applyMatch(book.id, m, { reviewed: true }))
+    .then(async (m) => m && complete(await applyMatch(book.id, m, { reviewed: true })))
     .catch(() => undefined)
   return book
 }

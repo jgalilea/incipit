@@ -14,7 +14,7 @@ function dump(page: Page) {
   return page.evaluate(async () => {
     const req = indexedDB.open('incipit')
     const db: IDBDatabase = await new Promise((r) => (req.onsuccess = () => r(req.result)))
-    const all = <T,>(store: string) =>
+    const all = <T>(store: string) =>
       new Promise<T[]>((r) => {
         const q = db.transaction(store).objectStore(store).getAll()
         q.onsuccess = () => r(q.result as T[])
@@ -32,6 +32,11 @@ function dump(page: Page) {
       language: b.language as string,
       goodreadsIds: b.goodreadsIds as string[],
       review: b.imported?.review as string | undefined,
+      series: b.series as string | undefined,
+      seriesIndex: b.seriesIndex as string | undefined,
+      pages: b.pages as number | undefined,
+      countries: b.countries as string[] | undefined,
+      enriched: !!b.enrichedAt,
       readings: readings
         .filter((r) => r.bookId === b.id)
         .map((r) => `${r.start ?? '?'}→${r.end ?? '?'}:${r.result}`)
@@ -63,7 +68,14 @@ test('importar el CSV de Goodreads: al momento, en segundo plano y con revisión
   expect(books).toHaveLength(5)
   const sombra = books.find((b) => b.goodreadsIds.includes('101'))!
   // La edición de Goodreads era la inglesa de Penguin: se usa la española.
-  expect(sombra).toMatchObject({ title: 'La sombra del viento', publisher: 'Planeta', rating: 10, status: 'read', confidence: 'high', review: 'Me encantó.\nLa segunda vez, más.' })
+  expect(sombra).toMatchObject({
+    title: 'La sombra del viento',
+    publisher: 'Planeta',
+    rating: 10,
+    status: 'read',
+    confidence: 'high',
+    review: 'Me encantó.\nLa segunda vez, más.',
+  })
   expect(sombra.readings).toEqual(['?→2026-01-14:finished', '?→?:finished'])
   const dune = books.find((b) => b.goodreadsIds.includes('102'))!
   expect(dune.goodreadsIds.sort()).toEqual(['102', '107'])
@@ -72,7 +84,10 @@ test('importar el CSV de Goodreads: al momento, en segundo plano y con revisión
   const hail = books.find((b) => b.goodreadsIds.includes('103'))!
   expect(hail).toMatchObject({ title: 'Proyecto Hail Mary', status: 'reading' })
   expect(hail.readings).toEqual(['?→?:ongoing'])
-  expect(books.find((b) => b.goodreadsIds.includes('105'))).toMatchObject({ match: 'notFound', title: 'Un libro que no existe en ningún catálogo' })
+  expect(books.find((b) => b.goodreadsIds.includes('105'))).toMatchObject({
+    match: 'notFound',
+    title: 'Un libro que no existe en ningún catálogo',
+  })
 
   // A Open Library solo van título, autor e ISBN.
   expect(log.urls.some((u) => /Regal|encant/i.test(decodeURIComponent(u)))).toBe(false)
@@ -84,11 +99,13 @@ test('importar el CSV de Goodreads: al momento, en segundo plano y con revisión
   await expect(page.locator('.review-list li.done')).toHaveCount(1)
 
   // Idioma por saga: pasar «El cementerio…» al idioma original.
-  const saga = page.getByRole('switch', { name: /El cementerio de los libros olvidados/ })
+  const saga = page.getByRole('switch', { name: /El cementerio de los libros olvidados/i })
   await expect(saga).toHaveAttribute('aria-checked', 'false')
   await saga.click()
   await expect(saga).toHaveAttribute('aria-checked', 'true')
-  await expect.poll(async () => (await dump(page)).find((b) => b.goodreadsIds.includes('101'))?.title, { timeout: 15_000 }).toBe('The Shadow of the Wind')
+  await expect
+    .poll(async () => (await dump(page)).find((b) => b.goodreadsIds.includes('101'))?.title, { timeout: 15_000 })
+    .toBe('The Shadow of the Wind')
 
   // Reimportar no duplica nada.
   await page.goto('/importar')
@@ -121,13 +138,29 @@ test('importar el JSON de la v1', async ({ page }) => {
       updatedAt: '2024-01-05T12:00:00.000Z',
       source: 'busqueda',
     },
-    { id: 'gr:9', goodreadsId: '9', title: 'Dune', authors: ['Frank Herbert'], status: 'cancelado', rating: 0, addedAt: '2023-05-05T12:00:00.000Z', updatedAt: '2023-05-05T12:00:00.000Z', source: 'goodreads' },
+    {
+      id: 'gr:9',
+      goodreadsId: '9',
+      title: 'Dune',
+      authors: ['Frank Herbert'],
+      status: 'cancelado',
+      rating: 0,
+      addedAt: '2023-05-05T12:00:00.000Z',
+      updatedAt: '2023-05-05T12:00:00.000Z',
+      source: 'goodreads',
+    },
   ]
-  await page.getByLabel(/Importar copia/).setInputFiles({ name: 'incipit-v1.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(v1)) })
+  await page
+    .getByLabel(/Importar copia/)
+    .setInputFiles({ name: 'incipit-v1.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(v1)) })
   await expect(page.getByRole('status')).toContainText('Copia importada: 2 libros nuevos.')
   await expect.poll(async () => (await dump(page)).every((b) => b.match === 'matched'), { timeout: 15_000 }).toBe(true)
   const books = await dump(page)
-  expect(books.find((b) => b.title === 'Pedro Páramo')).toMatchObject({ status: 'read', rating: 10, readings: ['2024-01-03→2024-01-05:finished'] })
+  expect(books.find((b) => b.title === 'Pedro Páramo')).toMatchObject({
+    status: 'read',
+    rating: 10,
+    readings: ['2024-01-03→2024-01-05:finished'],
+  })
   expect(books.find((b) => b.title === 'Dune')).toMatchObject({ status: 'abandoned', publisher: 'Debolsillo' })
 
   // Exportar la copia y volver a importarla no duplica nada.
@@ -136,4 +169,35 @@ test('importar el JSON de la v1', async ({ page }) => {
   const file = await (await download).path()
   await page.getByLabel(/Importar copia/).setInputFiles(file)
   await expect(page.getByRole('status')).toContainText('0 libros nuevos, 2 ya estaban')
+})
+
+test('después de emparejar, Wikidata y la BNE completan los libros', async ({ page }) => {
+  await setup(page)
+  await page.goto('/importar')
+  await page.getByLabel('Elegir el CSV de Goodreads').setInputFiles(CSV)
+  await page.getByRole('button', { name: 'Importar 6 libros' }).click()
+  await expect(page.locator('.facts')).toContainText('Sin encontrar1', { timeout: 15_000 })
+  // Se completan en segundo plano, sin hacer nada.
+  await expect.poll(async () => (await dump(page)).filter((b) => b.enriched).length, { timeout: 20_000 }).toBeGreaterThanOrEqual(4)
+  const books = await dump(page)
+  const sombra = books.find((b) => b.goodreadsIds.includes('101'))!
+  // Saga en español de Wikidata (Goodreads la tenía en minúsculas), páginas de la BNE y país del autor.
+  expect(sombra).toMatchObject({ series: 'El Cementerio de los Libros Olvidados', seriesIndex: '1', pages: 569, countries: ['España'] })
+  const dune = books.find((b) => b.goodreadsIds.includes('102'))!
+  expect(dune).toMatchObject({ series: 'Crónicas de Dune', pages: 784, countries: ['Estados Unidos'] })
+  // Hail Mary no está en Wikidata ni en la BNE: se queda como estaba.
+  expect(books.find((b) => b.goodreadsIds.includes('103'))).toMatchObject({
+    title: 'Proyecto Hail Mary',
+    series: undefined,
+    countries: undefined,
+  })
+
+  // La ficha: sinopsis de la Wikipedia en español, y la de Open Library a un toque.
+  await page.goto('/estante/leidos')
+  await page.getByRole('link', { name: /La sombra del viento/ }).click()
+  await expect(page.getByText('es una novela del escritor español Carlos Ruiz Zafón')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Wikipedia' })).toHaveAttribute('href', 'https://es.wikipedia.org/wiki/La_sombra_del_viento')
+  await page.getByRole('button', { name: 'Ver la sinopsis de Open Library' }).click()
+  await expect(page.getByText('Barcelona, 1945.')).toBeVisible()
+  await expect(page.getByText('El Cementerio de los Libros Olvidados, 1')).toBeVisible()
 })

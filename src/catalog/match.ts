@@ -71,7 +71,10 @@ async function workBySearch(seed: MatchSeed, opts: FetchOptions) {
   const { docs } = await searchWorks(`${seed.title} ${seed.author}`, { ...opts, limit: 8 })
   let best: { id: string; titleScore: number; authorOk: boolean; total: number } | null = null
   for (const d of docs) {
-    const titleScore = Math.max(similarity(seed.title, d.title), ...(d.editions?.docs ?? []).map((e) => similarity(seed.title, e.title ?? '')))
+    const titleScore = Math.max(
+      similarity(seed.title, d.title),
+      ...(d.editions?.docs ?? []).map((e) => similarity(seed.title, e.title ?? '')),
+    )
     const authorOk = sameAuthor(seed.author, d.author_name ?? [])
     const yearBonus = seed.originalYear && d.first_publish_year && Math.abs(seed.originalYear - d.first_publish_year) <= 1 ? 0.2 : 0
     const total = titleScore * 2 + (authorOk ? 1.5 : 0) + yearBonus + Math.min(d.edition_count ?? 0, 50) / 500
@@ -97,9 +100,14 @@ export async function matchBook(seed: MatchSeed, opts: FetchOptions = {}): Promi
   const work = await getWork(workId, o)
   if (!work) return { found: false }
 
-  const authorKeys = (work.authors ?? []).map((a) => a.author?.key).filter((k): k is string => !!k).slice(0, 3)
+  const authorKeys = (work.authors ?? [])
+    .map((a) => a.author?.key)
+    .filter((k): k is string => !!k)
+    .slice(0, 3)
   const authorDocs = (await Promise.all(authorKeys.map((k) => getAuthor(k, o).catch(() => null)))).filter((a) => !!a)
-  const names = authorDocs.flatMap((a) => [a.name, a.personal_name, a.fuller_name, ...(a.alternate_names ?? [])]).filter((n): n is string => !!n)
+  const names = authorDocs
+    .flatMap((a) => [a.name, a.personal_name, a.fuller_name, ...(a.alternate_names ?? [])])
+    .filter((n): n is string => !!n)
   const authorOk =
     via === 'known' ||
     sameAuthor(seed.author, names) ||

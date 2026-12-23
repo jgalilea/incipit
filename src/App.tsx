@@ -6,6 +6,7 @@ import { applyUpdate, UPDATE_EVENT } from './pwa'
 import { useRoute, type Route } from './router'
 import { Library } from './screens/library/Library'
 import { db } from './db/db'
+import { needsEnrichment } from './catalog/enrichState'
 import { t } from './strings'
 import { TabBar } from './ui/TabBar'
 import { ToastProvider } from './ui/Toast'
@@ -55,6 +56,10 @@ async function resumeMatching() {
   if (await db.books.where('match.state').equals('pending').count()) {
     const { startMatchQueue } = await import('./import/queue')
     void startMatchQueue()
+  } else if ((await db.books.where('deleted').equals(0).filter(needsEnrichment).count()) > 0) {
+    // Libros sin completar con Wikidata y la BNE (los que ya había, si falló la red o si hay que repasarlos).
+    const { startEnrichment } = await import('./catalog/enrichQueue')
+    void startEnrichment()
   }
 }
 
@@ -76,7 +81,7 @@ function Screen({ route }: { route: Route }) {
     case 'book':
       return <BookDetail key={route.id} id={route.id} />
     case 'search':
-      return <Search initial={route.q} />
+      return <Search key={route.q ?? ''} initial={route.q} />
     case 'manual':
       return <ManualAdd />
     case 'settings':

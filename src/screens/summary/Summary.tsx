@@ -1,71 +1,332 @@
-import { useMemo } from 'react'
-import { useBooks, useReadingsByBook } from '../../db/hooks'
-import { today, yearOf } from '../../lib/dates'
+import { useEffect, useMemo, useState } from 'react'
+import { useBooks, useReadingsByBook, useSettings } from '../../db/hooks'
+import { formatDateDots, MONTHS, today as todayOf, yearOf } from '../../lib/dates'
+import type { IsoDate } from '../../lib/model'
+import { seasonName, seasonOf, stepSeason, summarize, type Period } from '../../lib/stats'
 import { t } from '../../strings'
 import { Cover } from '../../ui/Cover'
 import { Section } from '../../ui/Section'
+import { Segmented } from '../../ui/Segmented'
 import { Link } from '../../ui/TabBar'
-import { readInYear } from '../library/Library'
+import { buckets, exportData, exportPeriodLabel } from '../../export/data'
+import { FORMATS, renderSummary, TEMPLATES, type ExportFormat, type Template } from '../../export/render'
+
+const num = (n: number) => n.toLocaleString('es-ES')
+type Kind = Period['kind']
+
+const KINDS: { value: Kind; label: string }[] = [
+  { value: 'year', label: 'Año' },
+  { value: 'month', label: 'Mes' },
+  { value: 'season', label: 'Estación' },
+  { value: 'range', label: 'Fechas' },
+  { value: 'all', label: 'Siempre' },
+]
+
+/** Del 1 al 15 de enero, el resumen se abre con el año que acaba de terminar (como el aviso). */
+export function defaultYear(today: IsoDate): number {
+  const y = yearOf(today)
+  return today.slice(5) <= '01-15' ? y - 1 : y
+}
 
 /**
- * Pantalla provisional del resumen: las cifras básicas del año en curso.
- * El resumen completo (páginas por mes, países, favorito, imagen para
- * compartir) es la fase 2.
+ * Resumen de un periodo (año, mes, verano, fechas o desde siempre; boceto F,
+ * variante A) con la imagen para compartir en cuatro plantillas.
  */
 export function Summary() {
   const books = useBooks()
   const readings = useReadingsByBook()
-  const year = yearOf(today())
+  const settings = useSettings()
+  const today = todayOf()
+  const [kind, setKind] = useState<Kind>('year')
+  const [year, setYear] = useState(defaultYear(today))
+  const [month, setMonth] = useState(Number(today.slice(5, 7)))
+  const [season, setSeason] = useState(seasonOf(today))
+  const [from, setFrom] = useState(`${yearOf(today)}-01-01`)
+  const [to, setTo] = useState(today)
+  const [favoriteId, setFavoriteId] = useState<string | null>(null)
+  const [template, setTemplate] = useState<Template>('e')
+  const [format, setFormat] = useState<ExportFormat>('916')
+  const [image, setImage] = useState<{ url: string; blob: Blob } | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
 
-  const data = useMemo(() => {
-    if (!books || !readings) return null
-    const read = readInYear(books, readings, year)
-    const rated = read.filter((x) => x.book.rating > 0)
-    const rereads = read.filter(({ book }) => (readings.get(book.id) ?? []).filter((r) => r.result === 'finished').length > 1).length
-    return {
-      read,
-      pages: read.reduce((s, x) => s + (x.book.pages ?? 0), 0),
-      average: rated.length ? rated.reduce((s, x) => s + x.book.rating, 0) / rated.length : null,
-      rereads,
+  const period: Period = useMemo(() => {
+    switch (kind) {
+      case 'year':
+        return { kind, year }
+      case 'month':
+        return { kind, year, month }
+      case 'season':
+        return { kind, ...season }
+      case 'range':
+        return { kind, from, to }
+      case 'all':
+        return { kind }
     }
-  }, [books, readings, year])
+  }, [kind, year, month, season, from, to])
 
-  if (!data) return <main className="screen" aria-busy="true" />
+  const summary = useMemo(() => (books && readings ? summarize(books, readings, period, today) : null), [books, readings, period, today])
+  const favorite = summary?.favorites.find((b) => b.id === favoriteId) ?? summary?.favorites[0]
+  const data = useMemo(() => (summary ? exportData(summary, period, favorite, today) : null), [summary, favorite?.id])
+
+  // Solo si cambia lo que sale en la imagen se descarta la ya creada: las
+  // escrituras en segundo plano (completar libros, portadas) no la borran.
+  const fingerprint = JSON.stringify([data, format, template, settings.accent])
+  useEffect(() => setImage(null), [fingerprint])
+  useEffect(
+    () => () => {
+      if (image) URL.revokeObjectURL(image.url)
+    },
+    [image],
+  )
+
+  if (!summary || !data) return <main className="screen" aria-busy="true" />
+
+  // ‹ › : el periodo anterior o el siguiente (nunca más allá de hoy).
+  const thisYear = yearOf(today)
+  const thisMonth = Number(today.slice(5, 7))
+  const nowSeason = seasonOf(today)
+  const atEnd =
+    kind === 'month'
+      ? year > thisYear || (year === thisYear && month >= thisMonth)
+      : kind === 'season'
+        ? season.year * 4 + season.season >= nowSeason.year * 4 + nowSeason.season
+        : year >= thisYear
+  const stepTo = (d: 1 | -1) => {
+    if (kind === 'season') setSeason(stepSeason(season, d))
+    else if (kind === 'month') {
+      const m = month + d
+      if (m < 1) (setMonth(12), setYear(year - 1))
+      else if (m > 12) (setMonth(1), setYear(year + 1))
+      else setMonth(m)
+    } else setYear(year + d)
+  }
+  const stepLabel = kind === 'month' ? `${MONTHS[month - 1]} ${year}` : kind === 'season' ? seasonName(season) : String(year)
+
+  const make = async () => {
+    setBusy('Preparando la imagen…')
+    try {
+      const canvas = await renderSummary(
+        data,
+        format,
+        settings.accent,
+        undefined,
+        (done, total) => setBusy(done < total ? `Descargando portadas: ${done} de ${total}` : 'Dibujando la imagen…'),
+        template,
+      )
+      const blob = await new Promise<Blob>((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error('Sin imagen'))), 'image/png'))
+      setImage({ url: URL.createObjectURL(blob), blob })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const bars = buckets(summary)
+  const max = Math.max(1, ...bars.map((b) => b.pages))
+  const best = bars.reduce<(typeof bars)[number] | null>((b, x) => (x.pages > (b?.pages ?? 0) ? x : b), null)
+  const byYear = bars[0]?.key.length === 4
+  const label = exportPeriodLabel(period, summary)
+  const slug = label
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+  const fileName = `incipit-${slug}-${template}-${format === '916' ? '9x16' : format === '45' ? '4x5' : '1x1'}.png`
+  const file = image ? new File([image.blob], fileName, { type: 'image/png' }) : null
+  const canShare = !!file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
+  const distinct = [...new Map(summary.entries.map((e) => [e.book.id, e.book])).values()]
+  let n = 1
 
   return (
     <main className="screen summary">
       <h1 className="page-title">{t.summary.title}</h1>
-      <Section n={1} title={`Tu ${year}`} />
-      <div className="summary-hero">
-        <b className="num">{data.read.length}</b>
-        <span className="caps">{t.summary.books}</span>
+
+      <Section n={n++} title="Periodo" />
+      <Segmented variant="wide" label="Periodo" value={kind} onChange={setKind} options={KINDS} />
+      {/* Misma altura para todos los periodos: al cambiar, lo de abajo no se mueve. */}
+      <div className="period-detail">
+        {(kind === 'year' || kind === 'month' || kind === 'season') && (
+          <div className="period-step">
+            <button type="button" aria-label="Periodo anterior" onClick={() => stepTo(-1)}>
+              ‹
+            </button>
+            <b className="num" aria-live="polite">
+              {stepLabel}
+            </b>
+            <button type="button" aria-label="Periodo siguiente" disabled={atEnd} onClick={() => stepTo(1)}>
+              ›
+            </button>
+          </div>
+        )}
+        {kind === 'range' && (
+          <div className="period-range">
+            <label>
+              <span className="caps">Desde</span>
+              <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
+            </label>
+            <label>
+              <span className="caps">Hasta</span>
+              <input type="date" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} />
+            </label>
+          </div>
+        )}
+        {kind === 'all' && (
+          <p className="period-all">
+            Desde el <span className="num">{formatDateDots(summary.from)}</span> hasta hoy
+          </p>
+        )}
       </div>
-      <dl className="facts">
-        <div>
-          <dt className="caps">{t.summary.pages}</dt>
-          <dd className="num">{data.pages.toLocaleString('es-ES')}</dd>
-        </div>
-        <div>
-          <dt className="caps">{t.summary.average}</dt>
-          <dd className="num">{data.average === null ? '—' : data.average.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</dd>
-        </div>
-        <div>
-          <dt className="caps">{t.summary.rereads}</dt>
-          <dd className="num">{data.rereads}</dd>
-        </div>
-      </dl>
-      {data.read.length > 0 && (
-        <ul className="cover-grid">
-          {data.read.map(({ book }) => (
-            <li key={book.id}>
-              <Link to={{ name: 'book', id: book.id }} aria-label={book.title}>
-                <Cover book={book} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+
+      <Section n={n++} title={label} aside={summary.books ? `${num(summary.pages)} págs.` : undefined} />
+      {summary.books === 0 ? (
+        <p className="empty">No terminaste ningún libro en este periodo.</p>
+      ) : (
+        <>
+          <div className="summary-hero">
+            <b className="num">{summary.books}</b>
+            <span className="caps">{summary.books === 1 ? 'Libro leído' : t.summary.books}</span>
+          </div>
+          <dl className="facts facts-4">
+            <div>
+              <dt className="caps">{t.summary.pages}</dt>
+              <dd className="num">{num(summary.pages)}</dd>
+            </div>
+            <div>
+              <dt className="caps">{t.summary.average}</dt>
+              <dd className="num">
+                {summary.average === null ? '—' : summary.average.toLocaleString('es-ES', { maximumFractionDigits: 1 })}
+              </dd>
+            </div>
+            <div>
+              <dt className="caps">Países</dt>
+              <dd className="num">{summary.countries.length}</dd>
+            </div>
+            <div>
+              <dt className="caps">{t.summary.rereads}</dt>
+              <dd className="num">{summary.rereads}</dd>
+            </div>
+          </dl>
+          {summary.countries.length > 0 && (
+            // Cuáles cuentan: el país donde nació cada autor (decisiones.md).
+            <p className="note summary-countries">
+              {summary.countries.length === 1 ? 'País' : 'Países'} de los autores (donde nacieron): {summary.countries.join(' · ')}
+            </p>
+          )}
+          {summary.withoutPages > 0 && (
+            <p className="note">
+              {summary.withoutPages === 1
+                ? 'Un libro no tiene número de páginas y no suma.'
+                : `${summary.withoutPages} libros no tienen número de páginas y no suman.`}
+            </p>
+          )}
+
+          {bars.length > 1 && (
+            <>
+              <Section n={n++} title={byYear ? 'Páginas por año' : 'Páginas por mes'} aside={best ? `mejor: ${best.label}` : undefined} />
+              <div
+                className="month-bars"
+                style={{ gridTemplateColumns: `repeat(${bars.length}, 1fr)` }}
+                role="img"
+                aria-label={bars.map((b) => `${b.label}: ${b.pages} páginas`).join(', ')}
+              >
+                {bars.map((b) => (
+                  <i
+                    key={b.key}
+                    className={b === best ? 'best' : ''}
+                    style={{ height: `${b.pages ? Math.max(3, (b.pages / max) * 64) : 2}px` }}
+                  />
+                ))}
+              </div>
+              <div className="month-labels caps" style={{ gridTemplateColumns: `repeat(${bars.length}, 1fr)` }} aria-hidden="true">
+                {bars.map((b) => (
+                  <span key={b.key}>{bars.length > 14 && !byYear ? '' : b.letter}</span>
+                ))}
+              </div>
+            </>
+          )}
+
+          {summary.favorites.length > 1 && (
+            <>
+              <Section n={n++} title="Favorito" aside="empate: elige" />
+              <ul className="favorite-pick">
+                {summary.favorites.map((b) => (
+                  <li key={b.id}>
+                    <button type="button" aria-pressed={b.id === favorite?.id} onClick={() => setFavoriteId(b.id)}>
+                      <Cover book={b} />
+                      <span>{b.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <Section n={n++} title="Imagen para compartir" />
+          <div className="export-controls">
+            <Segmented
+              label="Plantilla"
+              value={template}
+              onChange={setTemplate}
+              options={(Object.keys(TEMPLATES) as Template[]).map((k) => ({ value: k, label: TEMPLATES[k] }))}
+            />
+            <Segmented
+              label="Formato"
+              value={format}
+              onChange={setFormat}
+              options={(Object.keys(FORMATS) as ExportFormat[]).map((f) => ({ value: f, label: FORMATS[f].name.split(' ')[1]! }))}
+            />
+          </div>
+          <p className="note">
+            {FORMATS[format].name}: {FORMATS[format].width} × {FORMATS[format].height} px, el doble de lo que usan las redes. Aguanta el
+            zoom.
+          </p>
+          {!image ? (
+            <div className="actions">
+              <button type="button" className="btn btn-solid" disabled={!!busy} onClick={make}>
+                {busy ? 'Creando la imagen…' : 'Crear la imagen'}
+              </button>
+              {busy && (
+                <p className="note" role="status">
+                  {busy}
+                </p>
+              )}
+            </div>
+          ) : (
+            <>
+              <img
+                className="export-preview"
+                src={image.url}
+                alt={`Resumen de ${label}, plantilla ${TEMPLATES[template]}, formato ${FORMATS[format].name}`}
+              />
+              <div className="actions">
+                {canShare && (
+                  <button
+                    type="button"
+                    className="btn btn-solid"
+                    onClick={() => navigator.share({ files: [file!], title: data.heading }).catch(() => undefined)}
+                  >
+                    Compartir
+                  </button>
+                )}
+                <a className={canShare ? 'btn' : 'btn btn-solid'} href={image.url} download={fileName}>
+                  Descargar
+                </a>
+              </div>
+            </>
+          )}
+
+          <Section n={n++} title="Leídos" aside={distinct.length} />
+          <ul className="cover-grid summary-covers">
+            {distinct.map((book) => (
+              <li key={book.id}>
+                <Link to={{ name: 'book', id: book.id }} aria-label={book.title}>
+                  <Cover book={book} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
-      <p className="note">{t.summary.provisional}</p>
     </main>
   )
 }

@@ -41,13 +41,14 @@ const ids = [...new Set(books.map((b) => b.obra))]
 const found = new Map()
 for (let i = 0; i < ids.length; i += 60) {
   const values = ids.slice(i, i + 60).map((id) => `"${id}"`).join(' ')
-  const q = `SELECT ?ol ?w ?es ?en ?s ?ses ?sen ?n ?wiki ?country WHERE {
+  const q = `SELECT ?ol ?w ?es ?en ?s ?ses ?smul ?sen ?n ?wiki ?country WHERE {
     VALUES ?ol { ${values} }
     ?w wdt:P648 ?ol .
     OPTIONAL { ?w rdfs:label ?es FILTER(lang(?es) = "es") }
     OPTIONAL { ?w rdfs:label ?en FILTER(lang(?en) = "en") }
     OPTIONAL { ?w p:P179 ?st . ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
                OPTIONAL { ?s rdfs:label ?ses FILTER(lang(?ses) = "es") }
+               OPTIONAL { ?s rdfs:label ?smul FILTER(lang(?smul) = "mul") }
                OPTIONAL { ?s rdfs:label ?sen FILTER(lang(?sen) = "en") } }
     OPTIONAL { ?wiki schema:about ?w ; schema:isPartOf <https://es.wikipedia.org/> }
     OPTIONAL { ?w wdt:P50 ?a . ?a wdt:P27 ?c . ?c rdfs:label ?country FILTER(lang(?country) = "es") }
@@ -56,7 +57,7 @@ for (let i = 0; i < ids.length; i += 60) {
   for (const b of j.results.bindings) {
     const ol = b.ol.value
     const e = found.get(ol) ?? { item: b.w.value.split('/').pop(), es: b.es?.value, en: b.en?.value, wiki: b.wiki?.value, series: new Map(), countries: new Set() }
-    if (b.s) e.series.set(b.s.value.split('/').pop(), { es: b.ses?.value, en: b.sen?.value, n: b.n?.value })
+    if (b.s) e.series.set(b.s.value.split('/').pop(), { es: b.ses?.value, mul: b.smul?.value, en: b.sen?.value, n: b.n?.value })
     if (b.country) e.countries.add(b.country.value)
     found.set(ol, e)
   }
@@ -115,12 +116,13 @@ for (const [obra, v] of viaAuthor) {
 const items = [...new Set(matched.values())]
 for (let i = 0; i < items.length; i += 60) {
   const values = items.slice(i, i + 60).map((q) => `wd:${q}`).join(' ')
-  const j = await sparql(`SELECT ?w ?es ?en ?s ?ses ?sen ?n ?wiki ?country WHERE {
+  const j = await sparql(`SELECT ?w ?es ?en ?s ?ses ?smul ?sen ?n ?wiki ?country WHERE {
     VALUES ?w { ${values} }
     OPTIONAL { ?w rdfs:label ?es FILTER(lang(?es) = "es") }
     OPTIONAL { ?w rdfs:label ?en FILTER(lang(?en) = "en") }
     OPTIONAL { ?w p:P179 ?st . ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
                OPTIONAL { ?s rdfs:label ?ses FILTER(lang(?ses) = "es") }
+               OPTIONAL { ?s rdfs:label ?smul FILTER(lang(?smul) = "mul") }
                OPTIONAL { ?s rdfs:label ?sen FILTER(lang(?sen) = "en") } }
     OPTIONAL { ?wiki schema:about ?w ; schema:isPartOf <https://es.wikipedia.org/> }
     OPTIONAL { ?w wdt:P50 ?a . ?a wdt:P27 ?c . ?c rdfs:label ?country FILTER(lang(?country) = "es") }
@@ -129,7 +131,7 @@ for (let i = 0; i < items.length; i += 60) {
   for (const b of j.results.bindings) {
     const it = b.w.value.split('/').pop()
     const e = byItem.get(it) ?? { item: it, es: b.es?.value, en: b.en?.value, wiki: b.wiki?.value, series: new Map(), countries: new Set(), viaAutor: true }
-    if (b.s) e.series.set(b.s.value.split('/').pop(), { es: b.ses?.value, en: b.sen?.value, n: b.n?.value })
+    if (b.s) e.series.set(b.s.value.split('/').pop(), { es: b.ses?.value, mul: b.smul?.value, en: b.sen?.value, n: b.n?.value })
     if (b.country) e.countries.add(b.country.value)
     byItem.set(it, e)
   }
@@ -167,6 +169,9 @@ console.log(JSON.stringify({
     goodreadsYWikidata: inSeriesGR.filter((r) => r.wikidata?.sagas.length).length,
     conNumero: withWd.filter((r) => r.wikidata.sagas.some((s) => s.n)).length,
     nombreEnEspanol: withWd.filter((r) => r.wikidata.sagas.some((s) => s.es)).length,
+    // Desde 2025 muchos nombres solo están como etiqueta multilingüe (mul): «Harry Potter».
+    nombreEspanolOMultilingue: withWd.filter((r) => r.wikidata.sagas.some((s) => s.es || s.mul)).length,
+    conAlgunNombre: withWd.filter((r) => r.wikidata.sagas.some((s) => s.es || s.mul || s.en)).length,
     soloEnWikidata: withWd.filter((r) => r.wikidata.sagas.length && !r.sagaGoodreads).length,
     variasSagas: withWd.filter((r) => r.wikidata.sagas.length > 1).length,
   },
