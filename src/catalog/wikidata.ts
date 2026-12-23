@@ -16,6 +16,14 @@ import { isLatinName } from '../lib/names'
 
 const SPARQL = 'https://query.wikidata.org/sparql'
 
+/**
+ * Cómo se presenta la app a Wikidata (decidido con el usuario el 23-12-2026). Su política
+ * pide que los programas se identifiquen con un contacto (https://w.wiki/4wJS), y desde el
+ * navegador se hace con esta cabecera (el User-Agent no se puede cambiar). Wikimedia llegó
+ * a bloquear el Brave del ordenador del usuario por «tráfico automático».
+ */
+export const WIKIDATA_AGENT = 'Incipit/2.0 (https://github.com/jgalilea/incipit)'
+
 interface Binding {
   [k: string]: { value: string } | undefined
 }
@@ -24,7 +32,7 @@ async function sparql(query: string, opts: FetchOptions): Promise<Binding[]> {
   const url = `${SPARQL}?format=json&query=${encodeURIComponent(query.replace(/\s+/g, ' ').trim())}`
   const res = await catalogFetch<{ results: { bindings: Binding[] } }>(url, {
     ...opts,
-    headers: { Accept: 'application/sparql-results+json' },
+    headers: { Accept: 'application/sparql-results+json', 'Api-User-Agent': WIKIDATA_AGENT },
   })
   return res?.results.bindings ?? []
 }

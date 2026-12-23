@@ -3,7 +3,7 @@ import { CatalogError } from '../../catalog/openLibrary'
 import { addFromSearch, hitsByIds, romanizeHits, search, type SearchHit } from '../../catalog/search'
 import { deleteBook } from '../../db/repo'
 import { seriesByTitle, seriesForWorks, seriesMembers, type WikidataSeries } from '../../catalog/wikidata'
-import { splitTitle } from '../../catalog/text'
+import { normalize, splitTitle } from '../../catalog/text'
 import { isSeriesQuery, querySeries, seriesOfHits, sortHits, type HitSort } from '../../catalog/searchSort'
 import { SortControl, type SortOption } from '../../ui/SortControl'
 import { useBooks } from '../../db/hooks'
@@ -41,6 +41,8 @@ export function Search({ initial }: { initial?: string }) {
   const [userSort, setUserSort] = useState<HitSort | null>(null)
   const [reversed, setReversed] = useState(false)
   const [seriesLoading, setSeriesLoading] = useState(false)
+  // Wikidata no respondió (lo vio el usuario el 23-12-2026: Wikimedia bloqueaba su Brave del ordenador).
+  const [seriesFailed, setSeriesFailed] = useState(false)
   const books = useBooks()
   const toast = useToast()
   const abort = useRef<AbortController>(undefined)
@@ -68,20 +70,29 @@ export function Search({ initial }: { initial?: string }) {
       romanized(hits)
       // La saga de todos los resultados, sin frenar la lista: primero por enlace directo y,
       // para los que falten, por título y autor (cada pasada, una sola consulta a Wikidata).
+      // Un reintento como mucho: si Wikidata rechaza al navegador, insistir no sirve y lo alarga.
       setSeriesLoading(true)
+      setSeriesFailed(false)
       void (async () => {
+        const o = { signal: ctrl.signal, retries: 1 }
+        let failed = false
+        const failedAs = (e: unknown) => {
+          if (!(e instanceof CatalogError && e.kind === 'aborted')) failed = true
+          return new Map<string, WikidataSeries>()
+        }
         const direct = await seriesForWorks(
           hits.map((h) => h.workId),
-          { signal: ctrl.signal },
-        ).catch(() => new Map<string, WikidataSeries>())
+          o,
+        ).catch(failedAs)
         if (ctrl.signal.aborted) return
         setSeries((s) => ({ ...s, ...Object.fromEntries(direct) }))
         const rest = hits.filter((h) => !direct.has(h.workId))
         const byTitle = await seriesByTitle(
           rest.map((h) => ({ workId: h.workId, titles: [h.title, splitTitle(h.title).title], author: h.authors[0] })),
-          { signal: ctrl.signal },
-        ).catch(() => new Map<string, WikidataSeries>())
+          o,
+        ).catch(failedAs)
         if (ctrl.signal.aborted) return
+        if (failed) setSeriesFailed(true)
         setSeries((s) => ({ ...Object.fromEntries(byTitle), ...s }))
         // Si lo buscado es una saga, sus tomos que Open Library no devolvió (su ficha no
         // lleva el nombre de la saga: «El ritmo de la guerra»), sacados de Wikidata.
@@ -142,7 +153,14 @@ export function Search({ initial }: { initial?: string }) {
 
   const inLibrary = new Map((books ?? []).filter((b) => b.workId).map((b) => [b.workId!, b]))
   const hits = state.kind === 'done' ? state.hits : []
-  const hitSeries = seriesOfHits(hits, series)
+  // Sin la de Wikidata (no responde, o no la tiene), la saga de los libros que ya tienes: así tocar la
+  // saga de un libro guardado busca por saga también sin Wikidata.
+  const librarySeries: Record<string, WikidataSeries> = {}
+  for (const h of hits) {
+    const b = inLibrary.get(h.workId)
+    if (b?.series) librarySeries[h.workId] = { item: `biblioteca:${normalize(b.series)}`, name: b.series, index: b.seriesIndex, spanish: true }
+  }
+  const hitSeries = seriesOfHits(hits, { ...librarySeries, ...series })
   const sort: HitSort = userSort ?? (isSeriesQuery(q, hits, hitSeries) ? 'series' : 'relevance')
   const sorted = sortHits(hits, sort, hitSeries, Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, v.title])), reversed)
 
@@ -219,6 +237,11 @@ export function Search({ initial }: { initial?: string }) {
           {sort === 'series' && seriesLoading && (
             <p className="note" role="status">
               {t.search.seriesLoading}
+            </p>
+          )}
+          {seriesFailed && (
+            <p className="note" role="status">
+              {t.search.seriesFailed}
             </p>
           )}
         </div>

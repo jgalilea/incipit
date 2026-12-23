@@ -223,6 +223,10 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
     dispositivo sin completar se completan aquí al cabo de un minuto.
   - Autores en otro alfabeto, romanizados sin traducir (ver [decisiones.md](decisiones.md)): en la lista, la ficha previa,
     al añadir y al emparejar, y una vez en los libros que ya los tenían así.
+- [x] Seguían sin salir las sagas en el ordenador (23-12-2026, noche): la causa era otra. Wikimedia bloqueaba el Brave
+  del ordenador (403 de «tráfico automático», que el navegador ve como un error de CORS). La app ahora se identifica
+  (`Api-User-Agent`), avisa en Buscar cuando Wikidata no responde, usa la saga de los libros guardados y no insiste
+  mientras el sitio rechaza (lo de fondo para un minuto; lo del usuario, un reintento).
 - [ ] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt`.
 - [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
 

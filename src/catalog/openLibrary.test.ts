@@ -156,3 +156,28 @@ describe('huecos por sitio: lo de fondo deja sitio a lo que pide el usuario', ()
     expect(calls).toBe(3)
   })
 })
+
+describe('un rechazo que el navegador no deja ver (403 o 429 sin CORS: «Failed to fetch» con conexión)', () => {
+  const WD = 'https://query.wikidata.org/sparql?format=json&query=x'
+
+  it('lo del usuario lo intenta dos veces como mucho; lo de fondo para un minuto con ese sitio', async () => {
+    resetSlots()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    let calls = 0
+    vi.stubGlobal('fetch', async () => {
+      calls++
+      throw new TypeError('Failed to fetch')
+    })
+    const user = olJson(WD).catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await user).toBeInstanceOf(CatalogError)
+    expect(calls).toBe(2)
+    // Lo de fondo, mientras tanto, no pregunta (el sitio está rechazando).
+    const bg = olJson(WD, { background: true, retries: 0 }).catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(50_000)
+    expect(calls).toBe(2)
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(await bg).toBeInstanceOf(CatalogError)
+    expect(calls).toBe(3)
+  })
+})

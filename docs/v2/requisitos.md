@@ -153,6 +153,13 @@ Además:
 - «Hay nombres de autores extranjeros que no se traducen» (captura: «Лев Толстой» en Buscar). Preguntado qué hacer:
   **«Quiero romanizar los nombres pero no traducirlos al español; Leo Tolstoy se quedaría así.»**
 
+## Ronda 13 — Siguen sin salir las sagas en el ordenador (23-12-2026, noche)
+
+- «He vuelto a clicar en la saga de un libro guardado y sigue sin hacer la búsqueda por saga. En la búsqueda siguen sin
+  aparecer las sagas. En desktop.»
+- Identificar la app ante Wikimedia: **«Sí, con el repositorio»**. ¿Escribir a bot-traffic@wikimedia.org? **«No hace
+  falta.»**
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

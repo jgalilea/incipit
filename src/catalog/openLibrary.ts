@@ -179,6 +179,11 @@ async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {
         throw new CatalogError('Sin conexión', 'offline')
       }
       lastError = new CatalogError(`No se pudo contactar con ${site} (${(err as Error).name})`, 'server')
+      // Con conexión, un «no se pudo contactar» suele ser un rechazo del sitio sin cabeceras de CORS
+      // (así llegan los 403 y 429 de Wikimedia: el navegador no deja ver ni el código). Insistir lo
+      // alarga: lo de fondo para un rato con ese sitio, y lo del usuario lo intenta una vez más como mucho.
+      cooldown.set(host, Math.max(cooldown.get(host) ?? 0, Date.now() + 60_000))
+      if (!opts.background && attempt >= 1) break
       continue
     }
     try {

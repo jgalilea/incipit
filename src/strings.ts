@@ -178,6 +178,7 @@ export const t = {
     sortLabel: 'Ordenar resultados',
     sorts: { relevance: 'Relevancia', year: 'Año', series: 'Saga', title: 'A–Z' } as const,
     seriesLoading: 'Buscando las sagas…',
+    seriesFailed: 'Las sagas no se pueden cargar ahora: Wikidata no responde desde este navegador. Las de tus libros sí se ven.',
     openBook: 'Abrir ficha',
   },
 

@@ -111,6 +111,8 @@ describe('la obra en Wikidata', () => {
     expect(urls.every((u) => u.hostname === 'query.wikidata.org')).toBe(true)
     const init = vi.mocked(fetch).mock.calls[0]![1] as RequestInit
     expect((init.headers as Record<string, string>).Accept).toBe('application/sparql-results+json')
+    // Y presentándose con un contacto, como pide la política de Wikimedia.
+    expect((init.headers as Record<string, string>)['Api-User-Agent']).toBe('Incipit/2.0 (https://github.com/jgalilea/incipit)')
   })
 
   it('sin enlace directo, la busca entre las obras de sus autores por el título', async () => {

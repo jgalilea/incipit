@@ -169,6 +169,12 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
   5. Con portada válida.
   6. Con ISBN-13 y número de páginas.
 - Si el usuario **fija una edición**, la app nunca la vuelve a cambiar.
+- **La app se presenta a Wikidata** con la cabecera `Api-User-Agent: Incipit/2.0 (https://github.com/jgalilea/incipit)`
+  (decidido con el usuario el 23-12-2026), como pide la política de Wikimedia (https://w.wiki/4wJS). Motivo: Wikimedia
+  bloqueó el Brave del ordenador del usuario (403, «Automated SPARQL traffic… is not permitted»), seguramente por el pico
+  de consultas del fallo de la fecha de corte; otro navegador del mismo equipo seguía funcionando. Identificarse no lo
+  levantó al momento. Si Wikidata no responde, Buscar lo dice, usa la saga de los libros guardados y no insiste. No se
+  escribió a Wikimedia (decisión del usuario).
 - **Nombres de autor en alfabeto latino, sin traducirlos** (decidido con el usuario el 23-12-2026: «quiero romanizar los
   nombres pero no traducirlos al español; Leo Tolstoy se quedaría así»). Open Library da a muchos autores en su alfabeto
   («Лев Толстой», «村上春樹»): se cambian por su nombre de Wikidata multilingüe o en inglés («Leo Tolstoy», «Haruki
