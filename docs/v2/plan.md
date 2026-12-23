@@ -227,6 +227,8 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
   del ordenador (403 de «tráfico automático», que el navegador ve como un error de CORS). La app ahora se identifica
   (`Api-User-Agent`), avisa en Buscar cuando Wikidata no responde, usa la saga de los libros guardados y no insiste
   mientras el sitio rechaza (lo de fondo para un minuto; lo del usuario, un reintento).
+- [x] **Plan B de Wikidata** (23-12-2026, pedido por el usuario): si Wikidata rechaza al navegador, lo que pide el
+  usuario va a través del servidor (ver [decisiones.md](decisiones.md)).
 - [ ] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt`.
 - [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
 

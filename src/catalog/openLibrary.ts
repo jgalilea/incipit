@@ -14,6 +14,8 @@ export class CatalogError extends Error {
   constructor(
     message: string,
     readonly kind: 'offline' | 'server' | 'aborted',
+    /** Código HTTP de la respuesta; 0 si no hubo respuesta legible (sin red, o un rechazo sin CORS). */
+    readonly status?: number,
   ) {
     super(message)
   }
@@ -178,7 +180,7 @@ async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new CatalogError('Sin conexión', 'offline')
       }
-      lastError = new CatalogError(`No se pudo contactar con ${site} (${(err as Error).name})`, 'server')
+      lastError = new CatalogError(`No se pudo contactar con ${site} (${(err as Error).name})`, 'server', 0)
       // Con conexión, un «no se pudo contactar» suele ser un rechazo del sitio sin cabeceras de CORS
       // (así llegan los 403 y 429 de Wikimedia: el navegador no deja ver ni el código). Insistir lo
       // alarga: lo de fondo para un rato con ese sitio, y lo del usuario lo intenta una vez más como mucho.
@@ -197,10 +199,10 @@ async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {
         if (Number.isFinite(after) && after > 0) wait = Math.min(30, after) * 1000
         // Un 429 es «demasiadas»: lo de fondo para un rato con ese sitio (lo del usuario sigue con sus reintentos).
         if (res.status === 429) cooldown.set(host, Math.max(cooldown.get(host) ?? 0, Date.now() + (wait || 5000)))
-        lastError = new CatalogError(`${site} respondió ${res.status}`, 'server')
+        lastError = new CatalogError(`${site} respondió ${res.status}`, 'server', res.status)
         continue
       }
-      if (!res.ok) throw new CatalogError(`${site} respondió ${res.status}`, 'server')
+      if (!res.ok) throw new CatalogError(`${site} respondió ${res.status}`, 'server', res.status)
       let body: T
       try {
         body = (opts.text ? await res.text() : await res.json()) as T

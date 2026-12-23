@@ -8,33 +8,125 @@
  *
  * Se llega a la obra por su «Open Library ID» (P648) y, si no lo tiene, por el
  * autor (Open Library guarda a menudo su id de Wikidata) y el título.
- * Solo se envían ids de Open Library y de Wikidata.
+ * Solo se envían ids de Open Library y de Wikidata, títulos y autores.
+ *
+ * Las consultas se arman en ./sparql.ts. Van directas desde el navegador; si
+ * Wikidata rechaza al navegador, lo que pide el usuario va a través del servidor
+ * de Incipit («plan B», abajo).
  */
-import { catalogFetch, type FetchOptions } from './openLibrary'
+import { db } from '../db/db'
+import { catalogFetch, CatalogError, type FetchOptions } from './openLibrary'
+import { buildSparql, sparqlUrl, WIKIDATA_AGENT, type SparqlRequest } from './sparql'
 import { normalize } from './text'
 import { isLatinName } from '../lib/names'
 
-const SPARQL = 'https://query.wikidata.org/sparql'
-
-/**
- * Cómo se presenta la app a Wikidata (decidido con el usuario el 23-12-2026). Su política
- * pide que los programas se identifiquen con un contacto (https://w.wiki/4wJS), y desde el
- * navegador se hace con esta cabecera (el User-Agent no se puede cambiar). Wikimedia llegó
- * a bloquear el Brave del ordenador del usuario por «tráfico automático».
- */
-export const WIKIDATA_AGENT = 'Incipit/2.0 (https://github.com/jgalilea/incipit)'
+export { WIKIDATA_AGENT }
 
 interface Binding {
   [k: string]: { value: string } | undefined
 }
 
-async function sparql(query: string, opts: FetchOptions): Promise<Binding[]> {
-  const url = `${SPARQL}?format=json&query=${encodeURIComponent(query.replace(/\s+/g, ' ').trim())}`
-  const res = await catalogFetch<{ results: { bindings: Binding[] } }>(url, {
-    ...opts,
-    headers: { Accept: 'application/sparql-results+json', 'Api-User-Agent': WIKIDATA_AGENT },
-  })
-  return res?.results.bindings ?? []
+type SparqlResponse = { results?: { bindings?: Binding[] } } | null
+
+/* -------------------------------------------------- plan B: por el servidor */
+
+/**
+ * Wikimedia bloqueó el Brave del ordenador del usuario (23-12-2026: 403, «tráfico
+ * automático», que el navegador ve como un error de CORS). Plan B, decidido con el
+ * usuario: si Wikidata rechaza al navegador, lo que pide el usuario (Buscar, la ficha
+ * previa) se pregunta a través del servidor de Incipit, que se presenta con su contacto
+ * y no guarda nada. Se recuerda una hora: mientras tanto no se insiste con Wikidata
+ * desde el navegador. Lo de fondo (completar la biblioteca) nunca va por el servidor:
+ * espera a que Wikidata vuelva a responder.
+ */
+export const WIKIDATA_VIA_SERVER = '/api/wikidata'
+const VIA_KEY = 'incipit.wikidataPorServidor'
+const VIA_FOR = 60 * 60_000
+let viaUntil = 0
+
+function throughServer(): boolean {
+  if (Date.now() < viaUntil) return true
+  try {
+    const saved = Number(localStorage.getItem(VIA_KEY))
+    if (saved > Date.now()) viaUntil = saved
+  } catch {
+    // Sin localStorage: solo en memoria.
+  }
+  return Date.now() < viaUntil
+}
+
+function rememberBlocked(): void {
+  viaUntil = Date.now() + VIA_FOR
+  try {
+    localStorage.setItem(VIA_KEY, String(viaUntil))
+  } catch {
+    // Sin localStorage: solo en memoria.
+  }
+}
+
+/** Para las pruebas: vuelve a ir directo. */
+export function resetWikidataRoute(): void {
+  viaUntil = 0
+  try {
+    localStorage.removeItem(VIA_KEY)
+  } catch {
+    // Nada que quitar.
+  }
+}
+
+/** ¿Es un rechazo de Wikidata? (403 o 429, o «no se pudo contactar» con conexión: así llegan sin CORS.) */
+const isRejection = (e: unknown) => e instanceof CatalogError && (e.status === 0 || e.status === 403 || e.status === 429)
+
+async function viaServer(req: SparqlRequest, url: string, opts: FetchOptions): Promise<Binding[]> {
+  if (opts.persist) {
+    const hit = await db.http.get(url)
+    if (hit && Date.now() - hit.fetchedAt < (opts.maxAge ?? 30 * 86_400_000)) return (hit.body as SparqlResponse)?.results?.bindings ?? []
+  }
+  if (opts.signal?.aborted) throw new CatalogError('Cancelado', 'aborted')
+  const timeout = AbortSignal.timeout(25_000)
+  let res: Response
+  try {
+    res = await fetch(WIKIDATA_VIA_SERVER, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(req),
+      signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout,
+    })
+  } catch {
+    if (opts.signal?.aborted) throw new CatalogError('Cancelado', 'aborted')
+    throw new CatalogError('No se pudo preguntar a Wikidata a través de Incipit', 'server', 0)
+  }
+  if (!res.ok) throw new CatalogError(`Incipit respondió ${res.status} al preguntar a Wikidata`, 'server', res.status)
+  let body: SparqlResponse
+  try {
+    body = (await res.json()) as SparqlResponse
+  } catch {
+    throw new CatalogError('Incipit devolvió una respuesta de Wikidata que no se entiende', 'server', res.status)
+  }
+  if (opts.persist) await db.http.put({ url, body, fetchedAt: Date.now() })
+  return body?.results?.bindings ?? []
+}
+
+/** Una consulta a Wikidata: directa y, si rechaza al navegador (o falla) y la pide el usuario, por el servidor. */
+async function ask(req: SparqlRequest, opts: FetchOptions): Promise<Binding[]> {
+  const query = buildSparql(req)
+  if (!query) return []
+  const url = sparqlUrl(query)
+  if (!opts.background && throughServer()) return viaServer(req, url, opts)
+  try {
+    const res = await catalogFetch<SparqlResponse>(url, {
+      ...opts,
+      // Lo del usuario no reintenta directo: el reintento es el servidor.
+      ...(opts.background ? {} : { retries: 0 }),
+      headers: { Accept: 'application/sparql-results+json', 'Api-User-Agent': WIKIDATA_AGENT },
+    })
+    return res?.results?.bindings ?? []
+  } catch (e) {
+    if (opts.background || !(e instanceof CatalogError) || e.kind !== 'server') throw e
+    if (isRejection(e)) rememberBlocked()
+    return viaServer(req, url, opts)
+  }
 }
 
 const qid = (uri?: string) => uri?.split('/').pop()
@@ -71,34 +163,11 @@ export function pickSeries(list: WikidataSeries[]): WikidataSeries | undefined {
  * «multilingüe» (mul) en vez de repetirlos en cada idioma: la saga «Harry
  * Potter» solo tiene esa. Orden: español, multilingüe, inglés.
  */
-const SERIES_LABELS = `OPTIONAL { ?s rdfs:label ?ses FILTER(lang(?ses) = "es") }
-  OPTIONAL { ?s rdfs:label ?smul FILTER(lang(?smul) = "mul") }
-  OPTIONAL { ?s rdfs:label ?sen FILTER(lang(?sen) = "en") }`
-
 /** Nombre de la saga de una fila; la multilingüe vale como española (es el mismo nombre en todos). */
 function seriesName(r: Binding): { name: string; spanish: boolean } | null {
   const name = r.ses?.value ?? r.smul?.value ?? r.sen?.value
   return name ? { name, spanish: !!(r.ses ?? r.smul) } : null
 }
-
-/**
- * El país de cada autor (para el resumen): **uno por autor**, el país en el que está hoy su
- * lugar de nacimiento (Asimov → Rusia); si no consta, su nacionalidad. Nunca estados
- * desaparecidos (P576): antes se sumaban todas las nacionalidades, y un autor irlandés daba
- * cinco «países» (Estado Libre Irlandés, Reino Unido de Gran Bretaña e Irlanda…).
- */
-const DETAILS = (values: string) => `SELECT ?w ?es ?s ?ses ?smul ?sen ?n ?wiki ?a ?born ?citizen WHERE {
-  VALUES ?w { ${values} }
-  OPTIONAL { ?w rdfs:label ?es FILTER(lang(?es) = "es") }
-  OPTIONAL { ?w p:P179 ?st . ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
-             ${SERIES_LABELS} }
-  OPTIONAL { ?wiki schema:about ?w ; schema:isPartOf <https://es.wikipedia.org/> }
-  OPTIONAL { ?w wdt:P50 ?a .
-    OPTIONAL { ?a wdt:P19 ?place . ?place wdt:P17 ?bc . FILTER NOT EXISTS { ?bc wdt:P576 [] }
-               ?bc rdfs:label ?born FILTER(lang(?born) = "es") }
-    OPTIONAL { ?a wdt:P27 ?cc . FILTER NOT EXISTS { ?cc wdt:P576 [] }
-               ?cc rdfs:label ?citizen FILTER(lang(?citizen) = "es") } }
-}`
 
 /** Un país por autor: donde nació (país actual) o, si no consta, su nacionalidad actual. */
 export function authorCountries(rows: Binding[]): string[] {
@@ -152,18 +221,14 @@ export async function findWikidata(
   // por cualquiera) y un valor preparado podría cambiar la consulta y meter datos falsos.
   if (!/^OL\d+W$/.test(workId)) return null
   authorQids = authorQids.filter((q) => /^Q\d+$/.test(q))
-  let item = qid((await sparql(`SELECT ?w WHERE { ?w wdt:P648 "${workId}" } LIMIT 1`, o))[0]?.w?.value)
+  let item = qid((await ask({ kind: 'workByOl', workId }, o))[0]?.w?.value)
   if (!item && authorQids.length) {
     const wanted = new Set(titles.map(normalize).filter(Boolean))
-    const rows = await sparql(
-      `SELECT ?w ?l WHERE { VALUES ?a { ${authorQids.map((q) => `wd:${q}`).join(' ')} } ?w wdt:P50 ?a . ?w rdfs:label ?l
-       FILTER(lang(?l) IN ("es","en","fr","de","it","pt","ja","ru")) }`,
-      o,
-    )
+    const rows = await ask({ kind: 'worksOfAuthors', authors: authorQids.slice(0, 10) }, o)
     item = qid(rows.find((r) => wanted.has(normalize(r.l?.value ?? '')))?.w?.value)
   }
   if (!item || !/^Q\d+$/.test(item)) return null
-  return parseDetails(await sparql(DETAILS(`wd:${item}`), o))
+  return parseDetails(await ask({ kind: 'details', item }, o))
 }
 
 /** Resumen del artículo de la Wikipedia en español (su primer apartado). */
@@ -185,14 +250,8 @@ export async function seriesForWorks(workIds: string[], opts: FetchOptions = {})
   const ids = workIds.filter((id) => /^OL\d+W$/.test(id))
   const out = new Map<string, WikidataSeries>()
   if (!ids.length) return out
-  const rows = await sparql(
-    `SELECT ?olid ?s ?ses ?smul ?sen ?n WHERE {
-      VALUES ?olid { ${ids.map((id) => `"${id}"`).join(' ')} }
-      ?w wdt:P648 ?olid ; p:P179 ?st . ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
-      ${SERIES_LABELS} }`,
-    // Cada búsqueda da una consulta distinta: guardarla solo llenaría la caché.
-    opts,
-  )
+  // Cada búsqueda da una consulta distinta: guardarla solo llenaría la caché.
+  const rows = await ask({ kind: 'seriesForWorks', works: ids.slice(0, 60) }, opts)
   const byWork = new Map<string, Map<string, WikidataSeries>>()
   for (const r of rows) {
     const work = r.olid?.value
@@ -230,24 +289,14 @@ export async function seriesByTitle(
           author: w.author!.toLowerCase(),
         }))
       : [],
-  )
+  ).filter((p) => p.title.length <= 300 && p.author.length <= 300)
   if (!pairs.length) return out
-  const lit = (s: string) => JSON.stringify(s)
   // En trozos: con 20 resultados, una sola consulta por GET podía pasar de 8 KB y que la rechazaran.
   const chunks: (typeof pairs)[] = []
   for (let i = 0; i < pairs.length; i += 25) chunks.push(pairs.slice(i, i + 25))
   const rows = (
     await Promise.all(
-      chunks.map((chunk) =>
-        sparql(
-          `SELECT DISTINCT ?t ?au ?s ?ses ?smul ?sen ?n WHERE {
-            VALUES (?t ?au) { ${chunk.flatMap((p) => ['es', 'mul', 'en'].map((l) => `(${lit(p.title)}@${l} ${lit(p.author)})`)).join(' ')} }
-            ?w rdfs:label ?t ; wdt:P50 ?a ; p:P179 ?st . ?a rdfs:label ?al . FILTER(LCASE(STR(?al)) = ?au)
-            ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
-            ${SERIES_LABELS} }`,
-          opts,
-        ),
-      ),
+      chunks.map((chunk) => ask({ kind: 'seriesByTitle', pairs: chunk.map(({ title, author }) => ({ title, author })) }, opts)),
     )
   ).flat()
   const byPair = new Map<string, Map<string, WikidataSeries>>()
@@ -278,13 +327,7 @@ export async function latinAuthorNames(olKeys: string[], opts: FetchOptions = {}
   const ids = [...new Set(olKeys.filter((k) => /^OL\d+A$/.test(k)))]
   const out = new Map<string, string>()
   if (!ids.length) return out
-  const rows = await sparql(
-    `SELECT ?olid ?mul ?en WHERE {
-      VALUES ?olid { ${ids.map((id) => `"${id}"`).join(' ')} } ?a wdt:P648 ?olid .
-      OPTIONAL { ?a rdfs:label ?mul FILTER(lang(?mul) = "mul") }
-      OPTIONAL { ?a rdfs:label ?en FILTER(lang(?en) = "en") } }`,
-    { persist: true, ...opts },
-  )
+  const rows = await ask({ kind: 'authorNames', authors: ids.slice(0, 60) }, { persist: true, ...opts })
   for (const r of rows) {
     const id = r.olid?.value
     const name = [r.mul?.value, r.en?.value].find((n): n is string => !!n && isLatinName(n))
@@ -304,14 +347,7 @@ export interface SeriesMember {
 /** Todos los tomos de una saga en Wikidata, con su número y su id de Open Library (si lo tienen). */
 export async function seriesMembers(seriesItem: string, opts: FetchOptions = {}): Promise<SeriesMember[]> {
   if (!/^Q\d+$/.test(seriesItem)) return []
-  const rows = await sparql(
-    `SELECT DISTINCT ?w ?olid ?n ?les ?lmul ?len WHERE {
-      ?w p:P179 ?st . ?st ps:P179 wd:${seriesItem} . OPTIONAL { ?st pq:P1545 ?n } OPTIONAL { ?w wdt:P648 ?olid }
-      OPTIONAL { ?w rdfs:label ?les FILTER(lang(?les) = "es") }
-      OPTIONAL { ?w rdfs:label ?lmul FILTER(lang(?lmul) = "mul") }
-      OPTIONAL { ?w rdfs:label ?len FILTER(lang(?len) = "en") } }`,
-    { persist: true, ...opts },
-  )
+  const rows = await ask({ kind: 'seriesMembers', item: seriesItem }, { persist: true, ...opts })
   const byItem = new Map<string, SeriesMember>()
   for (const r of rows) {
     const w = qid(r.w?.value)

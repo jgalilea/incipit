@@ -159,6 +159,8 @@ Además:
   aparecer las sagas. En desktop.»
 - Identificar la app ante Wikimedia: **«Sí, con el repositorio»**. ¿Escribir a bot-traffic@wikimedia.org? **«No hace
   falta.»**
+- «Ahora me sale el mensaje de que Wikidata no funciona.» **«Implementa el plan B.»** «Explícame mejor el motivo del
+  bloqueo, qué lo causa, si hemos implementado algo para que no pase y si es posible que vuelva a pasar.»
 
 ## Ronda 9 — Cierre de la sesión
 

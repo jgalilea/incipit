@@ -13,6 +13,7 @@ import { login, loginOptions, register, registerOptions, removePasskey } from '.
 import { ensureSchema } from './schema'
 import { type Ctx, createCtx } from './session'
 import { sync } from './sync'
+import { wikidataProxy } from './wikidata'
 
 type Handler = (ctx: Ctx, param: string) => Promise<Response>
 
@@ -33,6 +34,7 @@ const ROUTES: [string, string, Handler][] = [
   ['POST', '/api/logout', logout],
   ['DELETE', '/api/sessions/:id', deleteSession],
   ['POST', '/api/sync', sync],
+  ['POST', '/api/wikidata', wikidataProxy],
 ]
 
 function route(method: string, path: string): { handler: Handler; param: string } | null {
@@ -73,7 +75,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const match = route(request.method, ctx.url.pathname)
     if (!match) throw new ApiError('notFound')
     if (request.method !== 'GET') checkWriteRequest(request, ctx.url)
-    await ensureSchema(env.DB)
+    // El plan B de Wikidata no usa la base de datos.
+    if (match.handler !== wikidataProxy) await ensureSchema(env.DB)
     const res = await match.handler(ctx, match.param)
     for (const cookie of ctx.setCookies) res.headers.append('Set-Cookie', cookie)
     return res

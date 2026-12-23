@@ -96,15 +96,8 @@ test('lo añadido desde Buscar tiene en la ficha la saga que decía la lista, au
   await expect(page.locator('.book-data')).toContainText('El archivo de las tormentas, 1')
 })
 
-test('con Wikidata rechazando al navegador (403 sin CORS): lo dice, no insiste y la saga de un libro guardado busca por saga igual', async ({ page }) => {
-  await mockOpenLibrary(page)
-  // Así respondía Wikimedia al Brave del ordenador del usuario (23-12-2026): el navegador solo ve «Failed to fetch».
-  let wikidata = 0
-  await page.route('https://query.wikidata.org/**', (route) => {
-    wikidata++
-    return route.fulfill({ status: 403, contentType: 'text/html', body: '<title>Wikimedia Error</title>Automated SPARQL traffic…' })
-  })
-  // Dos tomos de la saga en la biblioteca (ya completados: la cola no pregunta nada).
+/** Una biblioteca con dos tomos de la saga, ya completados (la cola de fondo no pregunta nada). */
+async function twoVolumes(page: import('@playwright/test').Page) {
   const books = [
     book({ id: 'reyes', title: 'El camino de los reyes', workId: 'OL6W', series: 'El archivo de las tormentas', seriesIndex: '1', seriesSource: 'wikidata', enrichedAt: Date.now() }),
     book({ id: 'jura', title: 'Juramentada', workId: 'OL7W', series: 'El archivo de las tormentas', seriesIndex: '3', seriesSource: 'wikidata', enrichedAt: Date.now() }),
@@ -116,18 +109,53 @@ test('con Wikidata rechazando al navegador (403 sin CORS): lo dice, no insiste y
     buffer: Buffer.from(JSON.stringify({ format: 'incipit-backup', version: 2, exportedAt: '2026-12-23T10:00:00Z', books, readings: [] })),
   })
   await expect(page.getByRole('status')).toContainText('Copia importada')
+}
+
+/** Así respondía Wikimedia al Brave del ordenador del usuario (23-12-2026): el navegador solo ve «Failed to fetch». */
+const REJECTED = { status: 403, contentType: 'text/html', body: '<title>Wikimedia Error</title>Automated SPARQL traffic…' }
+
+test('plan B: con Wikidata rechazando al navegador (403 sin CORS), las sagas llegan a través del servidor y no se insiste', async ({ page }) => {
+  await mockOpenLibrary(page)
+  let direct = 0
+  let viaServer = 0
+  await page.route('https://query.wikidata.org/**', (route) => (direct++, route.fulfill(REJECTED)))
+  page.on('request', (r) => r.url().endsWith('/api/wikidata') && viaServer++)
+  await twoVolumes(page)
 
   await page.goto('/libro/reyes')
   await page.getByRole('link', { name: 'El archivo de las tormentas' }).click()
   await expect(page.getByRole('searchbox')).toHaveValue('El archivo de las tormentas')
-  // Lo dice, en vez de dejar esperando.
-  await expect(page.getByText('Las sagas no se pueden cargar ahora: Wikidata no responde desde este navegador.')).toBeVisible({ timeout: 10_000 })
+  // Las sagas de Wikidata, también la del tomo que no tienes y que la búsqueda no devolvía.
+  const sort = page.getByRole('group', { name: 'Ordenar resultados' }).getByRole('button', { name: /Saga/ })
+  await expect(sort).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 })
+  await expect(page.locator('.hits li').filter({ hasText: 'El ritmo de la guerra' })).toContainText('El archivo de las tormentas · 4')
+  await expect(page.getByText(/Las sagas no se pueden cargar/)).toHaveCount(0)
+  // Una sola vez directo: después, todo por el servidor (se recuerda una hora).
+  expect(direct).toBe(1)
+  expect(viaServer).toBeGreaterThanOrEqual(2)
+  // Otra búsqueda: ni una más a Wikidata desde el navegador.
+  await page.getByRole('searchbox').fill('dune')
+  await expect(page.locator('.hits li').filter({ hasText: 'Dune' }).first()).toContainText('Saga · Crónicas de Dune · 1')
+  expect(direct).toBe(1)
+})
+
+test('si Wikidata tampoco responde al servidor: lo dice, no insiste y la saga de un libro guardado busca por saga igual', async ({ page }) => {
+  await mockOpenLibrary(page)
+  let requests = 0
+  await page.route('https://query.wikidata.org/**', (route) => (requests++, route.fulfill(REJECTED)))
+  await page.route('**/api/wikidata', (route) => (requests++, route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"busy"}' })))
+  await twoVolumes(page)
+
+  await page.goto('/libro/reyes')
+  await page.getByRole('link', { name: 'El archivo de las tormentas' }).click()
+  await expect(page.getByRole('searchbox')).toHaveValue('El archivo de las tormentas')
+  await expect(page.getByText('Las sagas no se pueden cargar ahora: Wikidata no responde.')).toBeVisible({ timeout: 10_000 })
   // Con la saga de los libros guardados: ordenada por saga y con su número.
   const sort = page.getByRole('group', { name: 'Ordenar resultados' }).getByRole('button', { name: /Saga/ })
   await expect(sort).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.hits .hit b').first()).toHaveText('El camino de los reyes')
   await expect(page.locator('.hits li').filter({ hasText: 'Juramentada' }).first()).toContainText('El archivo de las tormentas · 3')
-  // Sin insistir: dos consultas (por enlace y por título), con un reintento cada una como mucho.
+  // Sin insistir: dos consultas (por enlace y por título), cada una directa una vez y por el servidor otra.
   await page.waitForTimeout(3000)
-  expect(wikidata).toBeLessThanOrEqual(4)
+  expect(requests).toBeLessThanOrEqual(4)
 })

@@ -9,7 +9,7 @@ import { isLatinName } from '../lib/names'
 import { latinAuthorsOfWork, romanize, romanizeWith } from './authors'
 import { resetSlots } from './openLibrary'
 import { romanizeHits, type SearchHit } from './search'
-import { latinAuthorNames } from './wikidata'
+import { latinAuthorNames, resetWikidataRoute } from './wikidata'
 
 /** Wikidata y Open Library simulados: qué nombres tiene cada autor (por su id de Open Library). */
 const WD: Record<string, { mul?: string; en?: string }> = {
@@ -29,6 +29,7 @@ beforeEach(async () => {
   await db.delete()
   await db.open()
   resetSlots()
+  resetWikidataRoute()
   queries = []
   vi.stubGlobal('fetch', async (input: string) => {
     const url = new URL(input)

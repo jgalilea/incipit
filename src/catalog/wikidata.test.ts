@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/db'
-import { authorCountries, findWikidata, pickSeries, seriesByTitle, seriesForWorks, seriesMembers, wikipediaSummary } from './wikidata'
+import { authorCountries, findWikidata, pickSeries, resetWikidataRoute, seriesByTitle, seriesForWorks, seriesMembers, wikipediaSummary } from './wikidata'
+import { resetSlots } from './openLibrary'
 
 type Row = Record<string, { value: string } | undefined>
 const v = (value: string) => ({ value })
@@ -26,6 +27,8 @@ function serve(answer: (query: string) => Row[]) {
 beforeEach(async () => {
   await db.delete()
   await db.open()
+  resetWikidataRoute()
+  resetSlots()
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -263,5 +266,78 @@ describe('tomos de una saga', () => {
       { workId: undefined, title: 'Secret History', spanish: false, index: undefined },
     ])
     expect(queries[0]).toContain('wd:Q268100')
+  })
+})
+
+describe('plan B: si Wikidata rechaza al navegador, a través del servidor de Incipit', () => {
+  /** Wikidata rechaza al navegador (como el 403 sin CORS: «Failed to fetch»); el servidor de Incipit responde. */
+  function blocked(server: (body: Record<string, unknown>) => Response = () => bindings([{ olid: v('OL1W'), s: q('Q2'), ses: v('Nacidos de la bruma'), n: v('1') }])) {
+    const direct: string[] = []
+    const viaServer: Record<string, unknown>[] = []
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (input === '/api/wikidata') {
+        const body = JSON.parse(String(init!.body)) as Record<string, unknown>
+        viaServer.push(body)
+        expect(init!.method).toBe('POST')
+        return server(body)
+      }
+      direct.push(input)
+      throw new TypeError('Failed to fetch')
+    })
+    return { direct, viaServer }
+  }
+
+  it('lo que pide el usuario: una vez directo y, al fallar, por el servidor (el tipo y los datos, no la consulta)', async () => {
+    const { direct, viaServer } = blocked()
+    const map = await seriesForWorks(['OL1W', 'OL2W'])
+    expect(map.get('OL1W')).toMatchObject({ name: 'Nacidos de la bruma', index: '1' })
+    expect(direct).toHaveLength(1)
+    expect(viaServer).toEqual([{ kind: 'seriesForWorks', works: ['OL1W', 'OL2W'] }])
+  })
+
+  it('se recuerda una hora: mientras, no se insiste con Wikidata desde el navegador', async () => {
+    const { direct, viaServer } = blocked()
+    await seriesForWorks(['OL1W'])
+    await seriesForWorks(['OL1W'])
+    await seriesForWorks(['OL1W'])
+    expect(direct).toHaveLength(1)
+    expect(viaServer).toHaveLength(3)
+  })
+
+  it('lo de fondo (completar la biblioteca) nunca va por el servidor', async () => {
+    const { viaServer } = blocked()
+    await expect(findWikidata('OL1W', [], ['Dune'], { background: true, retries: 0 })).rejects.toBeTruthy()
+    expect(viaServer).toHaveLength(0)
+  })
+
+  it('un 5xx de Wikidata también se intenta por el servidor, pero no se recuerda como rechazo', async () => {
+    const direct: string[] = []
+    const viaServer: unknown[] = []
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (input === '/api/wikidata') {
+        viaServer.push(JSON.parse(String(init!.body)))
+        return bindings([])
+      }
+      direct.push(input)
+      return new Response('', { status: 503 })
+    })
+    await seriesForWorks(['OL1W'])
+    await seriesForWorks(['OL1W'])
+    expect(direct).toHaveLength(2)
+    expect(viaServer).toHaveLength(2)
+  })
+
+  it('si el servidor tampoco puede, error (Buscar lo dice)', async () => {
+    blocked(() => Response.json({ error: 'busy' }, { status: 503 }))
+    await expect(seriesForWorks(['OL1W'])).rejects.toMatchObject({ kind: 'server', status: 503 })
+  })
+
+  it('lo que se guarda en caché vale para las dos vías', async () => {
+    const { viaServer } = blocked(() => bindings([{ w: q('Q5') }]))
+    const first = await findWikidata('OL1W', [], ['Dune'])
+    expect(first).toBeTruthy()
+    const n = viaServer.length
+    await findWikidata('OL1W', [], ['Dune'])
+    expect(viaServer).toHaveLength(n)
   })
 })

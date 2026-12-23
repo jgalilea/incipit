@@ -32,6 +32,8 @@ export default defineConfig({
       AUTH_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 10, period: 60 } }),
       // El resto de la API: 120 por minuto y por usuario.
       API_LIMIT: bindings.rateLimit({ namespace: '1002', simple: { limit: 120, period: 60 } }),
+      // Wikidata a través del servidor, cuando rechaza al navegador (worker/wikidata.ts): 60 por minuto y por IP.
+      WIKIDATA_LIMIT: bindings.rateLimit({ namespace: '1003', simple: { limit: 60, period: 60 } }),
       // Clave secreta del widget de Turnstile (crear cuenta).
       TURNSTILE_SECRET: bindings.secret(),
     },

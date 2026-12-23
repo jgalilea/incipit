@@ -17,7 +17,8 @@ export function Privacy() {
       <Section n={1} title="Sin sincronizar" />
       <p>
         Todo se queda en este dispositivo. Para buscar libros y completar sus datos, la app pregunta a Open Library, Wikidata, Wikipedia y la
-        Biblioteca Nacional de España solo por lo que buscas (título, autor o ISBN). Las portadas vienen de Open Library.
+        Biblioteca Nacional de España solo por lo que buscas (título, autor o ISBN). Si Wikidata no responde desde tu navegador,
+        esas consultas pasan por el servidor de Incipit, que no las guarda. Las portadas vienen de Open Library.
       </p>
 
       <Section n={2} title="Con la sincronización activada" />

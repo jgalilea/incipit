@@ -9,6 +9,8 @@ export interface Env {
   AUTH_LIMIT?: RateLimit
   /** 120 peticiones por minuto y por usuario: el resto de la API. */
   API_LIMIT?: RateLimit
+  /** 60 consultas por minuto y por IP: Wikidata a través del servidor (worker/wikidata.ts). */
+  WIKIDATA_LIMIT?: RateLimit
   /**
    * Secreto de Turnstile. Sin él no se pueden crear cuentas (falla cerrado). El
    * valor `local-bypass` solo vale en localhost: es para desarrollo y pruebas.

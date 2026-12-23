@@ -175,6 +175,13 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
   de consultas del fallo de la fecha de corte; otro navegador del mismo equipo seguía funcionando. Identificarse no lo
   levantó al momento. Si Wikidata no responde, Buscar lo dice, usa la saga de los libros guardados y no insiste. No se
   escribió a Wikimedia (decisión del usuario).
+- **Plan B de Wikidata: a través del servidor si rechaza al navegador** (decidido con el usuario el 23-12-2026). Los
+  catálogos se siguen consultando desde el navegador de cada uno; solo si Wikidata lo rechaza (403/429, o sin respuesta
+  legible), lo que pide el usuario (Buscar, la ficha previa) va por `POST /api/wikidata` y se recuerda una hora (mientras,
+  no se insiste desde el navegador). Lo de fondo (completar la biblioteca) nunca va por el servidor. El servidor no es un
+  intermediario abierto: recibe el tipo de consulta y sus datos y la arma con las mismas funciones que la app
+  (`src/catalog/sparql.ts`), con 60 consultas por minuto y por IP, se presenta con el contacto de la app en el
+  User-Agent y no guarda ni registra lo consultado (lo dice la página de privacidad).
 - **Nombres de autor en alfabeto latino, sin traducirlos** (decidido con el usuario el 23-12-2026: «quiero romanizar los
   nombres pero no traducirlos al español; Leo Tolstoy se quedaría así»). Open Library da a muchos autores en su alfabeto
   («Лев Толстой», «村上春樹»): se cambian por su nombre de Wikidata multilingüe o en inglés («Leo Tolstoy», «Haruki
