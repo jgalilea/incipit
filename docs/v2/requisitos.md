@@ -118,6 +118,15 @@ Además:
 | Idioma (la edición de Goodreads no indica en qué idioma se leyó) | **Español si existe**. Si no, el original. Interruptor por saga en la revisión |
 | ¿Google Books para lo que falta? | «El manga y el cómic no son lo principal; para eso ya uso otras apps. **Aquí se da importancia a los libros.** El resto se puede dejar para el futuro, si me apetece» |
 
+## Ronda 10 — Fase 3: cuentas y sincronización (23-12-2026)
+
+| Pregunta | Respuesta |
+|---|---|
+| Formato de la clave anónima | Grupos de letras (26 caracteres sin letras que se confundan) |
+| Vincular otro dispositivo (en iPhone, el enlace del QR abre Safari y no la app instalada) | Lector de QR en la app, además de escribir la clave o usar passkey |
+| Si el dispositivo que se vincula ya tiene libros | Se juntan con los de la cuenta |
+| «Gana el último cambio de cada registro» pierde uno de dos cambios hechos a la vez | Por campo: gana el último cambio de cada dato |
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

@@ -1,0 +1,163 @@
+# Incipit 2.0 — Diseño de la fase 3: cuentas y sincronización
+
+Diseño técnico de la fase 3 (23-12-2026). Las decisiones de producto están en [decisiones.md](decisiones.md) («Cuentas y
+sincronización»); las tareas, en [plan.md](plan.md). Si algo de aquí cambia una decisión, se pregunta antes.
+
+## 1. Principios
+
+- **Primero local.** IndexedDB sigue siendo la copia principal. La sincronización es opcional, va en segundo plano y la
+  interfaz nunca la espera. Sin cuenta, la app funciona igual que hoy y no hace ninguna petición a `/api`.
+- **Un solo Worker** sirve la PWA y la API (`/api/*`, con `runWorkerFirst`). Mismo origen: sin CORS y con cookies sencillas.
+- **El Worker solo valida, funde y guarda** (10 ms de CPU por petición en el plan gratuito). Nada pesado en el servidor.
+- **Sin datos personales:** ni email ni nombre. La cuenta es una clave aleatoria; el servidor solo guarda su SHA-256.
+
+## 2. Qué se sincroniza
+
+| Tabla local | Tipo (`kind`) | ¿Se sincroniza? |
+|---|---|---|
+| `books` | `book` | Sí, el registro entero (también el estado del emparejamiento y lo completado con Wikidata, para que otro dispositivo no lo repita) |
+| `readings` | `reading` | Sí |
+| `settings` | `settings` | Sí (acento, tema, unidad del progreso, país) |
+| `works`, `editions`, `covers`, `http` | — | No: son caché del catálogo y se vuelven a pedir |
+| `localStorage` (vista de cuadrícula, orden de los estantes) | — | No: son de cada dispositivo |
+
+## 3. Fusión: gana el último cambio de cada campo
+
+Decidido con el usuario el 23-12-2026 (antes era «de cada registro»).
+
+- Cada registro sincronizable lleva `clocks`: para cada campo, la marca de tiempo (`stamp()`, milisegundos) de su último
+  cambio. Un campo que se quita conserva su reloj (así viaja también el «quitar»).
+- **Quién pone los relojes:** un *middleware* de Dexie (DBCore) en `books`, `readings` y `settings`. En cada escritura local
+  compara con lo que había y pone `clocks[campo] = updatedAt` en los campos que cambian, y marca el registro como
+  pendiente de subir (`dirty = 1`). Así no hay que tocar ninguna de las escrituras que ya existen.
+- **Fusionar dos versiones** (`src/sync/merge.ts`, la misma función en el navegador y en el Worker): para cada campo gana el
+  de reloj mayor; si empatan, gana el de mayor JSON (determinista y simétrico). `updatedAt` = el mayor de los relojes.
+- Campos que no se funden: `id`, `clocks`, `updatedAt` (se calcula) y `dirty` (es local y no viaja).
+- `deleted` es un campo más: borrar en un dispositivo y cambiar la nota en otro deja el libro borrado (el borrado es un
+  cambio del campo `deleted`; deshacerlo es otro cambio, más nuevo).
+- Las listas (`authors`, `progress`, `goodreadsIds`…) son un solo valor: gana la última entera.
+- **Después de recibir cambios** se revisan los libros afectados, con las reglas de siempre: libros de la misma obra se
+  funden (`mergeDuplicates`), solo una lectura abierta por libro y el estado se deduce de las lecturas. Las dos copias
+  hacen lo mismo con los mismos datos, así que llegan al mismo resultado.
+- **Migración local** (Dexie v2): los registros que ya existen reciben relojes con su `updatedAt` en todos sus campos y
+  quedan como pendientes de subir.
+
+## 4. Protocolo: `POST /api/sync`
+
+Una sola petición sube y baja (cursor del servidor, cambios incrementales).
+
+```
+→ { cursor: number, changes: Array<{ kind, id, data }> }       // hasta 200 registros
+← { cursor: number, changes: Array<{ kind, id, data }>, more: boolean }   // hasta 500 registros
+```
+
+En el servidor, por petición:
+
+1. Lee de una vez los registros que llegan (`json_each` con los ids: una consulta).
+2. Funde cada uno con el guardado. Si el resultado no cambia lo guardado, no escribe nada.
+3. Escribe todos en un `batch` (una transacción de D1, que cuenta como una sola consulta): sube el contador del usuario y
+   da a cada registro escrito un `seq` nuevo. Cada escritura es condicional (`WHERE seq = <el leído>`): si otro
+   dispositivo escribió el mismo registro entre medias, no se aplica y se repite la fusión (hasta 3 veces).
+4. Devuelve los registros con `seq > cursor`, salvo los que son exactamente lo que este dispositivo acaba de mandar, más
+   los que mandó y cambiaron al fundirse. El cursor nuevo es el `seq` del último registro recorrido.
+
+En el navegador (`src/sync/engine.ts`):
+
+- Sube los registros con `dirty = 1` (de 200 en 200), aplica lo que vuelve fundiéndolo con lo local, guarda el cursor y
+  repite mientras haya `more` o queden pendientes.
+- Un registro deja de estar pendiente solo si no ha cambiado mientras viajaba (mismo `updatedAt`).
+- Los registros que llegan se limpian con `src/backup/sanitize.ts`, como una copia importada.
+- **Cuándo:** al abrir la app, 2 s después de cada cambio, al volver a la pestaña, al recuperar la conexión y cada 5 minutos
+  con la app a la vista. Sin cuenta, nunca. Con errores, reintentos espaciados.
+- **Juntar al vincular** (decidido): un dispositivo que ya tenía libros los sube y recibe los de la cuenta; los de la misma
+  obra se funden solos.
+
+## 5. Cuentas
+
+### Clave de la cuenta (y de recuperación)
+
+- 128 bits aleatorios generados en el servidor, mostrados como **26 caracteres en base32 de Crockford** (sin I, L, O ni U)
+  en grupos de 4 con guiones: `K7QF-2M9X-HB4T-8WZC-…`. Al escribirla se aceptan minúsculas, espacios y la confusión O/0 e
+  I/L/1.
+- El servidor guarda `SHA-256(clave)`. Con 128 bits aleatorios no hace falta un hash lento.
+- Se muestra al crear la cuenta («guárdala en tu gestor de contraseñas») y se puede volver a ver en los dispositivos que
+  la conocen (se guarda en local). Un dispositivo que entró con passkey o con QR no la conoce: puede **crear una clave
+  nueva**, que sustituye a la anterior.
+
+### Vincular otro dispositivo (decidido: lector de QR en la app)
+
+- Un dispositivo ya vinculado pide un **código de vinculación** de un solo uso que caduca a los 10 minutos: el QR lleva
+  `https://incipit.jgalilea.workers.dev/vincular#<código>`, y debajo se ve el código (8 caracteres) para escribirlo.
+- Así el QR nunca enseña la clave permanente: una foto de la pantalla no sirve pasados 10 minutos.
+- En el dispositivo nuevo, «Vincular este dispositivo» ofrece: **escanear el QR** con la cámara dentro de la app
+  (`BarcodeDetector` si existe; si no, `jsQR` cargado bajo demanda), **escribir el código o la clave**, o **entrar con
+  passkey**. El enlace del QR también funciona leído con la cámara del sistema en Android (abre la app instalada).
+
+### Passkeys
+
+- Se añaden desde un dispositivo ya vinculado. Credenciales detectables (`residentKey: 'required'`), sin atestación, con
+  `rpId` = el dominio de la app. Verificación en el Worker con `@simplewebauthn/server`.
+- Entrar con passkey en un dispositivo nuevo no necesita escribir nada (el gestor de contraseñas la ofrece).
+- Los retos se guardan en D1 y caducan a los 5 minutos; cada uno sirve una vez.
+
+### Sesiones
+
+- Token aleatorio en una cookie `__Host-incipit` (`HttpOnly; Secure; SameSite=Lax; Path=/`, un año, renovada al usarse).
+  En D1, solo su SHA-256. En `http://localhost` (desarrollo y pruebas) se llama `incipit` y no lleva `Secure`.
+- Cookie compañera `incipit_linked=1` (sin `HttpOnly`): si iOS borra los datos de la web pero la sesión sigue, la app la ve
+  y vuelve a bajarlo todo sola.
+- Cada sesión guarda un nombre de dispositivo («iPhone · Safari») y cuándo se usó por última vez, para la lista de
+  dispositivos vinculados.
+
+### Protección
+
+- Toda consulta lleva `user_id` y sentencias preparadas.
+- Peticiones que cambian algo: `Content-Type: application/json` obligatorio y `Origin` igual al propio.
+- Límite de peticiones (binding de Rate Limiting): 10 por minuto y por IP para crear cuenta, entrar y canjear códigos; 120
+  por minuto y por usuario para el resto.
+- **Turnstile** al crear la cuenta (el script de Cloudflare solo se carga al pulsar «Crear cuenta»; la CSP lo permite).
+- Límites de tamaño: 1 MB por petición, 64 KB por registro, 20.000 registros por cuenta.
+- Borrar la cuenta borra de verdad sus registros, sesiones, passkeys y códigos. D1 guarda copias de seguridad automáticas
+  7 días (Time Travel): la política de privacidad lo dice.
+
+## 6. API
+
+| Método y ruta | Sesión | Qué hace |
+|---|---|---|
+| `POST /api/account` | No | Crea la cuenta (con Turnstile). Devuelve la clave y abre sesión |
+| `GET /api/account` | Sí | Fecha de alta, dispositivos y passkeys |
+| `DELETE /api/account` | Sí | Borra la cuenta entera |
+| `POST /api/account/key` | Sí | Crea una clave nueva (la anterior deja de valer) |
+| `POST /api/login/key` | No | Entra con la clave |
+| `POST /api/link` | Sí | Crea un código de vinculación (10 min, un uso) |
+| `POST /api/login/link` | No | Entra con un código de vinculación |
+| `POST /api/passkeys/register/options` · `POST /api/passkeys/register` | Sí | Añade una passkey |
+| `POST /api/login/passkey/options` · `POST /api/login/passkey` | No | Entra con passkey |
+| `DELETE /api/passkeys/:id` | Sí | Quita una passkey |
+| `POST /api/logout` | Sí | Cierra la sesión de este dispositivo |
+| `DELETE /api/sessions/:id` | Sí | Desvincula otro dispositivo |
+| `POST /api/sync` | Sí | Sincroniza (§4) |
+
+## 7. Esquema de D1
+
+El Worker crea las tablas al arrancar si no existen (comprueba la versión una vez por instancia), así el despliegue sigue
+siendo un solo paso.
+
+```sql
+users      (id TEXT PK, key_hash TEXT UNIQUE, created_at INT, seq INT)
+sessions   (id TEXT PK = sha256(token), user_id, device TEXT, created_at INT, last_seen INT)
+passkeys   (id TEXT PK = credentialId, user_id, public_key BLOB, counter INT, transports TEXT, device TEXT, created_at INT, last_used INT)
+challenges (id TEXT PK, user_id NULL, kind TEXT, expires_at INT)
+link_codes (id TEXT PK = sha256(código), user_id, expires_at INT)
+records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, id))  + índice (user_id, seq)
+```
+
+## 8. Pruebas
+
+- **Lógica:** la fusión, el *middleware* de relojes y el motor de sincronización con Vitest.
+- **Servidor:** el código del Worker usa solo `Request`, `Response`, Web Crypto y la interfaz de D1, así que las pruebas lo
+  ejecutan en Node con un D1 simulado sobre `node:sqlite`. Varios «dispositivos» (bases de Dexie distintas) sincronizan
+  contra el mismo Worker en memoria.
+- **De extremo a extremo:** el Worker de verdad (workerd, con el plugin de Cloudflare para Vite y D1 local) y dos contextos
+  de Playwright como dos dispositivos: crear cuenta, vincular con código y con clave, passkey con el autenticador virtual
+  de Chromium, cambios que viajan, desvincular y borrar la cuenta.

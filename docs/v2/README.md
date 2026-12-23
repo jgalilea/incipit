@@ -9,6 +9,7 @@ Empieza por aquí para retomar el trabajo.
 | [decisiones.md](decisiones.md) | Todo lo decidido, por tema (producto, arquitectura, diseño, seguimiento, resumen, ediciones, importación) |
 | [analisis.md](analisis.md) | El porqué: diagnóstico de la v1, límites de Cloudflare comprobados, fuentes de datos, pruebas con Open Library y con una biblioteca real, seguridad y riesgos |
 | [plan.md](plan.md) | Fases y tareas, con lo hecho marcado y lo pendiente de decidir |
+| [sincronizacion.md](sincronizacion.md) | Diseño técnico de la fase 3: fusión por campo, protocolo, cuentas, API, esquema de D1 y pruebas |
 
 Material de apoyo:
 

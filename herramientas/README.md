@@ -13,6 +13,7 @@ forzar el navegador con `CHROMIUM=/ruta/a/chrome`.
 |---|---|
 | `prueba-propuesta.cjs [carpeta]` | **40 comprobaciones de `e-propuesta.html`:** progreso, quitar la puntuación, reglas de lecturas y deshacer, acentos, tema claro/oscuro/auto y mosaico en los 3 formatos con 12, 45 y 120 libros. Deja capturas en `[carpeta]` (por defecto, una temporal) |
 | `prueba-paginas.cjs` | Carga todos los bocetos: errores de JavaScript, portadas rotas y puntuación con teclado y ratón |
+| `prueba-sincronizar.cjs [carpeta]` | **24 comprobaciones de `g-sincronizar.html`** (fase 3): crear cuenta, clave, passkey, QR, vincular la tableta, cambios que viajan, sin conexión, desvincular desde el otro, vincular con la clave escrita, borrar la cuenta y tema oscuro. Deja capturas en `[carpeta]` |
 | `muestras.cjs [capturas] [muestras]` | Genera exportaciones reales a 1080 y 2160 px en `bocetos/muestras/` (ignorada por git) |
 | `captura.sh pagina.html salida.png [ancho] [alto]` | Captura rápida con `chrome-headless-shell` |
 

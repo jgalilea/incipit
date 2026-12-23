@@ -196,6 +196,7 @@
         ['d-oscuro.html', 'D · Oscuro'],
         ['e-propuesta.html', 'E · Propuesta'],
         ['f-resumen.html', 'F · Resumen'],
+        ['g-sincronizar.html', 'G · Sincronizar'],
         ['puntuacion.html', 'Puntuación'],
         ['index.html', 'Índice'],
       ]

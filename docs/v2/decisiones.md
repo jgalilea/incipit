@@ -124,6 +124,20 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   sin proxy. El despliegue sigue siendo solo de archivos. Se recuperaría con muchos usuarios o para esconder la clave de
   Google Books.
 
+## Cuentas y sincronización (fase 3)
+
+Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizacion.md](sincronizacion.md).
+
+- **Clave de la cuenta:** 26 caracteres sin letras que se confundan, en grupos de 4 («K7QF-2M9X-HB4T-…»). Es la cuenta y
+  la forma de recuperarla. El servidor solo guarda su hash.
+- **Vincular otro dispositivo:** con un **lector de QR dentro de la app** (en iPhone, los enlaces abren Safari y no la app
+  instalada), escribiendo el código o la clave, o con passkey. El QR lleva un código de un solo uso que caduca a los
+  10 minutos (detalle técnico: así una foto de la pantalla no da acceso para siempre).
+- **Si el dispositivo que se vincula ya tiene libros, se juntan** con los de la cuenta; los de la misma obra se funden
+  solos. No se pierde nada.
+- **Gana el último cambio de cada campo** (antes, «de cada registro»): si en el móvil cambias la nota y en el ordenador
+  las notas del mismo libro, se conservan los dos cambios.
+
 ## Catálogo y ediciones
 
 - Fuentes: Open Library, Google Books (con nuestra clave), Wikipedia ES y Wikidata. Se cruzan por ISBN y se guardan en caché.

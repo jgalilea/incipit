@@ -1,0 +1,98 @@
+/**
+ * Contrato entre la app y el Worker (docs/v2/sincronizacion.md §4 y §6).
+ * Lo importan los dos lados: si cambia, cambia para ambos a la vez.
+ */
+import type { SyncRecord } from './merge'
+
+export type RecordKind = 'book' | 'reading' | 'settings'
+export const RECORD_KINDS: readonly RecordKind[] = ['book', 'reading', 'settings']
+
+export interface WireRecord {
+  kind: RecordKind
+  id: string
+  /** El registro entero, con sus relojes y sin `dirty`. */
+  data: SyncRecord
+}
+
+export interface SyncRequest {
+  cursor: number
+  changes: WireRecord[]
+}
+
+export interface SyncResponse {
+  cursor: number
+  changes: WireRecord[]
+  /** Quedan más cambios en el servidor: hay que volver a pedir. */
+  more: boolean
+}
+
+/** Límites que el servidor hace cumplir (y que el cliente respeta para no chocar con ellos). */
+export const LIMITS = {
+  /** Registros por subida. */
+  pushBatch: 200,
+  /** Registros por bajada. */
+  pullBatch: 500,
+  /** Tamaño máximo del cuerpo de una petición. */
+  requestBytes: 1_000_000,
+  /** Tamaño máximo de un registro en JSON. */
+  recordBytes: 64_000,
+  /** Registros por cuenta. */
+  recordsPerUser: 20_000,
+  /** Longitud máxima de un id. */
+  idLength: 64,
+} as const
+
+/** Respuesta de error de la API: `{ error: código }` con su estado HTTP. */
+export type ApiErrorCode =
+  | 'unauthorized'
+  | 'badRequest'
+  | 'badOrigin'
+  | 'tooLarge'
+  | 'tooMany'
+  | 'quota'
+  | 'turnstile'
+  | 'invalidKey'
+  | 'invalidCode'
+  | 'passkey'
+  | 'notFound'
+  | 'server'
+
+export interface AccountCreated {
+  /** La clave en grupos de 4 (`K7QF-2M9X-…`). Solo se ve aquí. */
+  key: string
+}
+
+export interface DeviceInfo {
+  id: string
+  device: string
+  createdAt: number
+  lastSeen: number
+  current: boolean
+}
+
+export interface PasskeyInfo {
+  id: string
+  device: string
+  createdAt: number
+  lastUsed: number | null
+}
+
+export interface AccountInfo {
+  createdAt: number
+  /**
+   * Huella de la clave actual: los 12 primeros caracteres hexadecimales (en
+   * minúsculas) del SHA-256 de la clave normalizada (`normalize`, sin guiones).
+   * Un dispositivo que guardó la clave sabe así si sigue valiendo después de que
+   * otro cree una nueva.
+   */
+  keyId: string
+  devices: DeviceInfo[]
+  passkeys: PasskeyInfo[]
+  records: number
+}
+
+export interface LinkCode {
+  /** 8 caracteres en base32 de Crockford, en dos grupos (`7K2M-Q9XF`). */
+  code: string
+  expiresAt: number
+}

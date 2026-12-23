@@ -186,10 +186,21 @@ hacer zoom.
 
 ## Fase 3 — Cuentas y sincronización
 
+**Terminada cuando:** el usuario vincula su móvil y otro dispositivo, los cambios viajan solos entre los dos y puede
+desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincronizacion.md). Trabajo en la rama `fase-3`.
+
+- [x] Decisiones de producto (23-12-2026): clave en grupos de letras, lector de QR en la app, juntar bibliotecas al
+  vincular y fusión por campo ([decisiones.md](decisiones.md)).
+- [ ] **Boceto G** (`bocetos/g-sincronizar.html`): crear cuenta, clave, QR, vincular, passkeys, dispositivos, desvincular,
+  borrar la cuenta y estado de la sincronización. Validarlo con el usuario antes de construir las pantallas.
 - [ ] Cuenta con **clave anónima** (aleatoria y larga, con QR para vincular otro dispositivo; también sirve de recuperación) y **passkeys**. Sin email.
-- [ ] D1: esquema de sincronización con cambios incrementales (cursor del servidor) y gana el último cambio de cada registro, con marcas de borrado.
+- [ ] D1: esquema de sincronización con cambios incrementales (cursor del servidor) y ~~gana el último cambio de cada registro~~ **gana el último cambio de cada campo**, con marcas de borrado.
+- [ ] Relojes por campo y registros pendientes en local (Dexie v2) y motor de sincronización en segundo plano.
 - [ ] Sesiones en cookie `HttpOnly`, límite de peticiones, Turnstile al crear cuenta, toda consulta filtrada por usuario.
 - [ ] Ajustes → «Sincronizar dispositivos»: crear o vincular cuenta, ver la clave o el QR, cerrar sesión y **borrar la cuenta de verdad**. Política de privacidad.
+- [ ] Pruebas: fusión, motor y Worker en Node; de extremo a extremo con dos dispositivos sobre el Worker de verdad.
+- [ ] Despliegue: el Worker pasa a tener código (plugin de Cloudflare para Vite), base D1 y secreto de Turnstile.
+  **Preguntar antes de crear nada en la cuenta de Cloudflare y antes de desplegar.**
 
 ---
 
