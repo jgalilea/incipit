@@ -139,6 +139,10 @@ export async function findWikidata(
   opts: FetchOptions = {},
 ): Promise<WikidataInfo | null> {
   const o: FetchOptions = { persist: true, retries: 2, ...opts }
+  // Ids comprobados antes de meterlos en la consulta: los de autor vienen de Open Library (editable
+  // por cualquiera) y un valor preparado podría cambiar la consulta y meter datos falsos.
+  if (!/^OL\d+W$/.test(workId)) return null
+  authorQids = authorQids.filter((q) => /^Q\d+$/.test(q))
   let item = qid((await sparql(`SELECT ?w WHERE { ?w wdt:P648 "${workId}" } LIMIT 1`, o))[0]?.w?.value)
   if (!item && authorQids.length) {
     const wanted = new Set(titles.map(normalize).filter(Boolean))
@@ -149,7 +153,7 @@ export async function findWikidata(
     )
     item = qid(rows.find((r) => wanted.has(normalize(r.l?.value ?? '')))?.w?.value)
   }
-  if (!item) return null
+  if (!item || !/^Q\d+$/.test(item)) return null
   return parseDetails(await sparql(DETAILS(`wd:${item}`), o))
 }
 
@@ -177,7 +181,8 @@ export async function seriesForWorks(workIds: string[], opts: FetchOptions = {})
       VALUES ?olid { ${ids.map((id) => `"${id}"`).join(' ')} }
       ?w wdt:P648 ?olid ; p:P179 ?st . ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
       ${SERIES_LABELS} }`,
-    { persist: true, ...opts },
+    // Cada búsqueda da una consulta distinta: guardarla solo llenaría la caché.
+    opts,
   )
   const byWork = new Map<string, Map<string, WikidataSeries>>()
   for (const r of rows) {
@@ -219,15 +224,23 @@ export async function seriesByTitle(
   )
   if (!pairs.length) return out
   const lit = (s: string) => JSON.stringify(s)
-  const values = pairs.flatMap((p) => ['es', 'mul', 'en'].map((l) => `(${lit(p.title)}@${l} ${lit(p.author)})`)).join(' ')
-  const rows = await sparql(
-    `SELECT DISTINCT ?t ?au ?s ?ses ?smul ?sen ?n WHERE {
-      VALUES (?t ?au) { ${values} }
-      ?w rdfs:label ?t ; wdt:P50 ?a ; p:P179 ?st . ?a rdfs:label ?al . FILTER(LCASE(STR(?al)) = ?au)
-      ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
-      ${SERIES_LABELS} }`,
-    { persist: true, ...opts },
-  )
+  // En trozos: con 20 resultados, una sola consulta por GET podía pasar de 8 KB y que la rechazaran.
+  const chunks: (typeof pairs)[] = []
+  for (let i = 0; i < pairs.length; i += 25) chunks.push(pairs.slice(i, i + 25))
+  const rows = (
+    await Promise.all(
+      chunks.map((chunk) =>
+        sparql(
+          `SELECT DISTINCT ?t ?au ?s ?ses ?smul ?sen ?n WHERE {
+            VALUES (?t ?au) { ${chunk.flatMap((p) => ['es', 'mul', 'en'].map((l) => `(${lit(p.title)}@${l} ${lit(p.author)})`)).join(' ')} }
+            ?w rdfs:label ?t ; wdt:P50 ?a ; p:P179 ?st . ?a rdfs:label ?al . FILTER(LCASE(STR(?al)) = ?au)
+            ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
+            ${SERIES_LABELS} }`,
+          opts,
+        ),
+      ),
+    )
+  ).flat()
   const byPair = new Map<string, Map<string, WikidataSeries>>()
   for (const r of rows) {
     const k = `${r.t?.value}|${r.au?.value}`

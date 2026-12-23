@@ -14,6 +14,7 @@
  */
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
+import { cacheable, cacheFor, COVERS_L_CACHE, MAX_COVERS, MAX_COVERS_L } from './catalog/coverCache'
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -27,26 +28,25 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { deny
 // v2: las portadas se piden con CORS y se guardan con su tamaño real. Las de
 // la v1 eran respuestas «opacas», que Chrome cuenta como ~7 MB cada una en el
 // cupo de almacenamiento (y con cientos, el navegador acaba vaciando la caché).
-const COVERS = 'incipit-covers-v2'
+// Las M van a una caché grande; las L (ficha), a otra pequeña, para que las que
+// pide un resumen «desde siempre» no expulsen a las de la biblioteca.
 const OLD_COVERS = ['incipit-covers-v1']
-const MAX_COVERS = 3000
 const MATCH: CacheQueryOptions = { ignoreVary: true }
 const COVER_HOSTS = new Set(['covers.openlibrary.org'])
 
-/** Copia que `Cache.put` acepta aunque la respuesta venga de una redirección. */
-async function cacheable(res: Response): Promise<Response> {
-  if (!res.redirected) return res.clone()
-  return new Response(await res.clone().blob(), { status: 200, statusText: 'OK', headers: res.headers })
-}
-
-/** Evita que la caché de portadas crezca sin límite (borra las más antiguas). */
-async function trim(cache: Cache, max: number): Promise<void> {
+/** Recorta una caché a `max` entradas (las más antiguas fuera), sin hacerlo en cada escritura. */
+const writes = new Map<string, number>()
+async function trim(name: string, cache: Cache, max: number): Promise<void> {
+  const n = (writes.get(name) ?? 0) + 1
+  writes.set(name, n)
+  // Listar 3.000 entradas en cada portada guardada era cuadrático durante la precarga.
+  if (n % 50 !== 1) return
   const keys = await cache.keys()
   if (keys.length > max) await Promise.all(keys.slice(0, keys.length - max).map((k) => cache.delete(k)))
 }
 
-async function coverFirst(request: Request): Promise<Response> {
-  const cache = await caches.open(COVERS)
+async function coverFirst(request: Request, name: string): Promise<Response> {
+  const cache = await caches.open(name)
   const hit = await cache.match(request.url, MATCH)
   if (hit) return hit
   // Con CORS (Open Library y archive.org lo permiten) la respuesta no es opaca.
@@ -54,7 +54,7 @@ async function coverFirst(request: Request): Promise<Response> {
   if (res.ok && res.type !== 'opaque') {
     // Un fallo al guardar nunca debe tumbar la respuesta que ya tenemos.
     await cache.put(request.url, await cacheable(res)).catch(() => undefined)
-    void trim(cache, MAX_COVERS)
+    void trim(name, cache, name === COVERS_L_CACHE ? MAX_COVERS_L : MAX_COVERS)
   }
   return res
 }
@@ -67,10 +67,10 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  const isCover = COVER_HOSTS.has(url.hostname) || (url.origin === self.location.origin && url.pathname.startsWith('/api/portada'))
-  // Las miniaturas con ?default=false solo sirven para comprobar si la portada
+  // Las miniaturas S (con ?default=false) solo sirven para comprobar si la portada
   // vale (el resultado se guarda en IndexedDB): no se guardan aquí.
-  if (isCover && !url.searchParams.has('default')) event.respondWith(coverFirst(request).catch(() => fetch(request)))
+  const name = COVER_HOSTS.has(url.hostname) && !url.searchParams.has('default') ? cacheFor(url.pathname) : null
+  if (name) event.respondWith(coverFirst(request, name).catch(() => fetch(request)))
 })
 
 // La app avisa de que hay versión nueva y el usuario decide cuándo recargar.

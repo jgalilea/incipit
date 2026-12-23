@@ -34,30 +34,93 @@ export interface FetchOptions {
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
-    const t = setTimeout(resolve, ms)
-    signal?.addEventListener('abort', () => {
+    const onAbort = () => {
       clearTimeout(t)
       reject(new CatalogError('Cancelado', 'aborted'))
-    })
+    }
+    const t = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
   })
+
+/** Los únicos sitios a los que se pide nada (los mismos que permite la CSP). */
+const HOSTS: Record<string, { name: string; max: number }> = {
+  'openlibrary.org': { name: 'Open Library', max: 4 },
+  'covers.openlibrary.org': { name: 'Open Library', max: 4 },
+  'query.wikidata.org': { name: 'Wikidata', max: 2 },
+  'es.wikipedia.org': { name: 'Wikipedia', max: 2 },
+  'catalogo.bne.es': { name: 'la BNE', max: 2 },
+}
+
+/**
+ * Peticiones a la vez por sitio: con bibliotecas grandes, la cola, el
+ * enriquecimiento y la precarga juntos encadenaban errores 429 de Open Library.
+ */
+const running = new Map<string, number>()
+const waiting = new Map<string, (() => void)[]>()
+async function slot(host: string): Promise<() => void> {
+  const max = HOSTS[host]?.max ?? 2
+  if ((running.get(host) ?? 0) >= max) await new Promise<void>((r) => waiting.set(host, [...(waiting.get(host) ?? []), r]))
+  running.set(host, (running.get(host) ?? 0) + 1)
+  return () => {
+    running.set(host, (running.get(host) ?? 1) - 1)
+    const next = waiting.get(host)?.shift()
+    next?.()
+  }
+}
+
+/** Dirección completa y comprobada: solo https y solo los sitios de la lista (nada armado con datos externos raros). */
+export function catalogUrl(pathOrUrl: string): URL {
+  let url: URL
+  try {
+    url = new URL(pathOrUrl.startsWith('/') && !pathOrUrl.startsWith('//') ? `${OL}${pathOrUrl}` : pathOrUrl)
+  } catch {
+    throw new CatalogError('Dirección no válida', 'server')
+  }
+  if (url.protocol !== 'https:' || !HOSTS[url.hostname]) throw new CatalogError(`Sitio no permitido: ${url.hostname}`, 'server')
+  return url
+}
+
+/** Peticiones iguales en vuelo: se comparten (la ficha previa pedía la misma obra tres veces a la vez). */
+const inFlight = new Map<string, Promise<unknown>>()
 
 /**
  * JSON (o texto) de un catálogo: Open Library, Wikidata, Wikipedia o la BNE.
  * null si no existe (404). Con `persist`, la respuesta se guarda en IndexedDB.
  */
 export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Promise<T | null> {
-  const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${OL}${pathOrUrl}`
+  const url = catalogUrl(pathOrUrl).href
   const maxAge = opts.maxAge ?? 30 * 86_400_000
   if (opts.persist) {
     const hit = await db.http.get(url)
     if (hit && Date.now() - hit.fetchedAt < maxAge) return hit.body as T | null
   }
+  // Sin señal propia se puede compartir con otra petición igual que ya está en marcha.
+  const key = `${opts.text ? 't' : 'j'}|${url}`
+  if (!opts.signal) {
+    const shared = inFlight.get(key)
+    if (shared) return shared as Promise<T | null>
+    const p = request<T>(url, opts).finally(() => inFlight.delete(key))
+    inFlight.set(key, p)
+    return p
+  }
+  return request<T>(url, opts)
+}
+
+async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {
+  const host = new URL(url).hostname
+  const site = HOSTS[host]?.name ?? host
   const retries = opts.retries ?? 3
   let lastError: CatalogError | null = null
+  let wait = 0
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (opts.signal?.aborted) throw new CatalogError('Cancelado', 'aborted')
-    if (attempt) await sleep(1500 * attempt, opts.signal)
+    if (attempt) await sleep(wait || 1500 * attempt, opts.signal)
+    wait = 0
     let res: Response
+    const release = await slot(host)
     try {
       const timeout = AbortSignal.timeout(20_000)
       res = await fetch(url, {
@@ -65,27 +128,50 @@ export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Pro
         signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout,
       })
     } catch (err) {
+      release()
       if (opts.signal?.aborted) throw new CatalogError('Cancelado', 'aborted')
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new CatalogError('Sin conexión', 'offline')
       }
-      lastError = new CatalogError(`No se pudo contactar con Open Library (${(err as Error).name})`, 'server')
+      lastError = new CatalogError(`No se pudo contactar con ${site} (${(err as Error).name})`, 'server')
       continue
     }
-    if (res.status === 404) {
-      if (opts.persist) await db.http.put({ url, body: null, fetchedAt: Date.now() })
-      return null
+    try {
+      if (res.status === 404) {
+        if (opts.persist) await db.http.put({ url, body: null, fetchedAt: Date.now() })
+        return null
+      }
+      if (res.status === 429 || res.status >= 500) {
+        // Si el servidor dice cuánto esperar, se le hace caso (con un tope de 30 s).
+        const after = Number(res.headers.get('Retry-After'))
+        if (Number.isFinite(after) && after > 0) wait = Math.min(30, after) * 1000
+        lastError = new CatalogError(`${site} respondió ${res.status}`, 'server')
+        continue
+      }
+      if (!res.ok) throw new CatalogError(`${site} respondió ${res.status}`, 'server')
+      let body: T
+      try {
+        body = (opts.text ? await res.text() : await res.json()) as T
+      } catch {
+        // Un 200 con HTML (página de error, portal cautivo): ni se usa ni se guarda.
+        lastError = new CatalogError(`${site} devolvió una respuesta que no se entiende`, 'server')
+        continue
+      }
+      if (opts.persist) await db.http.put({ url, body, fetchedAt: Date.now() })
+      return body
+    } finally {
+      release()
     }
-    if (res.status === 429 || res.status >= 500) {
-      lastError = new CatalogError(`Open Library respondió ${res.status}`, 'server')
-      continue
-    }
-    if (!res.ok) throw new CatalogError(`Open Library respondió ${res.status}`, 'server')
-    const body = (opts.text ? await res.text() : await res.json()) as T
-    if (opts.persist) await db.http.put({ url, body, fetchedAt: Date.now() })
-    return body
   }
-  throw lastError ?? new CatalogError('Open Library no responde', 'server')
+  throw lastError ?? new CatalogError(`${site} no responde`, 'server')
+}
+
+/** Borra lo guardado hace más de 30 días (la caché de respuestas no crecía nunca a la baja). */
+export async function trimHttpCache(maxAge = 30 * 86_400_000): Promise<number> {
+  return db.http
+    .where('fetchedAt')
+    .below(Date.now() - maxAge)
+    .delete()
 }
 
 /* ------------------------------------------------------------ tipos crudos */
@@ -206,13 +292,24 @@ export async function searchWorksByIds(workIds: string[], opts: FetchOptions = {
   return (res?.docs ?? []).filter((d) => d.key && d.title)
 }
 
-export const getWork = (workId: string, opts?: FetchOptions) => olJson<OLWork>(`/works/${workId}.json`, opts)
-export const getEditionByIsbn = (isbn: string, opts?: FetchOptions) => olJson<OLEdition>(`/isbn/${isbn}.json`, opts)
-export const getAuthor = (key: string, opts?: FetchOptions) => olJson<OLAuthor>(`${key}.json`, opts)
+/*
+ * Los ids salen de Open Library (editable por cualquiera), de copias importadas o de altas a mano:
+ * se comprueba su forma antes de meterlos en una dirección. Uno raro cuenta como «no está».
+ */
+export const isWorkId = (id: unknown): id is string => typeof id === 'string' && /^OL\d+W$/.test(id)
+export const isAuthorKey = (key: unknown): key is string => typeof key === 'string' && /^\/authors\/OL\d+A$/.test(key)
+export const isIsbn = (isbn: unknown): isbn is string => typeof isbn === 'string' && /^(\d{9}[\dX]|\d{13})$/.test(isbn)
+
+export const getWork = async (workId: string, opts?: FetchOptions) =>
+  isWorkId(workId) ? olJson<OLWork>(`/works/${workId}.json`, opts) : null
+export const getEditionByIsbn = async (isbn: string, opts?: FetchOptions) =>
+  isIsbn(isbn) ? olJson<OLEdition>(`/isbn/${isbn}.json`, opts) : null
+export const getAuthor = async (key: string, opts?: FetchOptions) => (isAuthorKey(key) ? olJson<OLAuthor>(`${key}.json`, opts) : null)
 
 /** Todas las ediciones de una obra, paginadas (algunas tienen más de 1.000: Dune daba error sin paginar). */
 export async function getEditions(workId: string, opts: FetchOptions & { max?: number } = {}): Promise<OLEdition[]> {
   const all: OLEdition[] = []
+  if (!isWorkId(workId)) return all
   const max = opts.max ?? 1200
   for (let offset = 0; offset < max; offset += 200) {
     const page = await olJson<{ entries?: OLEdition[]; size?: number }>(`/works/${workId}/editions.json?limit=200&offset=${offset}`, opts)

@@ -7,24 +7,21 @@
  * misma caché que usa el service worker, y al entrar en la Biblioteca ya están.
  */
 import type { Book } from '../lib/model'
+import { cacheable, COVERS_CACHE } from './coverCache'
 import { coverUrl } from './covers'
 
-/** Tiene que coincidir con COVERS en src/sw.ts. */
-export const COVERS_CACHE = 'incipit-covers-v2'
+export { COVERS_CACHE }
 const PARALLEL = 3
 
 let running = false
 const pending: number[] = []
 const known = new Set<number>()
 
-async function cacheable(res: Response): Promise<Response> {
-  if (!res.redirected) return res
-  return new Response(await res.blob(), { status: 200, statusText: 'OK', headers: res.headers })
-}
-
 async function work(cache: Cache): Promise<void> {
   for (let id = pending.shift(); id !== undefined; id = pending.shift()) {
     if (!navigator.onLine) {
+      // Sin conexión se deja para otra pasada (antes se quedaban como «conocidas» y no se reintentaban).
+      for (const p of [id, ...pending]) known.delete(p)
       pending.length = 0
       return
     }
@@ -32,7 +29,8 @@ async function work(cache: Cache): Promise<void> {
     try {
       if (await cache.match(url, { ignoreVary: true })) continue
       const res = await fetch(url, { mode: 'cors', credentials: 'omit' })
-      if (res.ok) await cache.put(url, await cacheable(res))
+      // Con el service worker activo, él ya la ha guardado al pasar: no se escribe dos veces.
+      if (res.ok && !navigator.serviceWorker?.controller) await cache.put(url, await cacheable(res))
     } catch {
       // Se reintentará en la próxima pasada.
       known.delete(id)

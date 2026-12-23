@@ -19,31 +19,49 @@ export function hasCoverShape(width: number, height: number): boolean {
   return ratio >= 1.2 && ratio <= 2.1
 }
 
-function measure(id: number): Promise<{ width: number; height: number } | null> {
+/**
+ * Mide una portada. `missing`: Open Library dice que no hay (404, por
+ * `default=false`); `timeout`: no llegó a tiempo (no se sabe).
+ */
+export function measure(id: number, ms = 15_000): Promise<{ width: number; height: number } | 'missing' | 'timeout'> {
   return new Promise((resolve) => {
     const img = new Image()
-    const timer = setTimeout(() => resolve(null), 15_000)
+    const timer = setTimeout(() => {
+      // Se cancela la descarga, que si no sigue ocupando la conexión.
+      img.onload = img.onerror = null
+      img.src = ''
+      resolve('timeout')
+    }, ms)
     img.onload = () => {
       clearTimeout(timer)
       resolve({ width: img.naturalWidth, height: img.naturalHeight })
     }
     img.onerror = () => {
       clearTimeout(timer)
-      resolve(null)
+      resolve('missing')
     }
     // S basta para medir la proporción y pesa muy poco.
     img.src = `${coverUrl(id, 'S')}?default=false`
   })
 }
 
-/** ¿Existe la portada y tiene forma de portada? Con caché en IndexedDB. */
+/**
+ * ¿Existe la portada y tiene forma de portada? Con caché en IndexedDB. Si no
+ * llega a tiempo o no hay conexión, no se guarda nada (antes una portada lenta
+ * quedaba marcada como mala para siempre) y se da por buena hasta saberlo.
+ */
 export async function checkCover(id: number): Promise<boolean> {
   const cached = await db.covers.get(id)
   if (cached) return cached.ok
   const size = await measure(id)
-  // Un fallo de red no se guarda: se volverá a probar.
-  if (!size && !navigator.onLine) return true
-  const ok = !!size && hasCoverShape(size.width, size.height)
-  await db.covers.put({ coverId: id, ok, width: size?.width, height: size?.height, checkedAt: Date.now() })
+  if (size === 'timeout' || (size === 'missing' && typeof navigator !== 'undefined' && navigator.onLine === false)) return true
+  const ok = size !== 'missing' && hasCoverShape(size.width, size.height)
+  await db.covers.put({
+    coverId: id,
+    ok,
+    width: size === 'missing' ? undefined : size.width,
+    height: size === 'missing' ? undefined : size.height,
+    checkedAt: Date.now(),
+  })
   return ok
 }

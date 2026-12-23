@@ -47,7 +47,11 @@ const ManualAdd = screen(() => import('./screens/book/ManualAdd').then((m) => m.
  */
 function preloadScreens() {
   const all = [BookDetail, Shelf, Search, Summary, Settings, ManualAdd, Import, Review]
-  const run = () => all.forEach((s) => void s.preload().catch(() => undefined))
+  const run = () => {
+    all.forEach((s) => void s.preload().catch(() => undefined))
+    // Respuestas del catálogo guardadas hace más de 30 días: fuera (la caché no paraba de crecer).
+    void import('./catalog/openLibrary').then((m) => m.trimHttpCache()).catch(() => undefined)
+  }
   if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 2000 })
   else setTimeout(run, 1000)
 }
