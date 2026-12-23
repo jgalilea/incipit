@@ -230,3 +230,22 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
 - **De extremo a extremo:** el Worker de verdad (workerd, con el plugin de Cloudflare para Vite y D1 local) y dos contextos
   de Playwright como dos dispositivos: crear cuenta, vincular con código y con clave, passkey con el autenticador virtual
   de Chromium, cambios que viajan, desvincular y borrar la cuenta.
+- **Cobertura de toda la sincronización (23-12-2026, pedido por el usuario).** Banco de pruebas compartido en
+  `src/sync/testing.ts` (dispositivos con su IndexedDB, sus cookies y su motor contra el Worker en memoria, y una ventana
+  simulada para los avisos del navegador). Por fichero:
+  - `engine.test.ts`: fusión entre dispositivos, borrados, duplicados, cambios mientras viaja, paginación, desvincular,
+    lotes partidos, límites, volver a la app tras fallos sin red y el intervalo con el servidor caído.
+  - `triggers.test.ts`: cuándo se sincroniza (cambio local a los 2 s, irse a otra app con un cambio, «atrás», volver la
+    conexión, abrir la app, iOS sin datos con la cookie, pestaña oculta, peticiones encadenadas) y los casos límite de la
+    subida y la bajada (más de 150 registros, `tooLarge`, basura del servidor, el cursor, `tooMany`, `local()`).
+  - `actions.test.ts` (vincular, desvincular con y sin red, clave nueva, quitar dispositivos, borrar del servidor, textos
+    de error), `normalize.test.ts`, `state.test.ts`, `turnstile.test.ts`, `src/db/wipe.test.ts` y `lifecycle.test.ts`.
+  - Worker: `auth`, `passkeys`, `sync`, `limits`, `edges` (bajada partida por tamaño, cookies y cuerpos raros, esquema)
+    y, aparte, `cpu`.
+  - E2E: `sync-live.spec.ts` (abrir la app al rato, volver desde segundo plano, los dos a la vista) y un enlace
+    `/vincular` roto.
+  - Cobertura medida: ~97 % de las líneas de `src/sync` y `worker/`. Sin cubrir en las unitarias: las passkeys del
+    cliente y los hooks de React, que recorren las pruebas de extremo a extremo. Las pruebas nuevas del motor se han
+    comprobado rompiendo a propósito cada comportamiento (las 13 mutaciones se detectan).
+  - Encontrado al escribirlas: un enlace `/vincular#%ZZ` rompía la pantalla, y si el script de Turnstile cargaba sin
+    `window.turnstile`, activar ya no funcionaba hasta recargar. Arreglados.

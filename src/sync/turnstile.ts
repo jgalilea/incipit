@@ -33,11 +33,14 @@ function loadScript(): Promise<TurnstileApi> {
     const s = document.createElement('script')
     s.src = SCRIPT
     s.async = true
-    s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile no se ha cargado')))
-    s.onerror = () => {
+    // Si falla (sin red, un bloqueador…), se olvida: el siguiente intento lo vuelve a cargar.
+    const fail = () => {
       loading = null
+      s.remove()
       reject(new Error('Turnstile no se ha cargado'))
     }
+    s.onload = () => (window.turnstile ? resolve(window.turnstile) : fail())
+    s.onerror = fail
     document.head.appendChild(s)
   })
   return loading

@@ -40,7 +40,14 @@ export function parseLinkInput(text: string): LinkInput | null {
 /** El código de un QR de vinculación (`…/vincular#7K2MQ9XF`) o el texto tal cual. */
 export function codeFromQr(text: string): string | null {
   const hash = text.includes('#') ? text.slice(text.lastIndexOf('#') + 1) : text
-  const clean = normalize(decodeURIComponent(hash))
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(hash)
+  } catch {
+    // Un enlace mal codificado (`%ZZ`): no es un código (antes rompía la pantalla de /vincular).
+    return null
+  }
+  const clean = normalize(decoded)
   return isCode(clean) ? clean : null
 }
 

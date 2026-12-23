@@ -203,3 +203,16 @@ test('un enlace /vincular#código (el QR leído con la cámara del sistema) vinc
   await context.close()
   await api.dispose()
 })
+
+test('un enlace /vincular con un código roto o mal codificado no rompe la pantalla: ofrece vincular a mano', async ({ browser, baseURL }) => {
+  const { context, page } = await deviceContext(browser, baseURL!, ip())
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  for (const hash of ['%ZZ', 'NOVALE', '']) {
+    await page.goto(`/vincular#${hash}`)
+    await expect(page.getByLabel('Código o clave'), hash).toBeVisible()
+    expect(new URL(page.url()).pathname).toBe('/ajustes/sincronizar')
+  }
+  expect(errors).toEqual([])
+  await context.close()
+})
