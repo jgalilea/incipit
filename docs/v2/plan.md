@@ -205,8 +205,9 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
   410 pruebas de lógica (78 del Worker, 13 del motor con dos dispositivos) y 43 de extremo a extremo (cuatro de
   sincronización: QR y código, clave, passkey con el autenticador virtual, enlace /vincular y lector de QR con una
   cámara simulada; axe en las pantallas nuevas).
-- [ ] Despliegue: el Worker pasa a tener código (plugin de Cloudflare para Vite), base D1 y secreto de Turnstile.
-  **Preguntar antes de crear nada en la cuenta de Cloudflare y antes de desplegar.** Pasos en [README.md](README.md).
+- [x] Despliegue: el Worker pasa a tener código (plugin de Cloudflare para Vite), base D1 y secreto de Turnstile.
+  Desplegado a mano desde la rama `fase-3` el 23-12-2026, con permiso del usuario (D1 en la UE). Pasos en [README.md](README.md).
+- [ ] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt`.
 - [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
 
 ---

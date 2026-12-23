@@ -22,7 +22,7 @@ declare global {
 }
 
 /** Clave de sitio del widget de Turnstile de incipit.jgalilea.workers.dev (pública). */
-const PRODUCTION_SITE_KEY = ''
+const PRODUCTION_SITE_KEY = '0x4AAAAAAG-NvdAdnfJBuOOA'
 const SITE_KEY: string = import.meta.env.VITE_TURNSTILE_SITE_KEY || PRODUCTION_SITE_KEY
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 

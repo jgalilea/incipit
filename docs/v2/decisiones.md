@@ -147,6 +147,8 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
     «Sincronizando», «Sin conexión», «Desvinculado»). Solo si la sincronización está activada o se acaba de perder.
   - **Desvincular este dispositivo** ofrece dos salidas: dejar los libros en él o borrarlos de él.
   - Confirmaciones en el sitio (sin ventanas emergentes), como en Buscar.
+- **Los datos sincronizados, en la Unión Europea** (decidido por el usuario el 23-12-2026): la base D1 `incipit` se creó
+  con jurisdicción UE. Lo dice la política de privacidad.
 
 ## Catálogo y ediciones
 

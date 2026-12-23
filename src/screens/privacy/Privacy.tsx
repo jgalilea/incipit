@@ -40,7 +40,8 @@ export function Privacy() {
 
       <Section n={3} title="Dónde" />
       <p>
-        En Cloudflare (base de datos D1). Cloudflare hace copias de seguridad automáticas que se borran solas a los 7 días.
+        En Cloudflare, en una base de datos D1 restringida a la Unión Europea: los datos no salen de la UE. Cloudflare hace
+        copias de seguridad automáticas que se borran solas a los 7 días.
       </p>
 
       <Section n={4} title="Tus datos son tuyos" />

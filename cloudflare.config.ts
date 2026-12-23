@@ -26,7 +26,8 @@ export default defineConfig({
     },
     env: {
       // Cuentas, sesiones, passkeys y registros sincronizados (esquema en worker/schema.ts).
-      DB: bindings.d1({ name: 'incipit' }),
+      // Creada el 23-12-2026 con jurisdicción UE (los datos no salen de la Unión Europea).
+      DB: bindings.d1({ name: 'incipit', id: 'f5a66279-d3bc-44ad-bff2-c0639289b656' }),
       // Crear cuenta y entrar (clave, código o passkey): 10 por minuto y por IP.
       AUTH_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 10, period: 60 } }),
       // El resto de la API: 120 por minuto y por usuario.
