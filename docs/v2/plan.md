@@ -118,7 +118,7 @@ en inglés. Hay que medir, con la biblioteca real y el mismo método que la prue
   resúmenes en español de las obras conocidas.
 - [x] **Otras:** ISBNdb (de pago), Hardcover (API abierta, centrada en inglés) y las librerías (Casa del Libro,
   Todostuslibros), que no tienen API pública utilizable. Descartar o confirmar.
-- [ ] **Saga y número de tomo** (pedido por el usuario el 21-12-2026). Hoy solo la tienen los libros importados de
+- [x] **Saga y número de tomo** (pedido por el usuario el 21-12-2026; hecho con Wikidata, ver «Saga en la app»). Hoy solo la tienen los libros importados de
   Goodreads (que la lleva en el título, a menudo en inglés: «Mistborn») y los que se editan a mano; los añadidos desde
   Buscar no la traen, porque Open Library no tiene un dato fiable de saga (su campo `series` es una etiqueta de la
   comunidad, casi siempre en inglés y con pocos tomos). Medir con la biblioteca real qué fuente da saga, número y nombre
@@ -154,8 +154,8 @@ hacer zoom.
   - favorito (si hay empate, lo elige el usuario);
   - relecturas;
   - **países de los autores** (Wikidata, con caché).
-- [x] **Periodos:** año, mes, verano, rango libre y «desde siempre». La lógica está hecha y probada (el verano, del 1 de
-  junio al 31 de agosto). **Selector: variante A del boceto F (segmentado con flechas).**
+- [x] **Periodos:** año, mes, estación (antes «verano»; por meses completos), rango libre y «desde siempre». La lógica
+  está hecha y probada. **Selector: variante A del boceto F (segmentado con flechas).**
 - [x] **Pantalla Resumen** y **aviso en Biblioteca** solo del 1 de diciembre al 15 de enero (del 1 al 15 de enero, el
   Resumen se abre con el año recién terminado).
 - [x] **Exportación** en 9:16, 4:5 y 1:1 (plantilla E, `src/export/render.ts`):
@@ -172,6 +172,13 @@ hacer zoom.
   (relevancia, año, saga, A–Z; por tomo si se busca una saga); saga también en la lista (y heredada por obras repetidas);
   autor y saga de la ficha enlazados a Buscar; marcas de **dudosos** y **datos incompletos** con aviso en la Biblioteca,
   etiqueta en los estantes, aviso en la ficha y apartado en Revisar.
+- [x] **Más ajustes (23-12-2026):** elegir la edición en Buscar antes de añadir; buscar una saga la completa con los
+  tomos que Open Library no devuelve; saga de los resultados antes de abrirlos; órdenes reversibles; autor y saga
+  enlazados también en los resultados; «×» para cerrar el detalle y las ediciones; estantes con orden por nota, vista
+  de cuadrícula y filas iguales; **países: uno por autor, donde nació** (antes todas las nacionalidades); tipográfica
+  sin hueco y favorito completo; «págs.» en el calendario; muro con todos los libros; selector de periodo de altura fija.
+- [ ] **Cierre de la fase:** unir `fuentes` a `main`, desplegar y que el usuario genere y comparta su resumen desde el
+  móvil en producción (el botón «Compartir» solo existe en HTTPS).
 - [x] Más plantillas llamativas: **las tres del boceto F** (tipográfica, muro de portadas y calendario), elegidas el
   22-12-2026.
 
