@@ -242,7 +242,8 @@ export const t = {
     keyFileName: 'clave-incipit.txt',
     keyFileText: (key: string) =>
       `Clave de Incipit (sincronización)\n\n${key}\n\nCon ella vinculas otro dispositivo y recuperas tu biblioteca.\nAjustes → Sincronizar dispositivos → Vincular este dispositivo.\n`,
-    keyWarning: 'En tu gestor de contraseñas o apuntada en papel. Solo la tienes tú: si la pierdes y no te queda ningún dispositivo vinculado, no hay forma de recuperarla.',
+    keyWarning:
+      'La verás también en Ajustes de este dispositivo, pero guárdala fuera de él (en tu gestor de contraseñas o en papel): si lo pierdes y no te queda otro vinculado, es la única forma de recuperar tus libros.',
     saved: 'Ya la he guardado',
     fasterTitle: 'Entra más rápido',
     fasterLead: 'Añade una passkey y entra en tus otros dispositivos con Face ID, la huella o el PIN, sin escribir la clave.',
@@ -253,6 +254,11 @@ export const t = {
     passkeyAdded: 'Passkey añadida.',
     synced: (ago: string) => `Sincronizado · ${ago}`,
     syncing: 'Sincronizando…',
+    syncingUp: (sent: number, total: number) => `Sincronizando… ${n(sent)} de ${plural(total, 'cambio', 'cambios')}`,
+    syncingDown: (received: number) => `Sincronizando… ${n(received)} recibidos`,
+    notYet: 'Activada · aún sin sincronizar',
+    received: (count: number) => `${n(count)} recibidos`,
+    lastTime: (ago: string) => `Última vez: ${ago}`,
     offline: (pending: number) => (pending ? `Sin conexión · ${plural(pending, 'cambio por subir', 'cambios por subir')}` : 'Sin conexión'),
     failed: 'No se ha podido sincronizar; se reintentará sola',
     quota: 'El servidor no admite más datos de esta biblioteca',
@@ -331,6 +337,7 @@ export const t = {
       offline: 'Sin conexión',
       error: 'Con problemas',
       on: (ago: string) => `Activada · ${ago}`,
+      onNoDate: 'Activada',
     },
     ago: (ms: number) => {
       const s = Math.max(0, Math.round(ms / 1000))

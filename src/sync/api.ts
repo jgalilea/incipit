@@ -14,27 +14,45 @@ export class SyncApiError extends Error {
   }
 }
 
+/**
+ * Plazo de cada petición. Sin él, una petición que se queda colgada (Android
+ * congela las pestañas al cambiar de app) dejaba la sincronización en
+ * «Sincronizando…» para siempre. Pasado el plazo cuenta como fallo de red y se
+ * reintenta más tarde.
+ */
+export const REQUEST_TIMEOUT = 30_000
+
 async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const ctrl = new AbortController()
+  const timeout = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT)
+  const onAbort = () => ctrl.abort()
+  signal?.addEventListener('abort', onAbort)
   let res: Response
-  try {
-    res = await fetch(path, {
-      method,
-      credentials: 'same-origin',
-      cache: 'no-store',
-      // El Worker exige JSON en todo lo que no es GET (también en DELETE sin cuerpo).
-      headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
-      body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
-      signal,
-    })
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') throw e
-    throw new SyncApiError('network')
-  }
   let data: unknown = null
   try {
-    data = await res.json()
-  } catch {
-    // Una respuesta sin JSON (un proxy, una página de error de Cloudflare…).
+    try {
+      res = await fetch(path, {
+        method,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        // El Worker exige JSON en todo lo que no es GET (también en DELETE sin cuerpo).
+        headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
+        body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
+        signal: ctrl.signal,
+      })
+    } catch (e) {
+      if (signal?.aborted && e instanceof DOMException && e.name === 'AbortError') throw e
+      throw new SyncApiError('network')
+    }
+    try {
+      data = await res.json()
+    } catch {
+      // Una respuesta sin JSON (un proxy, una página de error de Cloudflare…) o cortada por el plazo.
+      if (ctrl.signal.aborted && !signal?.aborted) throw new SyncApiError('network')
+    }
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', onAbort)
   }
   if (!res.ok) {
     const code = (data as { error?: ApiErrorCode } | null)?.error

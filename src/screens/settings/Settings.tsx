@@ -25,7 +25,7 @@ function syncRow(state: SyncState | undefined, status: SyncStatus): string {
   if (status.phase === 'offline') return s.offline
   if (status.phase === 'error') return s.error
   const last = status.lastSync ?? state.lastSync
-  return last ? s.on(t.sync.ago(Date.now() - last)) : s.syncing
+  return last ? s.on(t.sync.ago(Date.now() - last)) : s.onNoDate
 }
 
 const VERSION = '2.0'

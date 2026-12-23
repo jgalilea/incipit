@@ -39,6 +39,24 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+/**
+ * La clave en dos líneas fijas (cuatro grupos y tres), también tapada: así al
+ * verla u ocultarla la pantalla no salta.
+ */
+function KeyText({ value, masked = false }: { value: string; masked?: boolean }) {
+  const groups = value.split('-')
+  const lines = [`${groups.slice(0, 4).join('-')}-`, groups.slice(4).join('-')]
+  return (
+    <>
+      {lines.map((line, i) => (
+        <span className="key-line" key={i}>
+          {masked ? line.replace(/[^-]/g, '•') : line}
+        </span>
+      ))}
+    </>
+  )
+}
+
 /** Copia la clave (o, sin portapapeles, la deja seleccionada para copiarla a mano). */
 async function copyText(text: string, fallback?: HTMLElement | null): Promise<boolean> {
   try {
@@ -134,8 +152,7 @@ function Activating({ onDone, onCancel }: { onDone: (key: string) => void; onCan
   const widget = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState(0)
   const [error, setError] = useState('')
-  const [total, setTotal] = useState(0)
-  const pending = usePendingCount(step >= 1)
+  const status = useSyncStatus()
   const started = useRef(false)
 
   const run = useCallback(async () => {
@@ -157,11 +174,9 @@ function Activating({ onDone, onCancel }: { onDone: (key: string) => void; onCan
     void run()
   }, [run])
 
-  useEffect(() => {
-    if (pending > total) setTotal(pending)
-  }, [pending, total])
-
-  const done = total ? total - pending : 0
+  const progress = step >= 2 && status.phase === 'syncing' ? status.progress : undefined
+  const total = progress?.total ?? 0
+  const done = progress?.sent ?? 0
   return (
     <main className="screen sync">
       <h1 className="page-title">{t.sync.title}</h1>
@@ -210,8 +225,8 @@ function KeyView({ value, onSaved }: { value: string; onSaved: () => void }) {
       <h1 className="page-title">{t.sync.keyTitle}</h1>
       <p className="lead">{t.sync.keyLead}</p>
       <Section n={1} title={t.sync.keepIt} />
-      <div className="key-box" ref={box} data-testid="sync-key">
-        {value}
+      <div className="key-box" ref={box} data-testid="sync-key" aria-label={value}>
+        <KeyText value={value} />
       </div>
       <div className="actions">
         <button type="button" className="btn-small" onClick={async () => (await copyText(value, box.current)) && toast({ message: t.sync.copied })}>
@@ -278,6 +293,7 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
   const [scanning, setScanning] = useState(false)
   const [joining, setJoining] = useState<0 | 1 | 2>(0)
   const started = useRef(false)
+  const status = useSyncStatus()
 
   const go = useCallback(
     async (run: (onLinked: () => void) => Promise<void>) => {
@@ -310,20 +326,25 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
     [redeem],
   )
 
-  if (joining)
+  if (joining) {
+    const p = joining >= 2 && status.phase === 'syncing' ? status.progress : undefined
     return (
       <main className="screen sync">
         <h1 className="page-title">{t.sync.linkTitle}</h1>
         <Section n={1} title={t.sync.linking} />
         <ol className="sync-steps">
           <li className={joining >= 2 ? 'done' : ''}>{t.sync.linkedStep}</li>
-          <li>{t.sync.joining}</li>
+          <li>
+            {t.sync.joining}
+            {!!p?.received && <b className="num">{t.sync.received(p.received)}</b>}
+          </li>
         </ol>
         <span className="import-progress-bar big" aria-hidden="true">
-          <i style={{ width: joining >= 2 ? '60%' : '10%' }} />
+          <i style={{ width: joining < 2 ? '10%' : p?.total ? `${30 + (70 * p.sent) / p.total}%` : '60%' }} />
         </span>
       </main>
     )
+  }
 
   const submit = () => {
     const clean = text.trim()
@@ -390,16 +411,28 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
 
 /* ------------------------------------------------------------- vinculado */
 
-function statusLine(status: SyncStatus, pending: number, now: number): { text: string; cls: string } {
+/**
+ * Qué está haciendo la sincronización, en una línea (y la última vez que fue
+ * bien, debajo). Nunca dice «Sincronizando…» si no está sincronizando de verdad.
+ */
+function statusLine(status: SyncStatus, savedLastSync: number | undefined, pending: number, now: number): { text: string; cls: string; detail?: string } {
+  const last = status.lastSync ?? savedLastSync
+  const detail = last ? t.sync.lastTime(t.sync.ago(now - last)) : undefined
   switch (status.phase) {
-    case 'syncing':
-      return { text: t.sync.syncing, cls: 'busy' }
+    case 'syncing': {
+      const p = status.progress
+      const text = p?.total ? t.sync.syncingUp(p.sent, p.total) : p?.received ? t.sync.syncingDown(p.received) : t.sync.syncing
+      return { text, cls: 'busy', detail }
+    }
     case 'offline':
-      return { text: t.sync.offline(pending), cls: 'off' }
+      return { text: t.sync.offline(pending), cls: 'off', detail }
     case 'error':
-      return { text: status.error === 'quota' ? t.sync.quota : status.error === 'tooLarge' ? t.sync.tooLarge : t.sync.failed, cls: 'bad' }
+      return { text: status.error === 'quota' ? t.sync.quota : status.error === 'tooLarge' ? t.sync.tooLarge : t.sync.failed, cls: 'bad', detail }
+    case 'idle':
+      return { text: last ? t.sync.synced(t.sync.ago(now - last)) : t.sync.notYet, cls: '' }
     default:
-      return { text: status.lastSync ? t.sync.synced(t.sync.ago(now - status.lastSync)) : t.sync.syncing, cls: '' }
+      // Vinculado, pero el motor aún no ha empezado (la app se acaba de abrir).
+      return { text: last ? t.sync.synced(t.sync.ago(now - last)) : t.sync.notYet, cls: '' }
   }
 }
 
@@ -453,7 +486,7 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
     }
   }
 
-  const line = statusLine(status, pending, now)
+  const line = statusLine(status, state.lastSync, pending, now)
   const date = (ms: number) => new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
 
   return (
@@ -465,7 +498,10 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
       </nav>
       <h1 className="page-title">{t.sync.title}</h1>
       <p className={`sync-status ${line.cls}`} role="status">
-        <span>{line.text}</span>
+        <span>
+          {line.text}
+          {line.detail && <small>{line.detail}</small>}
+        </span>
         {status.phase !== 'syncing' && (
           <button type="button" className="btn-small" onClick={() => void syncNow().then(refresh)}>
             {t.sync.syncNow}
@@ -549,8 +585,8 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
       <Section n={4} title={t.sync.key} />
       {state.key ? (
         <>
-          <div className={`key-box${showKey ? '' : ' masked'}`} ref={keyBox} data-testid="sync-key">
-            {showKey ? state.key : '••••-••••-••••-••••-••••-••••-••'}
+          <div className={`key-box${showKey ? '' : ' masked'}`} ref={keyBox} data-testid="sync-key" aria-label={showKey ? state.key : t.sync.key}>
+            <KeyText value={state.key} masked={!showKey} />
           </div>
           <div className="actions">
             <button type="button" className="btn-small" onClick={() => setShowKey(!showKey)} aria-pressed={showKey}>

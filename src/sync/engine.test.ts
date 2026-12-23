@@ -339,6 +339,48 @@ describe('motor de sincronización', () => {
     expect((await movil.state.loadSyncState()).linked).toBe(false)
   })
 
+  it('una sincronización que estaba en marcha al desvincular no escribe nada después', async () => {
+    const movil = await device('movil')
+    const b = await movil.repo.addBook({ title: 'Dune', authors: ['Frank Herbert'], source: 'manual' }, 'toRead', TODAY)
+    await activate(movil)
+    await movil.repo.updateBook(b.id, { rating: 5 })
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    movil.beforeSend = async (path) => {
+      if (path === '/api/sync') await gate
+    }
+    current = movil
+    const inFlight = movil.engine.syncNow()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(movil.state.getSyncStatus().phase).toBe('syncing')
+    // El usuario desvincula mientras la petición viaja.
+    await movil.engine.stopLinked(false)
+    release()
+    await inFlight
+    current = null
+    expect(await movil.state.loadSyncState()).toEqual({ linked: false, cursor: 0 })
+    expect(movil.state.getSyncStatus().phase).toBe('off')
+  })
+
+  it('vincular otra vez no espera a una sincronización de antes que se quedó colgada', async () => {
+    const movil = await device('movil')
+    await movil.repo.addBook({ title: 'Dune', authors: ['Frank Herbert'], source: 'manual' }, 'toRead', TODAY)
+    const key = await activate(movil)
+    await movil.repo.addBook({ title: 'Nada', authors: ['Carmen Laforet'], source: 'manual' }, 'toRead', TODAY)
+    // La primera petición de sync no vuelve nunca (como con la pestaña congelada).
+    let calls = 0
+    movil.beforeSend = (path) => (path === '/api/sync' && ++calls === 1 ? new Promise<void>(() => undefined) : Promise.resolve())
+    current = movil
+    void movil.engine.syncNow()
+    await new Promise((r) => setTimeout(r, 20))
+    await movil.engine.stopLinked(false)
+    await movil.api.loginWithKey(key, 'movil')
+    await movil.engine.startLinked({ key })
+    current = null
+    expect(movil.state.getSyncStatus().phase).toBe('idle')
+    expect(await movil.db.books.where('dirty').equals(1).count()).toBe(0)
+  })
+
   it('sin vincular no hace ninguna petición', async () => {
     const movil = await device('movil')
     const spy = vi.fn(fakeFetch)

@@ -19,7 +19,7 @@ import { FROM_SYNC, setLocalChangeListener } from './clocks'
 import { clocksOf, mergeRecords, sameRecord, type Clocks, type SyncRecord } from './merge'
 import { normalizeBooks } from './normalize'
 import { LIMITS, type RecordKind, type WireRecord } from './protocol'
-import { getSyncStatus, loadSyncState, resetSyncState, saveSyncState, setSyncStatus } from './state'
+import { getSyncStatus, loadSyncState, resetSyncState, saveSyncState, setSyncStatus, type SyncProgress } from './state'
 
 /** Un registro sincronizable tal como está en IndexedDB (con su marca de pendiente). */
 type Row = SyncRecord & { dirty?: 0 | 1 }
@@ -119,26 +119,41 @@ async function applyResponse(sent: WireRecord[], changes: WireRecord[]): Promise
 
 /* ------------------------------------------------------------- bucle */
 
-let running: Promise<void> | null = null
-let again = false
+/** La sincronización en marcha y la generación en la que empezó. */
+let running: { epoch: number; promise: Promise<void> } | null = null
+let queued: Promise<void> | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let failures = 0
+/**
+ * Generación: sube al vincular y al desvincular. Una sincronización que empezó
+ * en otra generación (por ejemplo, la que estaba en marcha al desvincular) ya
+ * no escribe nada: ni el cursor de la cuenta anterior ni «desvinculado».
+ */
+let epoch = 0
 
-/** Sincroniza ya (si ya está en marcha, vuelve a pasar al terminar). */
+/**
+ * Sincroniza ya. Si ya hay una en marcha, se encadena otra que empieza al
+ * terminar aquella, y la promesa es la de esa segunda: quien la pide (activar,
+ * vincular) espera a una sincronización que ve sus cambios, no a una anterior.
+ */
 export function syncNow(): Promise<void> {
   clearTimeout(timer)
-  if (running) {
-    again = true
-    return running
-  }
-  running = run().finally(() => {
-    running = null
-    if (again) {
-      again = false
-      void syncNow()
-    }
+  // Una de otra generación (la de antes de desvincular o vincular) no se espera: se descarta sola.
+  if (!running || running.epoch !== epoch) return start()
+  queued ??= running.promise.then(() => {
+    queued = null
+    return syncNow()
   })
-  return running
+  return queued
+}
+
+function start(): Promise<void> {
+  const entry = { epoch, promise: Promise.resolve() }
+  entry.promise = run().finally(() => {
+    if (running === entry) running = null
+  })
+  running = entry
+  return entry.promise
 }
 
 /** Sincroniza dentro de `delay` ms (si no hay otra antes). */
@@ -148,12 +163,20 @@ export function scheduleSync(delay = AFTER_CHANGE): void {
 }
 
 async function run(): Promise<void> {
+  const mine = epoch
+  const stale = () => mine !== epoch
   let state = await loadSyncState()
   if (!state.linked) {
-    setSyncStatus({ phase: state.lost ? 'lost' : 'off' })
+    if (!stale()) setSyncStatus({ phase: state.lost ? 'lost' : 'off' })
     return
   }
-  setSyncStatus({ phase: 'syncing', lastSync: state.lastSync })
+  const lastSync = state.lastSync
+  // Progreso para la interfaz: cuántos cambios hay que subir y cuántos se han subido y recibido.
+  const total = await countDirty()
+  let sentCount = 0
+  let received = 0
+  const progress = (): SyncProgress => ({ sent: Math.min(sentCount, total), total, received })
+  setSyncStatus({ phase: 'syncing', lastSync, progress: progress() })
   let maxRecords: number = LIMITS.pushBatch
   let maxBytes = PUSH_BYTES
   const skip = new Set<string>()
@@ -176,16 +199,22 @@ async function run(): Promise<void> {
         }
         throw e
       }
+      if (stale()) return
       const affected = await applyResponse(sent, res.changes)
       state = await saveSyncState({ cursor: res.cursor })
       if (affected.size) await normalizeBooks(affected)
+      sentCount += sent.length
+      received += res.changes.length
+      if (stale()) return
+      setSyncStatus({ phase: 'syncing', lastSync, progress: progress() })
       if (!res.more && (await countDirty()) - skip.size <= 0) break
     }
+    if (stale()) return
     failures = 0
     state = await saveSyncState({ lastSync: Date.now() })
     setSyncStatus(skip.size ? { phase: 'error', error: 'tooLarge', lastSync: state.lastSync } : { phase: 'idle', lastSync: state.lastSync })
   } catch (e) {
-    await handleError(e, state.lastSync)
+    if (!stale()) await handleError(e, lastSync)
   }
 }
 
@@ -194,6 +223,7 @@ async function handleError(e: unknown, lastSync?: number): Promise<void> {
   if (code === 'unauthorized') {
     // La sesión ya no existe: se desvinculó desde otro dispositivo o se borraron los datos.
     // La clave se olvida también (si el dispositivo se perdió, que no sirva para volver a entrar).
+    epoch++
     await resetSyncState({ lost: true })
     setSyncStatus({ phase: 'lost' })
     return
@@ -224,6 +254,8 @@ export async function markAllDirty(): Promise<void> {
 
 /** Tras entrar (cuenta nueva, clave, código o passkey): todo pendiente, cursor a cero y a sincronizar. */
 export async function startLinked(patch: { key?: string; keyId?: string } = {}): Promise<void> {
+  epoch++
+  clearTimeout(timer)
   await resetSyncState({ linked: true, cursor: 0, linkedAt: Date.now(), ...patch })
   await markAllDirty()
   failures = 0
@@ -232,6 +264,7 @@ export async function startLinked(patch: { key?: string; keyId?: string } = {}):
 
 /** Deja de sincronizar en este dispositivo. Con `erase`, también borra sus libros y lecturas. */
 export async function stopLinked(erase = false): Promise<void> {
+  epoch++
   clearTimeout(timer)
   await resetSyncState()
   if (erase) await db.transaction('rw', db.books, db.readings, async () => Promise.all([db.books.clear(), db.readings.clear()]))

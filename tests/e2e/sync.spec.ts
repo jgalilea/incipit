@@ -67,7 +67,7 @@ test('activar, vincular con el código del QR, cambios que viajan, desvincular y
   // Activar: la clave, y la oferta de passkey (ahora no).
   await phone.getByRole('button', { name: 'Activar la sincronización' }).click()
   await expect(phone.getByRole('heading', { name: 'Tu clave' })).toBeVisible()
-  const key = (await phone.getByTestId('sync-key').innerText()).trim()
+  const key = (await phone.getByTestId('sync-key').innerText()).replace(/\s+/g, '')
   expect(key).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){6}[0-9A-HJKMNP-TV-Z]{2}$/)
   await phone.getByRole('button', { name: 'Ya la he guardado' }).click()
   await phone.getByRole('button', { name: 'Ahora no' }).click()

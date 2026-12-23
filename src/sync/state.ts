@@ -47,11 +47,22 @@ export async function resetSyncState(patch: Partial<SyncState> = {}): Promise<Sy
 
 export type SyncPhase = 'off' | 'idle' | 'syncing' | 'offline' | 'error' | 'lost'
 
+/** Progreso de la sincronización en marcha (para que se vea qué está haciendo). */
+export interface SyncProgress {
+  /** Cambios de este dispositivo subidos en esta sincronización… */
+  sent: number
+  /** …de los que había pendientes al empezar. */
+  total: number
+  /** Registros recibidos del servidor. */
+  received: number
+}
+
 export interface SyncStatus {
   phase: SyncPhase
   lastSync?: number
   /** Código del último error (`network`, `server`, `quota`…). */
   error?: string
+  progress?: SyncProgress
 }
 
 let status: SyncStatus = { phase: 'off' }
@@ -62,7 +73,8 @@ export function getSyncStatus(): SyncStatus {
 }
 
 export function setSyncStatus(next: SyncStatus): void {
-  if (next.phase === status.phase && next.lastSync === status.lastSync && next.error === status.error) return
+  const same = (a?: SyncProgress, b?: SyncProgress) => a?.sent === b?.sent && a?.total === b?.total && a?.received === b?.received
+  if (next.phase === status.phase && next.lastSync === status.lastSync && next.error === status.error && same(next.progress, status.progress)) return
   status = next
   for (const fn of listeners) fn()
 }

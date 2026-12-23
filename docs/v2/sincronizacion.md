@@ -174,6 +174,17 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
 - **Lote de subida:** como mucho 200 registros y unos 200 KB (el Worker tiene 10 ms de CPU); si el servidor responde
   «demasiado grande», el lote se parte y un registro que no cabe solo se aparta (y se avisa).
 
+- **Tras la primera prueba del usuario en el móvil (23-12-2026):**
+  - Cada petición tiene un plazo de 30 s: si Android congela la pestaña (al ir al gestor de contraseñas a guardar la
+    clave, por ejemplo), una petición podía no volver nunca y el estado se quedaba en «Sincronizando…» para siempre.
+  - Generaciones: vincular y desvincular empiezan una generación nueva. Una sincronización de la anterior (la que estaba
+    en marcha al desvincular) ya no escribe nada, y la nueva no la espera.
+  - El estado enseña el progreso («Sincronizando… 12 de 450 cambios», «300 recibidos») y la última vez que fue bien;
+    nunca dice «Sincronizando…» si no está sincronizando.
+  - La clave se ve en dos líneas fijas (también tapada) y el texto de la clave dice que se puede volver a ver en Ajustes
+    de ese dispositivo, pero que hay que guardarla fuera.
+  - Comprobado en la D1 de producción: la segunda vez los libros sí se habían subido; lo que fallaba era el estado.
+
 ## 9. Pruebas
 
 - **Lógica:** la fusión, el *middleware* de relojes y el motor de sincronización con Vitest.

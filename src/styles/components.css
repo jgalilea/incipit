@@ -1676,6 +1676,13 @@
   height: 8px;
 }
 
+.sync-status small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
 .sync-status .btn-small {
   margin-left: auto;
   flex: none;
@@ -1734,6 +1741,17 @@
   word-spacing: 0.1em;
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+/* Siempre dos líneas (cuatro grupos y tres): al ver u ocultar la clave no salta nada. */
+.key-box {
+  container-type: inline-size;
+}
+
+.key-line {
+  display: block;
+  white-space: nowrap;
+  font-size: min(21px, calc(100cqi / 14));
 }
 
 .key-box.masked {
