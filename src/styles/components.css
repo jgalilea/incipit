@@ -1952,6 +1952,31 @@
   color: #f2f2f2;
 }
 
+/* Detalles técnicos de la sincronización (plegados al final). */
+.sync-details {
+  margin-top: 28px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.sync-details summary {
+  padding: 8px 0;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.sync-details pre {
+  max-height: 260px;
+  overflow: auto;
+  margin: 10px 0 0;
+  padding: 10px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* Política de privacidad: texto de lectura. */
 .privacy p,
 .privacy li {

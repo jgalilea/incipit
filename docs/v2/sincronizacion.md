@@ -185,6 +185,17 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
     de ese dispositivo, pero que hay que guardarla fuera.
   - Comprobado en la D1 de producción: la segunda vez los libros sí se habían subido; lo que fallaba era el estado.
 
+- **Varias pestañas abiertas (segunda prueba del usuario, 23-12-2026):** con varias pestañas de Incipit, «Sincronizar
+  ahora» no hacía nada y desvincular se quedaba en gris (el servidor sí había cerrado la sesión). La base de datos del
+  navegador estaba ocupada por otra pestaña congelada en segundo plano. Ahora:
+  - cada pestaña suelta la base de datos al congelarse (evento `freeze` y bfcache; Dexie la reabre sola al volver);
+  - solo sincroniza la pestaña visible (una oculta sube solo sus propios cambios recientes);
+  - toda operación local de la sincronización tiene un plazo de 10 s: si no responde, se avisa («Otra pestaña de
+    Incipit tiene ocupados los datos… ciérrala») en vez de quedarse esperando, y lo pendiente termina solo al liberarse;
+  - «Sincronizar ahora» empieza de cero aunque otra se haya quedado colgada y dice cómo ha ido;
+  - «Detalles técnicos» (plegado, al final de la pantalla) enseña el registro de la sincronización (peticiones,
+    tiempos y errores, sin datos personales), guardado en localStorage para que funcione aunque IndexedDB no responda.
+
 ## 9. Pruebas
 
 - **Lógica:** la fusión, el *middleware* de relojes y el motor de sincronización con Vitest.

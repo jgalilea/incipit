@@ -6,6 +6,7 @@
 import { api, deviceName, SyncApiError } from './api'
 import { startLinked, stopLinked } from './engine'
 import { isCode, isKey, normalize } from './key'
+import { syncLog } from './log'
 import type { AccountInfo } from './protocol'
 import { loadSyncState, saveSyncState } from './state'
 
@@ -111,10 +112,11 @@ export async function removePasskey(id: string): Promise<void> {
 
 /** Desvincula este dispositivo (con `erase`, borra también sus libros). */
 export async function unlink(erase: boolean): Promise<void> {
+  syncLog('desvincular: avisar al servidor')
   try {
     await api.logout()
   } catch (e) {
-    // Si la sesión ya no existía, da igual: se desvincula igualmente.
+    // Si la sesión ya no existía (por ejemplo, un intento anterior que no terminó en local), da igual.
     if (!(e instanceof SyncApiError && e.code === 'unauthorized')) throw e
   }
   await stopLinked(erase)
@@ -133,6 +135,8 @@ export function errorText(e: unknown): string {
   switch (code) {
     case 'network':
       return 'No hay conexión. Inténtalo de nuevo cuando la tengas.'
+    case 'blocked':
+      return 'Otra pestaña de Incipit (o la app instalada) tiene ocupados los datos de este dispositivo. Ciérrala y vuelve a intentarlo; si sigue igual, cierra todas y abre Incipit de nuevo.'
     case 'invalidKey':
       return 'Esa clave no corresponde a ninguna biblioteca.'
     case 'invalidCode':

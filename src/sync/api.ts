@@ -2,12 +2,16 @@
  * Cliente de la API del Worker (docs/v2/sincronizacion.md §6). Mismo origen:
  * la cookie de sesión (`HttpOnly`) viaja sola.
  */
+import { syncLog } from './log'
 import type { AccountCreated, AccountInfo, ApiErrorCode, LinkCode, SyncRequest, SyncResponse } from './protocol'
 
-/** Error de la API con su código, o `network` si no hubo respuesta. */
+/**
+ * Error de la API con su código; `network` si no hubo respuesta y `blocked` si
+ * la base de datos de este dispositivo no respondió (otra pestaña la tiene ocupada).
+ */
 export class SyncApiError extends Error {
   constructor(
-    readonly code: ApiErrorCode | 'network',
+    readonly code: ApiErrorCode | 'network' | 'blocked',
     readonly status = 0,
   ) {
     super(code)
@@ -27,6 +31,9 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
   const timeout = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT)
   const onAbort = () => ctrl.abort()
   signal?.addEventListener('abort', onAbort)
+  const started = Date.now()
+  // La consulta de la cuenta se repite cada pocos segundos con el QR a la vista: solo se anota si falla.
+  const quiet = method === 'GET' && path === '/api/account'
   let res: Response
   let data: unknown = null
   try {
@@ -41,6 +48,7 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
         signal: ctrl.signal,
       })
     } catch (e) {
+      syncLog(`${method} ${path} → sin respuesta tras ${Date.now() - started} ms (${ctrl.signal.aborted ? 'plazo agotado' : e instanceof Error ? e.name : 'error'})`)
       if (signal?.aborted && e instanceof DOMException && e.name === 'AbortError') throw e
       throw new SyncApiError('network')
     }
@@ -54,6 +62,7 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
     clearTimeout(timeout)
     signal?.removeEventListener('abort', onAbort)
   }
+  if (!quiet || !res.ok) syncLog(`${method} ${path} → ${res.status} en ${Date.now() - started} ms`)
   if (!res.ok) {
     const code = (data as { error?: ApiErrorCode } | null)?.error
     throw new SyncApiError(code ?? (res.status >= 500 ? 'server' : 'badRequest'), res.status)

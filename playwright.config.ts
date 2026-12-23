@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -28,6 +28,12 @@ export function installedChromium(): string | undefined {
 }
 
 const PORT = 4818
+
+// En este equipo /tmp es un tmpfs pequeño que otros proyectos llenan: workerd (D1 local) y Chromium
+// fallaban con SQLITE_FULL. Sus temporales van al disco, dentro de node_modules (que git ignora).
+const TMP = join(process.cwd(), 'node_modules/.tmp/e2e')
+mkdirSync(TMP, { recursive: true })
+process.env.TMPDIR ??= TMP
 
 export default defineConfig({
   testDir: 'tests/e2e',

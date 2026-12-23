@@ -15,6 +15,8 @@ import { useBooks } from '../../db/hooks'
 import { back, navigate } from '../../router'
 import * as actions from '../../sync/actions'
 import { syncNow } from '../../sync/engine'
+import { getSyncLog } from '../../sync/log'
+import { getSyncStatus } from '../../sync/state'
 import { LINK_CODE_TTL, type AccountInfo, type LinkCode } from '../../sync/protocol'
 import type { SyncState, SyncStatus } from '../../sync/state'
 import { usePendingCount, useSyncState, useSyncStatus } from '../../sync/useSync'
@@ -142,6 +144,7 @@ function Intro({ state, onActivate, onLink }: { state: SyncState; onActivate: ()
       <button type="button" className="link-accent caps" onClick={() => navigate({ name: 'privacy' })}>
         {t.sync.whatIsStored}
       </button>
+      <SyncDetails />
     </main>
   )
 }
@@ -427,7 +430,12 @@ function statusLine(status: SyncStatus, savedLastSync: number | undefined, pendi
     case 'offline':
       return { text: t.sync.offline(pending), cls: 'off', detail }
     case 'error':
-      return { text: status.error === 'quota' ? t.sync.quota : status.error === 'tooLarge' ? t.sync.tooLarge : t.sync.failed, cls: 'bad', detail }
+      return {
+        text:
+          status.error === 'quota' ? t.sync.quota : status.error === 'tooLarge' ? t.sync.tooLarge : status.error === 'blocked' ? t.sync.blocked : t.sync.failed,
+        cls: 'bad',
+        detail,
+      }
     case 'idle':
       return { text: last ? t.sync.synced(t.sync.ago(now - last)) : t.sync.notYet, cls: '' }
     default:
@@ -457,7 +465,21 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
   const [showKey, setShowKey] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [manual, setManual] = useState(false)
   const keyBox = useRef<HTMLDivElement>(null)
+
+  /** «Sincronizar ahora»: empieza de cero (aunque otra se hubiera quedado colgada) y dice cómo ha ido. */
+  const syncByHand = async () => {
+    setManual(true)
+    try {
+      await syncNow({ force: true })
+    } finally {
+      setManual(false)
+    }
+    const after = getSyncStatus()
+    toast({ message: after.phase === 'idle' ? t.sync.syncedToast : statusLine(after, state.lastSync, pending, Date.now()).text })
+    void refresh()
+  }
 
   const refresh = useCallback(async () => {
     try {
@@ -502,11 +524,9 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
           {line.text}
           {line.detail && <small>{line.detail}</small>}
         </span>
-        {status.phase !== 'syncing' && (
-          <button type="button" className="btn-small" onClick={() => void syncNow().then(refresh)}>
-            {t.sync.syncNow}
-          </button>
-        )}
+        <button type="button" className="btn-small" onClick={() => void syncByHand()} disabled={manual || status.phase === 'syncing'}>
+          {manual || status.phase === 'syncing' ? t.sync.syncing : t.sync.syncNow}
+        </button>
       </p>
 
       <Section n={1} title={t.sync.linkOther} />
@@ -680,7 +700,29 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
       <button type="button" className="link-accent caps" onClick={() => navigate({ name: 'privacy' })}>
         {t.sync.privacyLink}
       </button>
+      <SyncDetails />
     </main>
+  )
+}
+
+/** Registro técnico de la sincronización (src/sync/log.ts), plegado al final. */
+function SyncDetails() {
+  const [lines, setLines] = useState<string[]>([])
+  const toast = useToast()
+  return (
+    <details className="sync-details" onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && setLines(getSyncLog().reverse())}>
+      <summary className="caps">{t.sync.details}</summary>
+      <p className="note">{t.sync.detailsHint}</p>
+      <pre>{lines.length ? lines.join('\n') : t.sync.detailsEmpty}</pre>
+      <div className="actions">
+        <button type="button" className="btn-small" onClick={async () => (await copyText(lines.join('\n'))) && toast({ message: t.sync.detailsCopied })}>
+          {t.sync.copy}
+        </button>
+        <button type="button" className="btn-small" onClick={() => setLines(getSyncLog().reverse())}>
+          ↻
+        </button>
+      </div>
+    </details>
   )
 }
 

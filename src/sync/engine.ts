@@ -19,7 +19,8 @@ import { FROM_SYNC, setLocalChangeListener } from './clocks'
 import { clocksOf, mergeRecords, sameRecord, type Clocks, type SyncRecord } from './merge'
 import { normalizeBooks } from './normalize'
 import { LIMITS, type RecordKind, type WireRecord } from './protocol'
-import { getSyncStatus, loadSyncState, resetSyncState, saveSyncState, setSyncStatus, type SyncProgress } from './state'
+import { syncLog } from './log'
+import { getSyncStatus, loadSyncState, resetSyncState, saveSyncState, setSyncStatus, type SyncProgress, type SyncState } from './state'
 
 /** Un registro sincronizable tal como está en IndexedDB (con su marca de pendiente). */
 type Row = SyncRecord & { dirty?: 0 | 1 }
@@ -119,27 +120,58 @@ async function applyResponse(sent: WireRecord[], changes: WireRecord[]): Promise
 
 /* ------------------------------------------------------------- bucle */
 
+/**
+ * Plazo de las operaciones con la base de datos local. Normalmente tardan
+ * milisegundos; si otra pestaña de Incipit se quedó congelada a medias
+ * (Android congela las de segundo plano), la base de datos puede no responder
+ * nunca. Pasado el plazo se avisa en vez de quedarse esperando.
+ */
+export const LOCAL_TIMEOUT = 10_000
+
+/** Espera una operación local, con plazo: si no responde, error `blocked`. */
+export function local<T>(work: Promise<T>, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      syncLog(`la base de datos local no responde (${what}, ${LOCAL_TIMEOUT / 1000} s)`)
+      reject(new SyncApiError('blocked'))
+    }, LOCAL_TIMEOUT)
+  })
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer))
+}
+
 /** La sincronización en marcha y la generación en la que empezó. */
 let running: { epoch: number; promise: Promise<void> } | null = null
 let queued: Promise<void> | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let failures = 0
 /**
- * Generación: sube al vincular y al desvincular. Una sincronización que empezó
- * en otra generación (por ejemplo, la que estaba en marcha al desvincular) ya
- * no escribe nada: ni el cursor de la cuenta anterior ni «desvinculado».
+ * Generación: sube al vincular, al desvincular y al pedir «Sincronizar ahora».
+ * Una sincronización que empezó en otra generación (la que estaba en marcha al
+ * desvincular, o una que se quedó colgada) ya no escribe nada ni se espera.
  */
 let epoch = 0
+
+const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
 
 /**
  * Sincroniza ya. Si ya hay una en marcha, se encadena otra que empieza al
  * terminar aquella, y la promesa es la de esa segunda: quien la pide (activar,
  * vincular) espera a una sincronización que ve sus cambios, no a una anterior.
+ *
+ * Con `force` («Sincronizar ahora») se empieza de cero aunque haya otra en
+ * marcha: si aquella se quedó colgada, no se la espera.
  */
-export function syncNow(): Promise<void> {
+export function syncNow(opts: { force?: boolean; allowHidden?: boolean } = {}): Promise<void> {
   clearTimeout(timer)
+  pendingChange = false
+  if (opts.force) {
+    epoch++
+    queued = null
+    return start(true)
+  }
   // Una de otra generación (la de antes de desvincular o vincular) no se espera: se descarta sola.
-  if (!running || running.epoch !== epoch) return start()
+  if (!running || running.epoch !== epoch) return start(!!opts.allowHidden)
   queued ??= running.promise.then(() => {
     queued = null
     return syncNow()
@@ -147,42 +179,54 @@ export function syncNow(): Promise<void> {
   return queued
 }
 
-function start(): Promise<void> {
+/** Hay un cambio local esperando su subida (los 2 s tras el cambio). */
+let pendingChange = false
+
+function start(force: boolean): Promise<void> {
   const entry = { epoch, promise: Promise.resolve() }
-  entry.promise = run().finally(() => {
+  entry.promise = run(force).finally(() => {
     if (running === entry) running = null
   })
   running = entry
   return entry.promise
 }
 
-/** Sincroniza dentro de `delay` ms (si no hay otra antes). */
-export function scheduleSync(delay = AFTER_CHANGE): void {
+/**
+ * Sincroniza dentro de `delay` ms (si no hay otra antes). Con `ownChange` (un
+ * cambio hecho en esta pestaña) se sube aunque la pestaña ya no se vea.
+ */
+export function scheduleSync(delay = AFTER_CHANGE, ownChange = false): void {
   clearTimeout(timer)
-  timer = setTimeout(() => void syncNow(), delay)
+  pendingChange = ownChange
+  timer = setTimeout(() => void syncNow({ allowHidden: ownChange }), delay)
 }
 
-async function run(): Promise<void> {
+async function run(force: boolean): Promise<void> {
   const mine = epoch
   const stale = () => mine !== epoch
-  let state = await loadSyncState()
-  if (!state.linked) {
-    if (!stale()) setSyncStatus({ phase: state.lost ? 'lost' : 'off' })
-    return
-  }
-  const lastSync = state.lastSync
-  // Progreso para la interfaz: cuántos cambios hay que subir y cuántos se han subido y recibido.
-  const total = await countDirty()
-  let sentCount = 0
-  let received = 0
-  const progress = (): SyncProgress => ({ sent: Math.min(sentCount, total), total, received })
-  setSyncStatus({ phase: 'syncing', lastSync, progress: progress() })
-  let maxRecords: number = LIMITS.pushBatch
-  let maxBytes = PUSH_BYTES
-  const skip = new Set<string>()
+  // Solo sincroniza la pestaña que se ve: así varias pestañas abiertas no se pisan
+  // (al volver a una, se sincroniza en ese momento). Sus propios cambios sí los sube.
+  if (hidden() && !force) return
+  let state: SyncState | undefined
   try {
+    state = await local(loadSyncState(), 'leer el estado')
+    if (!state.linked) {
+      if (!stale()) setSyncStatus({ phase: state.lost ? 'lost' : 'off' })
+      return
+    }
+    // Progreso para la interfaz: cuántos cambios hay que subir y cuántos se han subido y recibido.
+    const total = await local(countDirty(), 'contar los cambios')
+    let sentCount = 0
+    let received = 0
+    const progress = (): SyncProgress => ({ sent: Math.min(sentCount, total), total, received })
+    if (stale()) return
+    syncLog(`sincronización: empieza (${total} cambios por subir${force ? ', a mano' : ''})`)
+    setSyncStatus({ phase: 'syncing', lastSync: state.lastSync, progress: progress() })
+    let maxRecords: number = LIMITS.pushBatch
+    let maxBytes = PUSH_BYTES
+    const skip = new Set<string>()
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const sent = await collectDirty(maxRecords, maxBytes, skip)
+      const sent = await local(collectDirty(maxRecords, maxBytes, skip), 'preparar la subida')
       let res
       try {
         res = await api.sync({ cursor: state.cursor, changes: sent })
@@ -200,32 +244,34 @@ async function run(): Promise<void> {
         throw e
       }
       if (stale()) return
-      const affected = await applyResponse(sent, res.changes)
-      state = await saveSyncState({ cursor: res.cursor })
-      if (affected.size) await normalizeBooks(affected)
+      const affected = await local(applyResponse(sent, res.changes), 'guardar lo recibido')
+      state = await local(saveSyncState({ cursor: res.cursor }), 'guardar el cursor')
+      if (affected.size) await local(normalizeBooks(affected), 'revisar los libros')
       sentCount += sent.length
       received += res.changes.length
       if (stale()) return
-      setSyncStatus({ phase: 'syncing', lastSync, progress: progress() })
-      if (!res.more && (await countDirty()) - skip.size <= 0) break
+      setSyncStatus({ phase: 'syncing', lastSync: state.lastSync, progress: progress() })
+      if (!res.more && (await local(countDirty(), 'contar los cambios')) - skip.size <= 0) break
     }
     if (stale()) return
     failures = 0
-    state = await saveSyncState({ lastSync: Date.now() })
+    state = await local(saveSyncState({ lastSync: Date.now() }), 'guardar la hora')
+    syncLog(`sincronización: hecha (${sentCount} subidos, ${received} recibidos)`)
     setSyncStatus(skip.size ? { phase: 'error', error: 'tooLarge', lastSync: state.lastSync } : { phase: 'idle', lastSync: state.lastSync })
   } catch (e) {
-    if (!stale()) await handleError(e, lastSync)
+    if (!stale()) await handleError(e, state?.lastSync)
   }
 }
 
 async function handleError(e: unknown, lastSync?: number): Promise<void> {
   const code = e instanceof SyncApiError ? e.code : 'server'
+  syncLog(`sincronización: error ${code}${e instanceof SyncApiError ? '' : ` (${e instanceof Error ? e.message : String(e)})`}`)
   if (code === 'unauthorized') {
     // La sesión ya no existe: se desvinculó desde otro dispositivo o se borraron los datos.
     // La clave se olvida también (si el dispositivo se perdió, que no sirva para volver a entrar).
     epoch++
-    await resetSyncState({ lost: true })
     setSyncStatus({ phase: 'lost' })
+    await local(resetSyncState({ lost: true }), 'desvincular').catch(() => undefined)
     return
   }
   const offline = code === 'network' || (typeof navigator !== 'undefined' && navigator.onLine === false)
@@ -256,8 +302,9 @@ export async function markAllDirty(): Promise<void> {
 export async function startLinked(patch: { key?: string; keyId?: string } = {}): Promise<void> {
   epoch++
   clearTimeout(timer)
-  await resetSyncState({ linked: true, cursor: 0, linkedAt: Date.now(), ...patch })
-  await markAllDirty()
+  syncLog('vincular: empieza')
+  await local(resetSyncState({ linked: true, cursor: 0, linkedAt: Date.now(), ...patch }), 'guardar la vinculación')
+  await local(markAllDirty(), 'marcar la biblioteca para subirla')
   failures = 0
   await syncNow()
 }
@@ -266,9 +313,11 @@ export async function startLinked(patch: { key?: string; keyId?: string } = {}):
 export async function stopLinked(erase = false): Promise<void> {
   epoch++
   clearTimeout(timer)
-  await resetSyncState()
-  if (erase) await db.transaction('rw', db.books, db.readings, async () => Promise.all([db.books.clear(), db.readings.clear()]))
+  syncLog(`desvincular: guardar en local${erase ? ' y borrar los libros' : ''}`)
+  await local(resetSyncState(), 'guardar la desvinculación')
+  if (erase) await local(db.transaction('rw', db.books, db.readings, async () => Promise.all([db.books.clear(), db.readings.clear()])), 'borrar los libros')
   setSyncStatus({ phase: 'off' })
+  syncLog('desvincular: hecho')
 }
 
 /* ------------------------------------------------------------- arranque */
@@ -287,27 +336,32 @@ export function hasLinkedCookie(): boolean {
 export async function initSync(): Promise<void> {
   if (started) return
   started = true
-  const state = await loadSyncState()
-  if (!state.linked && hasLinkedCookie()) {
-    // La sesión sigue pero los datos locales no (iOS borra las webs que no se usan): se baja todo.
-    await startLinked()
-  } else if (state.linked) {
-    void syncNow()
-  } else {
-    setSyncStatus({ phase: state.lost ? 'lost' : 'off' })
-  }
+  // Los avisos primero: si la base de datos tarda (o no responde), que no se queden sin poner.
   setLocalChangeListener(() => {
-    if (getSyncStatus().phase !== 'off' && getSyncStatus().phase !== 'lost') scheduleSync()
+    if (getSyncStatus().phase !== 'off' && getSyncStatus().phase !== 'lost') scheduleSync(AFTER_CHANGE, true)
   })
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void syncIfLinked()
+    // Al irse a otra app con un cambio sin subir: se sube ya, antes de que Android congele la pestaña.
+    else if (pendingChange) void syncNow({ allowHidden: true })
   })
   addEventListener('online', () => void syncIfLinked())
   setInterval(() => {
     if (document.visibilityState === 'visible') void syncIfLinked()
   }, INTERVAL)
+  const state = await local(loadSyncState(), 'leer el estado al abrir').catch(() => null)
+  if (!state) return void syncNow()
+  if (!state.linked && hasLinkedCookie()) {
+    // La sesión sigue pero los datos locales no (iOS borra las webs que no se usan): se baja todo.
+    await startLinked().catch(() => undefined)
+  } else if (state.linked) {
+    void syncNow()
+  } else {
+    setSyncStatus({ phase: state.lost ? 'lost' : 'off' })
+  }
 }
 
 async function syncIfLinked(): Promise<void> {
-  if ((await loadSyncState()).linked) await syncNow()
+  const state = await local(loadSyncState(), 'leer el estado').catch(() => null)
+  if (!state || state.linked) await syncNow()
 }

@@ -4,7 +4,7 @@
  * Linux no hay BarcodeDetector, así que esto prueba la lectura con jsQR.
  */
 import { expect, test } from '@playwright/test'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { encode } from 'uqr'
@@ -35,7 +35,8 @@ test('escanear el QR con la cámara de la app vincula el dispositivo', async ({ 
   const { code } = (await (await api.post('/api/link', { data: {} })).json()) as { code: string }
 
   // El QR lleva el enlace con el código, como el que dibuja la app.
-  const video = join(mkdtempSync(join(tmpdir(), 'incipit-qr-')), 'qr.y4m')
+  const dir = mkdtempSync(join(tmpdir(), 'incipit-qr-'))
+  const video = join(dir, 'qr.y4m')
   qrVideo(`${baseURL}/vincular#${code}`, video)
 
   const browser = await playwright.chromium.launch({
@@ -58,4 +59,5 @@ test('escanear el QR con la cámara de la app vincula el dispositivo', async ({ 
 
   await browser.close()
   await api.dispose()
+  rmSync(dir, { recursive: true, force: true })
 })
