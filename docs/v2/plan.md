@@ -177,8 +177,8 @@ hacer zoom.
   enlazados también en los resultados; «×» para cerrar el detalle y las ediciones; estantes con orden por nota, vista
   de cuadrícula y filas iguales; **países: uno por autor, donde nació** (antes todas las nacionalidades); tipográfica
   sin hueco y favorito completo; «págs.» en el calendario; muro con todos los libros; selector de periodo de altura fija.
-- [ ] **Cierre de la fase:** unir `fuentes` a `main`, desplegar y que el usuario genere y comparta su resumen desde el
-  móvil en producción (el botón «Compartir» solo existe en HTTPS).
+- [ ] **Cierre de la fase:** ~~unir `fuentes` a `main` y desplegar~~ (hecho el 23-12-2026) y que el usuario genere y
+  comparta su resumen desde el móvil en producción (el botón «Compartir» solo existe en HTTPS).
 - [x] Más plantillas llamativas: **las tres del boceto F** (tipográfica, muro de portadas y calendario), elegidas el
   22-12-2026.
 
