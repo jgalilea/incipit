@@ -94,6 +94,9 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   al añadir, se guarda fijada (como al cambiarla en la ficha).
 - **Autor y saga enlazados también en el detalle de los resultados de Buscar** (23-12-2026). Buscar guarda lo que se
   escribe en la dirección, así que «atrás» vuelve a la búsqueda anterior (también al volver de una ficha).
+- **Orden por nota en los estantes** (23-12-2026): de mayor a menor por defecto, reversible; sin nota, al final.
+- **Selector de periodo de altura fija** (23-12-2026): año, mes, estación, fechas y «siempre» ocupan lo mismo, para que
+  lo de abajo no se mueva al cambiar; «Siempre» muestra desde cuándo cuenta.
 - **Órdenes reversibles** (22-12-2026, en Buscar y en los estantes): tocar otra vez el orden activo lo invierte, con una
   flecha ↑/↓ que indica el sentido. Lo que no tiene el dato (año, saga) va siempre al final. La relevancia no se invierte.
 - **Autor y saga enlazados** en la ficha (22-12-2026): al tocarlos se busca por ese término.

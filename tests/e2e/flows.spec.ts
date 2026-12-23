@@ -443,3 +443,44 @@ test('buscar: elegir la edición en el detalle antes de añadirla', async ({ pag
   await expect(page.getByText('Booket, 2015')).toBeVisible()
   await expect(page.getByText('Edición elegida por ti')).toBeVisible()
 })
+
+test('estante: ordenar por nota, de mayor a menor y al revés', async ({ page }) => {
+  await setup(page)
+  const books = [
+    ['a', 'Siete', 7],
+    ['b', 'Sin nota', 0],
+    ['c', 'Nueve', 9],
+  ].map(([id, title, rating]) => ({
+    id,
+    title,
+    rating,
+    updatedAt: 1,
+    deleted: 0,
+    editionPinned: false,
+    language: 'es',
+    authors: ['X'],
+    status: 'read',
+    notes: '',
+    progressUnit: null,
+    addedAt: '2026-01-01',
+    source: 'manual',
+    pages: 100,
+  }))
+  await page.goto('/ajustes')
+  await page.getByLabel(/Importar copia/).setInputFiles({
+    name: 'c.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'incipit-backup', version: 2, exportedAt: '2026-12-21T10:00:00Z', books, readings: [] })),
+  })
+  await expect(page.getByRole('status')).toContainText('Copia importada')
+  await page.goto('/estante/leidos')
+  const sort = page.getByRole('group', { name: 'Ordenar' })
+  await sort.getByRole('button', { name: 'Nota' }).click()
+  await expect(page.locator('.book-item b')).toHaveText(['Nueve', 'Siete', 'Sin nota'])
+  await sort.getByRole('button', { name: /Nota/ }).click()
+  await expect(sort.getByRole('button', { name: 'Nota, de menor a mayor nota' })).toBeVisible()
+  await expect(page.locator('.book-item b')).toHaveText(['Siete', 'Nueve', 'Sin nota'])
+  // Caben los cinco órdenes sin ensanchar la página, también en un móvil estrecho.
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})

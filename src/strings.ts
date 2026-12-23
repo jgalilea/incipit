@@ -72,7 +72,7 @@ export const t = {
     filter: 'Filtrar',
     filterPlaceholder: 'Título, autor o saga',
     sort: 'Ordenar',
-    sorts: { added: 'Fecha', title: 'Título', author: 'Autor', series: 'Saga' } as const,
+    sorts: { added: 'Fecha', title: 'Título', author: 'Autor', series: 'Saga', rating: 'Nota' } as const,
     empty: 'No hay libros en este estante.',
     noMatches: 'Ningún libro coincide con el filtro.',
     count: (x: number) => plural(x, 'libro', 'libros'),
@@ -219,6 +219,7 @@ export const t = {
     date: ['de más antiguo a más reciente', 'de más reciente a más antiguo'],
     alpha: ['de la A a la Z', 'de la Z a la A'],
     series: ['del primer tomo al último', 'del último tomo al primero'],
+    rating: ['de menor a mayor nota', 'de mayor a menor nota'],
   } as const,
 
   check: {

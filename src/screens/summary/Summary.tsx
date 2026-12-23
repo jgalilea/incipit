@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useBooks, useReadingsByBook, useSettings } from '../../db/hooks'
-import { MONTHS, today as todayOf, yearOf } from '../../lib/dates'
+import { formatDateDots, MONTHS, today as todayOf, yearOf } from '../../lib/dates'
 import type { IsoDate } from '../../lib/model'
 import { seasonName, seasonOf, stepSeason, summarize, type Period } from '../../lib/stats'
 import { t } from '../../strings'
@@ -143,31 +143,39 @@ export function Summary() {
 
       <Section n={n++} title="Periodo" />
       <Segmented variant="wide" label="Periodo" value={kind} onChange={setKind} options={KINDS} />
-      {(kind === 'year' || kind === 'month' || kind === 'season') && (
-        <div className="period-step">
-          <button type="button" aria-label="Periodo anterior" onClick={() => stepTo(-1)}>
-            ‹
-          </button>
-          <b className="num" aria-live="polite">
-            {stepLabel}
-          </b>
-          <button type="button" aria-label="Periodo siguiente" disabled={atEnd} onClick={() => stepTo(1)}>
-            ›
-          </button>
-        </div>
-      )}
-      {kind === 'range' && (
-        <div className="period-range">
-          <label>
-            <span className="caps">Desde</span>
-            <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-          </label>
-          <label>
-            <span className="caps">Hasta</span>
-            <input type="date" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} />
-          </label>
-        </div>
-      )}
+      {/* Misma altura para todos los periodos: al cambiar, lo de abajo no se mueve. */}
+      <div className="period-detail">
+        {(kind === 'year' || kind === 'month' || kind === 'season') && (
+          <div className="period-step">
+            <button type="button" aria-label="Periodo anterior" onClick={() => stepTo(-1)}>
+              ‹
+            </button>
+            <b className="num" aria-live="polite">
+              {stepLabel}
+            </b>
+            <button type="button" aria-label="Periodo siguiente" disabled={atEnd} onClick={() => stepTo(1)}>
+              ›
+            </button>
+          </div>
+        )}
+        {kind === 'range' && (
+          <div className="period-range">
+            <label>
+              <span className="caps">Desde</span>
+              <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
+            </label>
+            <label>
+              <span className="caps">Hasta</span>
+              <input type="date" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} />
+            </label>
+          </div>
+        )}
+        {kind === 'all' && (
+          <p className="period-all">
+            Desde el <span className="num">{formatDateDots(summary.from)}</span> hasta hoy
+          </p>
+        )}
+      </div>
 
       <Section n={n++} title={label} aside={summary.books ? `${num(summary.pages)} págs.` : undefined} />
       {summary.books === 0 ? (

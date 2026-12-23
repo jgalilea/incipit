@@ -47,6 +47,20 @@ test('resumen por periodos y la imagen en las cuatro plantillas y los tres forma
   await page.getByLabel('Hasta').fill('2026-03-31')
   await expect(page.locator('.summary-hero')).toContainText('1')
 
+  // Cambiar de periodo no mueve lo de abajo: todos ocupan lo mismo (también «Siempre»).
+  const top = () =>
+    page
+      .locator('.summary-hero, .summary .empty')
+      .first()
+      .evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY))
+  const tops = []
+  for (const k of ['Año', 'Mes', 'Estación', 'Fechas', 'Siempre']) {
+    await page.getByRole('button', { name: k, exact: true }).click()
+    tops.push(await top())
+  }
+  expect(new Set(tops).size, `posiciones: ${tops.join(', ')}`).toBe(1)
+  await expect(page.locator('.period-all')).toContainText('Desde el')
+
   await page.getByRole('button', { name: 'Año', exact: true }).click()
   for (const template of ['Completa', 'Tipográfica', 'Muro', 'Calendario']) {
     await page.getByRole('group', { name: 'Plantilla' }).getByRole('button', { name: template }).click()

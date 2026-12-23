@@ -1838,12 +1838,18 @@
 }
 
 /* Selector de periodos (boceto F, variante A) y barras del resumen */
+.period-detail {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 80px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
 .period-step {
   display: grid;
   grid-template-columns: 48px 1fr 48px;
   align-items: center;
-  margin-top: 10px;
-  border-bottom: 1px solid var(--rule-soft);
 }
 
 .period-step button {
@@ -1872,7 +1878,14 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-top: 10px;
+  padding-bottom: 8px;
+}
+
+.period-all {
+  padding-bottom: 14px;
+  color: var(--ink-2);
+  font: 600 15px var(--sans);
+  text-align: center;
 }
 
 .period-range label {

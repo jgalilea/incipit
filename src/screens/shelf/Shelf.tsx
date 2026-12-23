@@ -28,13 +28,16 @@ function dateOf(book: Book, readings: Reading[] | undefined): string {
 
 const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true })
 
-/** `reversed`: al revés de lo normal (la fecha va de más reciente a más antiguo; el resto, ascendente). */
+/** `reversed`: al revés de lo normal (la fecha, de más reciente a más antiguo; la nota, de mayor a menor; el resto, ascendente). */
 export function sortBooks(books: Book[], sort: Sort, readings: Map<string, Reading[]>, reversed = false): Book[] {
   const sign = reversed ? -1 : 1
   const by = {
     added: (a: Book, b: Book) => sign * dateOf(b, readings.get(b.id)).localeCompare(dateOf(a, readings.get(a.id))),
     title: (a: Book, b: Book) => sign * collator.compare(a.title, b.title),
     author: (a: Book, b: Book) => sign * (collator.compare(surnameKey(a), surnameKey(b)) || collator.compare(a.title, b.title)),
+    // De mayor a menor nota; los que no tienen nota, siempre al final.
+    rating: (a: Book, b: Book) =>
+      Number(!a.rating) - Number(!b.rating) || sign * (b.rating - a.rating) || collator.compare(a.title, b.title),
     // Por saga y número; los libros sin saga, siempre al final, por título.
     series: (a: Book, b: Book) =>
       Number(!a.series) - Number(!b.series) ||
@@ -51,6 +54,7 @@ const SHELF_SORTS: SortOption<Sort>[] = [
   { value: 'title', label: t.shelf.sorts.title, dir: 'asc', says: t.sortSays.alpha },
   { value: 'author', label: t.shelf.sorts.author, dir: 'asc', says: t.sortSays.alpha },
   { value: 'series', label: t.shelf.sorts.series, dir: 'asc', says: t.sortSays.series },
+  { value: 'rating', label: t.shelf.sorts.rating, dir: 'desc', says: t.sortSays.rating },
 ]
 
 const surnameKey = (b: Book) => {

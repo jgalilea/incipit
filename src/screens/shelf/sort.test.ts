@@ -35,6 +35,15 @@ describe('orden de los estantes, en los dos sentidos', () => {
     expect(ids(sortBooks(books, 'title', new Map()))).toEqual(['b', 'a', 'c'])
     expect(ids(sortBooks(books, 'title', new Map(), true))).toEqual(['c', 'a', 'b'])
   })
+  it('nota: de mayor a menor y al revés; sin nota, siempre al final', () => {
+    const rated = [
+      { ...books[0]!, rating: 7 },
+      { ...books[1]!, rating: 0 },
+      { ...books[2]!, rating: 9 },
+    ]
+    expect(ids(sortBooks(rated, 'rating', new Map()))).toEqual(['c', 'a', 'b'])
+    expect(ids(sortBooks(rated, 'rating', new Map(), true))).toEqual(['a', 'c', 'b'])
+  })
   it('saga: por tomo en los dos sentidos; sin saga, siempre al final', () => {
     expect(ids(sortBooks(books, 'series', new Map()))).toEqual(['c', 'a', 'b'])
     expect(ids(sortBooks(books, 'series', new Map(), true))).toEqual(['a', 'c', 'b'])
