@@ -191,16 +191,23 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
 
 - [x] Decisiones de producto (23-12-2026): clave en grupos de letras, lector de QR en la app, juntar bibliotecas al
   vincular y fusión por campo ([decisiones.md](decisiones.md)).
-- [ ] **Boceto G** (`bocetos/g-sincronizar.html`): crear cuenta, clave, QR, vincular, passkeys, dispositivos, desvincular,
-  borrar la cuenta y estado de la sincronización. Validarlo con el usuario antes de construir las pantallas.
-- [ ] Cuenta con **clave anónima** (aleatoria y larga, con QR para vincular otro dispositivo; también sirve de recuperación) y **passkeys**. Sin email.
-- [ ] D1: esquema de sincronización con cambios incrementales (cursor del servidor) y ~~gana el último cambio de cada registro~~ **gana el último cambio de cada campo**, con marcas de borrado.
-- [ ] Relojes por campo y registros pendientes en local (Dexie v2) y motor de sincronización en segundo plano.
-- [ ] Sesiones en cookie `HttpOnly`, límite de peticiones, Turnstile al crear cuenta, toda consulta filtrada por usuario.
-- [ ] Ajustes → «Sincronizar dispositivos»: crear o vincular cuenta, ver la clave o el QR, cerrar sesión y **borrar la cuenta de verdad**. Política de privacidad.
-- [ ] Pruebas: fusión, motor y Worker en Node; de extremo a extremo con dos dispositivos sobre el Worker de verdad.
+- [x] **Boceto G** (`bocetos/g-sincronizar.html`): crear cuenta, clave, QR, vincular, passkeys, dispositivos, desvincular,
+  borrar la cuenta y estado de la sincronización. Validado con el usuario el 23-12-2026 con cambios: sin hablar de
+  «cuenta» («Activar la sincronización»), marca discreta en la Biblioteca y desvincular dejando o borrando los libros.
+- [x] Cuenta con **clave anónima** (aleatoria y larga, con QR para vincular otro dispositivo; también sirve de recuperación) y **passkeys**. Sin email.
+  El QR lleva un código de un solo uso (10 minutos); la app lo lee con su propio lector (BarcodeDetector o jsQR).
+- [x] D1: esquema de sincronización con cambios incrementales (cursor del servidor) y ~~gana el último cambio de cada registro~~ **gana el último cambio de cada campo**, con marcas de borrado.
+- [x] Relojes por campo y registros pendientes en local (Dexie v2) y motor de sincronización en segundo plano.
+- [x] Sesiones en cookie `HttpOnly`, límite de peticiones, Turnstile al crear cuenta, toda consulta filtrada por usuario.
+  Además: cuotas por cuenta (20.000 registros y 20 MB), retos de passkey de un uso y borrado completo.
+- [x] Ajustes → «Sincronizar dispositivos»: crear o vincular cuenta, ver la clave o el QR, cerrar sesión y **borrar la cuenta de verdad**. Política de privacidad.
+- [x] Pruebas: fusión, motor y Worker en Node; de extremo a extremo con dos dispositivos sobre el Worker de verdad.
+  410 pruebas de lógica (78 del Worker, 13 del motor con dos dispositivos) y 43 de extremo a extremo (cuatro de
+  sincronización: QR y código, clave, passkey con el autenticador virtual, enlace /vincular y lector de QR con una
+  cámara simulada; axe en las pantallas nuevas).
 - [ ] Despliegue: el Worker pasa a tener código (plugin de Cloudflare para Vite), base D1 y secreto de Turnstile.
-  **Preguntar antes de crear nada en la cuenta de Cloudflare y antes de desplegar.**
+  **Preguntar antes de crear nada en la cuenta de Cloudflare y antes de desplegar.** Pasos en [README.md](README.md).
+- [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
 
 ---
 

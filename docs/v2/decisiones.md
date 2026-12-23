@@ -32,7 +32,9 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   que el historial muestre el cambio completo. La v1 queda archivada en la etiqueta `v1.0.0` y en la rama `v1`; GitHub
   Pages deja de actualizarse y sigue sirviendo la última v1. Para pasar los datos de la v1: exportar el JSON e importarlo
   (decidido el 21-12-2026).
-- **Despliegue:** Workers Builds conectado al repositorio. Cada push a `main` ejecuta `npm run build` y `npx cf deploy ./dist`.
+- **Despliegue:** Workers Builds conectado al repositorio. Cada push a `main` ejecuta `npm run build` y ~~`npx cf deploy ./dist`~~
+  **`npx cf deploy --prebuilt`** (desde la fase 3 el Worker tiene código y la build va a `.cloudflare/output/`; hay que
+  cambiar el comando en Workers Builds antes de unir la rama `fase-3` con `main`).
 
 ## Diseño
 
@@ -254,4 +256,6 @@ Detalles de implementación que no cambian ninguna decisión anterior. Se pueden
     algún título conocido del libro (a veces el ISBN apunta a otro libro).
   - La saga escrita a mano no la cambia nadie. Si una fuente falla por la red, se reintenta en otra pasada.
 - **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en
-  cada build en `dist/_headers`.
+  cada build en el `_headers` de los recursos estáticos (`.cloudflare/output/v1/workers/default/assets/_headers`). Desde
+  la fase 3 permite además Turnstile (`script-src` y `frame-src` de `challenges.cloudflare.com`) y la cámara de la propia
+  app (`Permissions-Policy: camera=(self)`) para el lector de QR.

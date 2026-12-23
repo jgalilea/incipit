@@ -103,7 +103,8 @@ En el navegador (`src/sync/engine.ts`):
 ### Sesiones
 
 - Token aleatorio en una cookie `__Host-incipit` (`HttpOnly; Secure; SameSite=Lax; Path=/`, un año, renovada al usarse).
-  En D1, solo su SHA-256. En `http://localhost` (desarrollo y pruebas) se llama `incipit` y no lleva `Secure`.
+  En D1, solo su SHA-256. En `http:` (desarrollo, pruebas y la IP de la red local para probar desde el móvil) se llama
+  `incipit` y no lleva `Secure`. Todo `.dev` está en la lista de precarga HSTS: en producción nunca hay http.
 - Cookie compañera `incipit_linked=1` (sin `HttpOnly`): si iOS borra los datos de la web pero la sesión sigue, la app la ve
   y vuelve a bajarlo todo sola.
 - Cada sesión guarda un nombre de dispositivo («iPhone · Safari») y cuándo se usó por última vez, para la lista de
@@ -116,7 +117,11 @@ En el navegador (`src/sync/engine.ts`):
 - Límite de peticiones (binding de Rate Limiting): 10 por minuto y por IP para crear cuenta, entrar y canjear códigos; 120
   por minuto y por usuario para el resto.
 - **Turnstile** al crear la cuenta (el script de Cloudflare solo se carga al pulsar «Crear cuenta»; la CSP lo permite).
-- Límites de tamaño: 1 MB por petición, 64 KB por registro, 20.000 registros por cuenta.
+- Límites de tamaño: 1 MB por petición, 64 KB por registro, 20.000 registros y **20 MB por cuenta** (para que una sola
+  cuenta no pueda llenar los 500 MB de D1 del plan gratuito). Los bytes los lleva `users.bytes`, que mantienen exacto
+  unos triggers de SQLite sobre `records`.
+- Turnstile: además del token, se comprueba que el `hostname` que devuelve siteverify es el de la app. En `localhost`,
+  con el secreto `local-bypass`, ni la app carga Turnstile ni el Worker lo verifica (desarrollo y pruebas).
 - Borrar la cuenta borra de verdad sus registros, sesiones, passkeys y códigos. D1 guarda copias de seguridad automáticas
   7 días (Time Travel): la política de privacidad lo dice.
 
@@ -144,7 +149,7 @@ El Worker crea las tablas al arrancar si no existen (comprueba la versión una v
 siendo un solo paso.
 
 ```sql
-users      (id TEXT PK, key_hash TEXT UNIQUE, created_at INT, seq INT)
+users      (id TEXT PK, key_hash TEXT UNIQUE, created_at INT, seq INT, bytes INT)   + triggers que mantienen bytes
 sessions   (id TEXT PK = sha256(token), user_id, device TEXT, created_at INT, last_seen INT)
 passkeys   (id TEXT PK = credentialId, user_id, public_key BLOB, counter INT, transports TEXT, device TEXT, created_at INT, last_used INT)
 challenges (id TEXT PK, user_id NULL, kind TEXT, expires_at INT)
@@ -152,7 +157,24 @@ link_codes (id TEXT PK = sha256(código), user_id, expires_at INT)
 records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, id))  + índice (user_id, seq)
 ```
 
-## 8. Pruebas
+## 8. Decidido al construir (23-12-2026)
+
+- **`keyId`** en `GET /api/account` (principio del SHA-256 de la clave): un dispositivo que guardó la clave sabe si otro
+  creó una nueva y entonces la olvida.
+- **La clave se olvida** también si el dispositivo pierde la sesión (401: lo desvincularon o se borraron los datos). Si
+  el dispositivo se perdió, que no sirva para volver a entrar.
+- **La cuenta atrás del código** va con el reloj del propio dispositivo desde que llega (10 minutos), no con la hora del
+  servidor: con la hora del móvil desajustada salían cifras absurdas.
+- **Relojes por campo monótonos:** un cambio local siempre toma una hora posterior a todo lo que ya sabía el registro,
+  aunque otro dispositivo tenga el reloj adelantado.
+- **El motor se carga aparte** tras el arranque (el JS al arrancar sigue por debajo de 120 KB); al arranque solo va el
+  middleware de relojes, que necesita cada escritura.
+- **Duplicados al juntar bibliotecas:** además de la misma obra, el mismo id de Goodreads (el mismo CSV importado en los
+  dos dispositivos). Las notas iguales no se repiten al fundir. `mergeDuplicates` vive en `src/db/duplicates.ts`.
+- **Lote de subida:** como mucho 200 registros y unos 200 KB (el Worker tiene 10 ms de CPU); si el servidor responde
+  «demasiado grande», el lote se parte y un registro que no cabe solo se aparta (y se avisa).
+
+## 9. Pruebas
 
 - **Lógica:** la fusión, el *middleware* de relojes y el motor de sincronización con Vitest.
 - **Servidor:** el código del Worker usa solo `Request`, `Response`, Web Crypto y la interfaz de D1, así que las pruebas lo

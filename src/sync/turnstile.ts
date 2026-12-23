@@ -3,9 +3,11 @@
  * script de Cloudflare solo se carga en ese momento; la CSP lo permite
  * (scripts/security-headers.ts).
  *
- * Sin clave de sitio (`VITE_TURNSTILE_SITE_KEY` vacía: desarrollo y pruebas) no
- * se carga nada y se manda un token de relleno, que el Worker solo acepta en
- * localhost con el secreto de pruebas.
+ * En localhost (desarrollo y pruebas), o sin clave de sitio, no se carga nada
+ * y se manda un token de relleno, que el Worker solo acepta en localhost con
+ * el secreto de pruebas (`local-bypass`).
+ *
+ * La clave de sitio es pública: va en el código (o en `VITE_TURNSTILE_SITE_KEY`).
  */
 
 interface TurnstileApi {
@@ -19,7 +21,9 @@ declare global {
   }
 }
 
-const SITE_KEY: string = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? ''
+/** Clave de sitio del widget de Turnstile de incipit.jgalilea.workers.dev (pública). */
+const PRODUCTION_SITE_KEY = ''
+const SITE_KEY: string = import.meta.env.VITE_TURNSTILE_SITE_KEY || PRODUCTION_SITE_KEY
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 
 let loading: Promise<TurnstileApi> | null = null
@@ -41,7 +45,7 @@ function loadScript(): Promise<TurnstileApi> {
 
 /** Pide un token a Turnstile, dibujando su recuadro (si hace falta) dentro de `container`. */
 export async function turnstileToken(container: HTMLElement): Promise<string> {
-  if (!SITE_KEY) return 'dev'
+  if (!SITE_KEY || location.hostname === 'localhost' || location.hostname === '127.0.0.1') return 'dev'
   const ts = await loadScript()
   return new Promise<string>((resolve, reject) => {
     const id = ts.render(container, {

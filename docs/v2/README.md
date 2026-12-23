@@ -21,7 +21,7 @@ Material de apoyo:
 | `herramientas/importacion-goodreads/` | Prototipo del emparejador de Goodreads con Open Library | Sí |
 | `datos/` | **Datos personales:** exportación de Goodreads, resultados libro a libro, caché de consultas | **No** (ignorado) |
 
-## Estado actual (21-12-2026)
+## Estado actual (23-12-2026)
 
 - **Fase 0 (definición): terminada.**
 - **Fase 1 (base local): construida, probada y desplegada** en **https://incipit.jgalilea.workers.dev**. Falta que el usuario
@@ -29,6 +29,11 @@ Material de apoyo:
 - **`main` es la 2.0** y está en GitHub. Cada push a `main` lo despliega Workers Builds en Cloudflare.
 - La v1 está archivada en la etiqueta `v1.0.0` y en la rama `v1`. GitHub Pages sigue sirviendo su última publicación.
 - La 2.0 se escribió de cero en `src/` y se portó lo útil de la v1.
+- **Fase 2 (resumen anual): terminada** y en producción.
+- **Fase 3 (cuentas y sincronización): construida y probada en la rama `fase-3`, sin desplegar.** Boceto G revisado por el
+  usuario; servidor (`worker/`), motor (`src/sync/`) y pantallas hechos. Falta el despliegue (preguntando antes: crear el
+  widget de Turnstile, el secreto y la base D1, y cambiar el comando de Workers Builds) y que el usuario vincule su móvil
+  con otro dispositivo. Diseño en [sincronizacion.md](sincronizacion.md).
 
 ### Qué hay
 
@@ -42,19 +47,24 @@ Material de apoyo:
 | `src/screens/`, `src/ui/` | Pantallas y componentes (referencia: `bocetos/e-propuesta.html`) |
 | `src/sw.ts` | Service worker (Workbox solo para la precarga) |
 | `tests/e2e/` | Pruebas de Playwright con un Open Library simulado |
-| `scripts/security-headers.ts` | Genera `dist/_headers` (CSP y caché) en cada build |
+| `scripts/security-headers.ts` | Genera el `_headers` de los recursos estáticos (CSP y caché) en cada build |
+| `worker/` | **Fase 3:** el código del Worker (`/api/*`): cuentas, sesiones, passkeys, Turnstile y `/api/sync` con D1. Pruebas en Node con un D1 simulado |
+| `src/sync/` | **Fase 3:** fusión por campo, relojes por campo (middleware de Dexie), motor de sincronización, cliente de la API y acciones |
 
 ### Cómo se comprueba
 
 ```sh
 N=~/.nvm/versions/node/v24.16.0/bin
 export PATH=$N:$PATH
-npm run typecheck && npm test   # tipos y 58 pruebas de lógica
-npm run build && npm run e2e    # 12 pruebas de extremo a extremo (flujos, importación, sin conexión, CSP, axe)
+npm run typecheck && npm test   # tipos y 410 pruebas de lógica, del motor y del Worker (con un D1 simulado)
+npm run build && npm run e2e    # 43 pruebas de extremo a extremo contra el Worker de verdad (workerd y D1 local)
 CAPTURAS=/carpeta npx playwright test screenshots   # capturas en claro y oscuro
 REAL_MATCH=1 npx vitest run src/catalog/real-match.test.ts   # emparejador con la biblioteca real (datos/)
-npm run dev                     # para probarla en el navegador
+npm run dev                     # para probarla en el navegador (también la API, con D1 local)
 ```
+
+La build deja la app y el Worker en `.cloudflare/output/v1/workers/default/` (`assets/` y `bundle/`), no en `dist/`. En
+local, el secreto de Turnstile sale de `.dev.vars` (copia `.dev.vars.example`) y D1 se guarda en `.cloudflare/state/`.
 
 ## Siguiente paso
 
@@ -62,10 +72,21 @@ npm run dev                     # para probarla en el navegador
    está terminada. Lo que salga de ese uso, se corrige.
 2. ~~Investigar otras fuentes de datos~~: hecho; Wikidata y BNE ya completan los libros. Google Books, pendiente de clave.
 3. ~~Fase 2~~: **terminada el 23-12-2026** y en producción (el usuario compartió su resumen desde el móvil).
-4. **Siguiente: fase 3** (cuentas y sincronización entre dispositivos), ver [plan.md](plan.md).
+4. **Fase 3** (cuentas y sincronización): **construida en la rama `fase-3`**. Siguiente: desplegarla (ver abajo) y que el
+   usuario vincule su móvil con otro dispositivo.
 
-Para desplegar: push a `main` (Workers Builds construye y publica). A mano, `npm run deploy` con la sesión de
-`npx cf auth login`. En ambos casos, pregunta antes al usuario.
+Para desplegar: push a `main` (Workers Builds construye y publica). A mano, `npm run deploy` (`npm run build && cf deploy
+--prebuilt`) con la sesión de `npx cf auth login`. En ambos casos, pregunta antes al usuario.
+
+**Primer despliegue de la fase 3** (todo con permiso del usuario):
+1. Crear el widget de Turnstile para `incipit.jgalilea.workers.dev` (`cf turnstile widgets create`), poner su clave de sitio
+   en `src/sync/turnstile.ts` (es pública) y su secreto en el Worker (`cf workers secrets update TURNSTILE_SECRET --worker
+   incipit`).
+2. La base D1 `incipit`: la crea `cf deploy` si no existe (o se crea antes y se pone su id en `cloudflare.config.ts`). El
+   Worker crea las tablas solo.
+3. En Workers Builds, cambiar el comando de despliegue a `npx cf deploy --prebuilt` (el de ahora, `cf deploy ./dist`,
+   falla con un Worker que tiene código).
+4. Unir `fase-3` con `main` y subir.
 
 ## Cómo retomar
 
