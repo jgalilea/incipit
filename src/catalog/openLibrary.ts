@@ -30,6 +30,12 @@ export interface FetchOptions {
   text?: boolean
   /** Cabeceras extra (Wikidata pide un Accept concreto). */
   headers?: Record<string, string>
+  /**
+   * Tarea de fondo (completar la biblioteca, emparejar una importación): deja siempre un
+   * hueco libre por sitio para lo que pide el usuario (Buscar, la ficha previa) y, si el
+   * sitio pide calma (429), espera lo que diga antes de volver.
+   */
+  background?: boolean
 }
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -57,18 +63,48 @@ const HOSTS: Record<string, { name: string; max: number }> = {
 /**
  * Peticiones a la vez por sitio: con bibliotecas grandes, la cola, el
  * enriquecimiento y la precarga juntos encadenaban errores 429 de Open Library.
+ *
+ * Lo de fondo usa como mucho todos los huecos menos uno, y al quedar uno libre
+ * pasa antes lo que pide el usuario: si no, con la cola completando la biblioteca
+ * (dos a la vez contra Wikidata), las sagas de Buscar esperaban detrás (lo vio el
+ * usuario en el ordenador el 23-12-2026).
  */
 const running = new Map<string, number>()
-const waiting = new Map<string, (() => void)[]>()
-async function slot(host: string): Promise<() => void> {
+const waiting = new Map<string, { background: boolean; go: () => void }[]>()
+/** Hasta cuándo no se manda nada de fondo a un sitio (lo pidió con un 429). */
+const cooldown = new Map<string, number>()
+
+const limitFor = (host: string, background: boolean) => {
   const max = HOSTS[host]?.max ?? 2
-  if ((running.get(host) ?? 0) >= max) await new Promise<void>((r) => waiting.set(host, [...(waiting.get(host) ?? []), r]))
-  running.set(host, (running.get(host) ?? 0) + 1)
-  return () => {
-    running.set(host, (running.get(host) ?? 1) - 1)
-    const next = waiting.get(host)?.shift()
-    next?.()
+  return background ? Math.max(1, max - 1) : max
+}
+
+async function slot(host: string, background = false, signal?: AbortSignal): Promise<() => void> {
+  for (;;) {
+    const pause = background ? (cooldown.get(host) ?? 0) - Date.now() : 0
+    if (pause > 0) await sleep(pause, signal)
+    else if ((running.get(host) ?? 0) < limitFor(host, background)) break
+    else await new Promise<void>((go) => waiting.set(host, [...(waiting.get(host) ?? []), { background, go }]))
   }
+  running.set(host, (running.get(host) ?? 0) + 1)
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    running.set(host, (running.get(host) ?? 1) - 1)
+    // Primero lo que espera el usuario; si no hay, lo de fondo, por orden.
+    const list = waiting.get(host) ?? []
+    const i = list.findIndex((w) => !w.background)
+    const next = i >= 0 ? list.splice(i, 1)[0] : list.shift()
+    next?.go()
+  }
+}
+
+/** Para las pruebas: vacía las colas y las esperas por sitio. */
+export function resetSlots(): void {
+  running.clear()
+  waiting.clear()
+  cooldown.clear()
 }
 
 /** Dirección completa y comprobada: solo https y solo los sitios de la lista (nada armado con datos externos raros). */
@@ -129,7 +165,7 @@ async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {
     if (attempt) await sleep(wait || 1500 * attempt, opts.signal)
     wait = 0
     let res: Response
-    const release = await slot(host)
+    const release = await slot(host, opts.background, opts.signal)
     try {
       const timeout = AbortSignal.timeout(20_000)
       res = await fetch(url, {
@@ -154,6 +190,8 @@ async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {
         // Si el servidor dice cuánto esperar, se le hace caso (con un tope de 30 s).
         const after = Number(res.headers.get('Retry-After'))
         if (Number.isFinite(after) && after > 0) wait = Math.min(30, after) * 1000
+        // Un 429 es «demasiadas»: lo de fondo para un rato con ese sitio (lo del usuario sigue con sus reintentos).
+        if (res.status === 429) cooldown.set(host, Math.max(cooldown.get(host) ?? 0, Date.now() + (wait || 5000)))
         lastError = new CatalogError(`${site} respondió ${res.status}`, 'server')
         continue
       }

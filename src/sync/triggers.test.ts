@@ -342,3 +342,28 @@ describe('esperas tras un error', () => {
     expect(await movil.engine.local(Promise.resolve(7), 'prueba')).toBe(7)
   })
 })
+
+describe('aviso de lo recibido', () => {
+  it('avisa cuando llegan registros de otro dispositivo (para completar los libros que lleguen sin completar), y solo entonces', async () => {
+    const movil = await device('movil')
+    await movil.repo.addBook(book('Dune'), 'toRead', TODAY)
+    const key = await activate(movil)
+    const tableta = await device('tableta')
+    const heard = vi.fn()
+    tableta.state.setReceivedListener(heard)
+    await linkWithKey(tableta, key)
+    expect(heard).toHaveBeenCalledTimes(1)
+    // Nada nuevo: no avisa.
+    await sync(tableta)
+    expect(heard).toHaveBeenCalledTimes(1)
+    // Lo que sube ella misma tampoco cuenta.
+    await tableta.repo.addBook(book('Nada'), 'toRead', TODAY)
+    await sync(tableta)
+    expect(heard).toHaveBeenCalledTimes(1)
+    // Un cambio del móvil, sí.
+    await movil.repo.addBook(book('Otro'), 'toRead', TODAY)
+    await sync(movil)
+    await sync(tableta)
+    expect(heard).toHaveBeenCalledTimes(2)
+  })
+})

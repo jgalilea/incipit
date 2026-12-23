@@ -31,6 +31,12 @@ describe('¿hay que completar el libro?', () => {
     expect(needsEnrichment(book({ enrichedAt: ENRICH_FIX + 1 }))).toBe(false)
   })
 
+  it('un libro recién completado no vuelve a la cola (la fecha del arreglo no puede estar en el futuro)', () => {
+    // Con la fecha en el futuro, cada apertura de la app repasaba toda la biblioteca contra Wikidata.
+    expect(ENRICH_FIX).toBeLessThanOrEqual(Date.now())
+    expect(needsEnrichment(book({ enrichedAt: Date.now() }))).toBe(false)
+  })
+
   it('los completados antes del arreglo se repasan, pero solo si tienen obra', () => {
     expect(needsEnrichment(book({ enrichedAt: ENRICH_FIX - 1 }))).toBe(true)
     expect(needsEnrichment(book({ enrichedAt: ENRICH_FIX - 1, workId: undefined, isbn: '9788423342518' }))).toBe(false)

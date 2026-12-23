@@ -138,7 +138,7 @@ export function Search({ initial }: { initial?: string }) {
   const add = async (hit: SearchHit, status: Status, resolved: MatchResult | null, pinned: boolean) => {
     let book
     try {
-      book = await addFromSearch(hit, status, today(), resolved, { pinned })
+      book = await addFromSearch(hit, status, today(), resolved, { pinned, series: hitSeries[hit.workId] })
     } catch (e) {
       // Antes fallaba en silencio: el botón parecía no hacer nada.
       console.error(e)

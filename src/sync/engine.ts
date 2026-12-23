@@ -20,7 +20,17 @@ import { clocksOf, mergeRecords, META_FIELDS, sameRecord, stableJson, type Clock
 import { normalizeBooks } from './normalize'
 import { LIMITS, type RecordKind, type WireRecord } from './protocol'
 import { syncLog } from './log'
-import { getSyncStatus, loadSyncState, nextLimitReset, resetSyncState, saveSyncState, setSyncStatus, type SyncProgress, type SyncState } from './state'
+import {
+  getSyncStatus,
+  loadSyncState,
+  nextLimitReset,
+  notifyReceived,
+  resetSyncState,
+  saveSyncState,
+  setSyncStatus,
+  type SyncProgress,
+  type SyncState,
+} from './state'
 
 /** Un registro sincronizable tal como está en IndexedDB (con su marca de pendiente). */
 type Row = SyncRecord & { dirty?: 0 | 1 }
@@ -343,6 +353,7 @@ async function run(force: boolean): Promise<void> {
     retryAt = 0
     state = await local(saveSyncState({ lastSync: Date.now() }), 'guardar la hora')
     syncLog(`sincronización: hecha (${sentCount} subidos, ${received} recibidos)`)
+    if (received) notifyReceived()
     setSyncStatus(skip.size ? { phase: 'error', error: 'tooLarge', skipped: skip.size, lastSync: state.lastSync } : { phase: 'idle', lastSync: state.lastSync })
   } catch (e) {
     if (!stale()) await handleError(e, state?.lastSync)

@@ -60,15 +60,19 @@ async function run(): Promise<void> {
 
 export async function processBook(book: Book): Promise<void> {
   try {
-    const out = await matchBook({
-      title: book.title,
-      author: book.authors[0] ?? '',
-      isbn: book.isbn,
-      originalYear: book.originalYear,
-      seriesIndex: book.seriesIndex,
-      workId: book.workId,
-      language: book.language,
-    })
+    const out = await matchBook(
+      {
+        title: book.title,
+        author: book.authors[0] ?? '',
+        isbn: book.isbn,
+        originalYear: book.originalYear,
+        seriesIndex: book.seriesIndex,
+        workId: book.workId,
+        language: book.language,
+      },
+      // De fondo: una importación grande no deja a Buscar sin sitio (src/catalog/openLibrary.ts).
+      { background: true },
+    )
     if (out.found) {
       await applyMatch(book.id, out)
     } else {

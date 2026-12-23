@@ -9,6 +9,7 @@ import { useRoute, type Route } from './router'
 import { Library } from './screens/library/Library'
 import { db } from './db/db'
 import { needsEnrichment } from './catalog/enrichState'
+import { setReceivedListener } from './sync/state'
 import { t } from './strings'
 import { TabBar } from './ui/TabBar'
 import { ToastProvider } from './ui/Toast'
@@ -64,12 +65,28 @@ async function resumeMatching() {
   if (await db.books.where('match.state').equals('pending').count()) {
     const { startMatchQueue } = await import('./import/queue')
     void startMatchQueue()
-  } else if ((await db.books.where('deleted').equals(0).filter(needsEnrichment).count()) > 0) {
-    // Libros sin completar con Wikidata y la BNE (los que ya había, si falló la red o si hay que repasarlos).
+  } else await resumeEnrichment()
+}
+
+/** Libros sin completar con Wikidata y la BNE (los que ya había, si falló la red o si hay que repasarlos). */
+async function resumeEnrichment() {
+  if ((await db.books.where('deleted').equals(0).filter(needsEnrichment).count()) > 0) {
     const { startEnrichment } = await import('./catalog/enrichQueue')
     void startEnrichment()
   }
 }
+
+/**
+ * Libros que llegan de otro dispositivo sin completar (allí falló, o se sincronizaron antes de
+ * terminar): se completan aquí, pero al cabo de un minuto, porque lo normal es que el otro
+ * lo termine y llegue en la siguiente sincronización (pasó el 23-12-2026: añadido en el
+ * ordenador sin saga, el móvil tampoco la tenía hasta reiniciar la app).
+ */
+let enrichLater: ReturnType<typeof setTimeout> | undefined
+setReceivedListener(() => {
+  clearTimeout(enrichLater)
+  enrichLater = setTimeout(() => void resumeEnrichment().catch(() => undefined), 60_000)
+})
 
 const TITLES: Partial<Record<Route['name'], string>> = {
   search: 'Buscar',

@@ -96,6 +96,19 @@ export function setSyncStatus(next: SyncStatus): void {
   for (const fn of listeners) fn()
 }
 
+/**
+ * Aviso de que llegaron registros de otro dispositivo (la app completa después
+ * los libros que lleguen sin completar). Aquí y no en el motor, para que quien
+ * escucha no tenga que cargarlo.
+ */
+let receivedListener: (() => void) | null = null
+export function setReceivedListener(fn: (() => void) | null): void {
+  receivedListener = fn
+}
+export function notifyReceived(): void {
+  receivedListener?.()
+}
+
 export function subscribeSyncStatus(fn: () => void): () => void {
   listeners.add(fn)
   return () => listeners.delete(fn)

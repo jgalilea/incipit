@@ -79,8 +79,16 @@ export async function addFromSearch(
   status: Status,
   today: IsoDate,
   resolved?: MatchResult | null,
-  /** La edición la eligió el usuario en la ficha previa: queda fijada, como al cambiarla en la ficha. */
-  opts: { pinned?: boolean } = {},
+  opts: {
+    /** La edición la eligió el usuario en la ficha previa: queda fijada, como al cambiarla en la ficha. */
+    pinned?: boolean
+    /**
+     * La saga que ya enseñaba la lista de resultados (de Wikidata): se guarda al momento, así la
+     * ficha la tiene aunque completar el libro tarde o falle (lo vio el usuario el 23-12-2026: la
+     * lista decía la saga y la ficha no). Completarlo después la confirma o la mejora.
+     */
+    series?: { name: string; index?: string }
+  } = {},
 ): Promise<Book> {
   // Comprobar y dar de alta en la misma transacción: un doble toque no crea dos libros.
   const { book, existed } = await db.transaction('rw', db.books, db.readings, async () => {
@@ -95,6 +103,7 @@ export async function addFromSearch(
         originalYear: hit.year,
         workId: hit.workId,
         source: 'search',
+        ...(opts.series ? { series: opts.series.name, seriesIndex: opts.series.index, seriesSource: 'wikidata' as const } : {}),
       },
       status,
       today,

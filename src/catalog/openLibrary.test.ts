@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/db'
-import { CatalogError, catalogUrl, getAuthor, getEditions, getWork, olJson, trimHttpCache } from './openLibrary'
+import { CatalogError, catalogUrl, getAuthor, getEditions, getWork, olJson, resetSlots, trimHttpCache } from './openLibrary'
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
@@ -89,5 +89,70 @@ describe('acceso a los catálogos', () => {
     ])
     expect(await trimHttpCache()).toBe(1)
     expect((await db.http.toArray()).map((h) => h.url)).toEqual(['https://openlibrary.org/nuevo'])
+  })
+})
+
+describe('huecos por sitio: lo de fondo deja sitio a lo que pide el usuario', () => {
+  const WD = (n: number) => `https://query.wikidata.org/sparql?format=json&query=${n}`
+
+  /** Un Wikidata simulado que responde cuando se le diga (cada petición, la suya). */
+  function slowWikidata() {
+    const pending: { url: string; done: (r: Response) => void }[] = []
+    vi.stubGlobal('fetch', (url: string) => new Promise<Response>((done) => pending.push({ url, done })))
+    const answer = async (i = 0) => {
+      await vi.waitFor(() => expect(pending.length).toBeGreaterThan(i))
+      const [p] = pending.splice(i, 1)
+      p!.done(Response.json({ ok: p!.url }))
+    }
+    return { pending, answer }
+  }
+
+  it('con la cola usando Wikidata, una búsqueda entra sin esperar a que acabe', async () => {
+    resetSlots()
+    const wd = slowWikidata()
+    // La cola de fondo pide 6 cosas a la vez: solo 1 va a la vez (Wikidata admite 2 y uno queda libre).
+    const background = Array.from({ length: 6 }, (_, i) => olJson(WD(i), { background: true }))
+    await vi.waitFor(() => expect(wd.pending).toHaveLength(1))
+    // Buscar entra ya, por el hueco libre.
+    const search = olJson<{ ok: string }>(WD(100))
+    await vi.waitFor(() => expect(wd.pending).toHaveLength(2))
+    expect(wd.pending[1]!.url).toBe(WD(100))
+    await wd.answer(1)
+    expect((await search)!.ok).toBe(WD(100))
+    // Y si llega otra de Buscar con los dos huecos ocupados, pasa antes que las de fondo que esperan.
+    const s2 = olJson<{ ok: string }>(WD(101))
+    const s3 = olJson<{ ok: string }>(WD(102))
+    await vi.waitFor(() => expect(wd.pending.map((p) => p.url)).toEqual([WD(0), WD(101)]))
+    await wd.answer(0) // acaba una de fondo: el hueco es para la otra de Buscar
+    await vi.waitFor(() => expect(wd.pending.map((p) => p.url)).toEqual([WD(101), WD(102)]))
+    await wd.answer(0)
+    await wd.answer(0)
+    await Promise.all([s2, s3])
+    // Lo de fondo sigue después, de uno en uno.
+    for (let i = 0; i < 5; i++) await wd.answer(0)
+    await Promise.all(background)
+  })
+
+  it('tras un 429, lo de fondo para con ese sitio lo que pida (Retry-After); lo del usuario no', async () => {
+    resetSlots()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    let calls = 0
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls++
+      if (url === WD(1)) return new Response('', { status: 429, headers: { 'Retry-After': '20' } })
+      return Response.json({ ok: url })
+    })
+    const first = olJson(WD(1), { retries: 0 }).catch((e: unknown) => e)
+    expect(await first).toBeInstanceOf(CatalogError)
+    // Lo de fondo espera los 20 s.
+    const bg = olJson(WD(2), { background: true })
+    await vi.advanceTimersByTimeAsync(19_000)
+    expect(calls).toBe(1)
+    // Lo del usuario, no.
+    expect(await olJson(WD(3))).toEqual({ ok: WD(3) })
+    expect(calls).toBe(2)
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(await bg).toEqual({ ok: WD(2) })
+    expect(calls).toBe(3)
   })
 })

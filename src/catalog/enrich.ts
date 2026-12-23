@@ -82,7 +82,8 @@ export async function enrichBook(bookId: string, opts: FetchOptions = {}): Promi
   const { patch, wd, failed } = await enrichment(book, opts)
   if (wd && book.workId) {
     const work =
-      (await db.works.get(book.workId)) ?? (await getWork(book.workId, { persist: true }).then((w) => (w ? toWork(w, book.authors) : null)))
+      (await db.works.get(book.workId)) ??
+      (await getWork(book.workId, { persist: true, ...opts }).then((w) => (w ? toWork(w, book.authors) : null)))
     if (work) await db.works.put({ ...work, wikidataId: wd.item, titleEs: wd.titleEs, wikipediaEs: wd.wikipediaEs })
   }
   return db.transaction('rw', db.books, async () => {

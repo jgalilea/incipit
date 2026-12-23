@@ -27,7 +27,8 @@ async function run(): Promise<void> {
     queue.forEach((b) => tried.add(b.id))
     const work = async () => {
       for (let b = queue.shift(); b && navigator.onLine; b = queue.shift()) {
-        await enrichBook(b.id).catch(() => undefined)
+        // De fondo: deja sitio a Buscar y a la ficha previa (src/catalog/openLibrary.ts).
+        await enrichBook(b.id, { background: true }).catch(() => undefined)
         await new Promise((r) => setTimeout(r, 250))
       }
     }
