@@ -209,4 +209,6 @@ hacer zoom.
 ## Pendiente de decidir o de recibir del usuario
 
 - Escáner de ISBN (fase 4).
-- **No se ha subido nada a GitHub.** La rama `v2` y la etiqueta `v1.0.0` son locales. Preguntar antes de hacer push.
+- Subir y desplegar: siempre preguntando antes (un push a `main` es producción; Workers Builds sigue sin conectar,
+  así que se despliega a mano con `npm run deploy`).
+- Cierre de la fase 1: que el usuario confirme que usa a diario la app instalada con su biblioteca real.
