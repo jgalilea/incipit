@@ -29,6 +29,7 @@ export function HitPreview({
   onEdition,
   onSeries,
   knownSeries,
+  onClose,
 }: {
   hit: SearchHit
   /** Si ya se añadió desde aquí: el detalle sigue abierto con la confirmación. */
@@ -43,6 +44,8 @@ export function HitPreview({
   onSeries?: (s: WikidataSeries) => void
   /** La saga que ya encontró la lista (si la ficha previa no la encuentra por su cuenta). */
   knownSeries?: WikidataSeries
+  /** Cerrar el detalle (además de volver a tocar el resultado). */
+  onClose: () => void
 }) {
   const [work, setWork] = useState<OLWork | null | undefined>(undefined)
   const addRef = useRef<HTMLDivElement>(null)
@@ -101,6 +104,8 @@ export function HitPreview({
 
   return (
     <div className="hit-preview">
+      {/* Pegada a la raya de arriba: es del detalle, no del autor. */}
+      <CloseButton className="hit-preview-close" label={t.closeLabels.detail} onClick={onClose} />
       <div className="hit-preview-head">
         <Cover
           book={{ title: edition?.title ?? hit.title, authors: hit.authors, coverId: edition?.coverId ?? hit.coverId }}
