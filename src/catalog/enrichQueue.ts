@@ -5,20 +5,11 @@
  */
 import { db } from '../db/db'
 import { enrichBook } from './enrich'
+import { needsEnrichment } from './enrichState'
 
 let running: Promise<void> | null = null
 
-/**
- * Hasta el 22-12-2026 no se leían los nombres «multilingües» de Wikidata y
- * sagas como «Harry Potter» se quedaban sin nombre: los libros completados
- * antes, sin saga, se repasan una vez.
- */
-export const MUL_FIX = Date.UTC(2026, 11, 22, 20)
-
-const pending = async () =>
-  (await db.books.where('deleted').equals(0).toArray()).filter(
-    (b) => (!b.enrichedAt || (b.enrichedAt < MUL_FIX && !b.series && b.workId)) && (b.workId || b.isbn) && b.match?.state !== 'pending',
-  )
+const pending = async () => (await db.books.where('deleted').equals(0).toArray()).filter(needsEnrichment)
 
 export function startEnrichment(): Promise<void> {
   running ??= run().finally(() => {

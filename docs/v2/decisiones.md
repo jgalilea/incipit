@@ -85,6 +85,10 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   por enlace directo y, para los que falten, por título y autor (dos consultas a Wikidata en total). **Si se busca una
   saga, se completa** con los tomos que Open Library no devuelve (su ficha no lleva el nombre de la saga, como «El ritmo
   de la guerra»): la lista de tomos sale de Wikidata, con su título en español y sin repetir números que ya estén.
+- **País de cada autor en el resumen** (23-12-2026, el usuario eligió «donde nació»): **uno por autor**, el país en
+  el que está hoy su lugar de nacimiento (Asimov → Rusia, Tolkien → Sudáfrica); si Wikidata no lo tiene, su
+  nacionalidad actual. Nunca estados desaparecidos. Antes se sumaban todas las nacionalidades: con la biblioteca real
+  salían 20 «países» (un autor irlandés aportaba cinco); ahora, 13. Los libros ya completados se repasan una vez.
 - **Elegir la edición en Buscar antes de añadir** (23-12-2026): «Cambiar edición» en el detalle del resultado, con la
   misma lista que en la ficha. La cabecera y los datos pasan a ser los de la elegida, se puede volver a la automática y,
   al añadir, se guarda fijada (como al cambiarla en la ficha).

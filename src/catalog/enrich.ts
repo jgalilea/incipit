@@ -60,7 +60,8 @@ export async function enrichment(
   }
 
   if (wd) {
-    if (wd.countries.length) patch.countries = wd.countries
+    // Siempre se sustituyen (aunque vengan vacíos): los antiguos podían estar mal (ver enrichState.ts).
+    patch.countries = wd.countries
     // La saga que escribió el usuario no se toca. La de Wikidata manda si está en
     // español; si solo está en inglés, se queda la de Goodreads si la había.
     if (wd.series && book.seriesSource !== 'manual' && (wd.series.spanish || !book.series)) {

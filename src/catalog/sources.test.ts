@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bneTitleFits, parseMarc } from './bne'
-import { parseDetails, pickSeries } from './wikidata'
+import { authorCountries, parseDetails, pickSeries } from './wikidata'
 
 const marc = (fields: string) =>
   `<?xml version="1.0"?><searchRetrieveResponse><records><record><recordData><record xmlns="http://www.loc.gov/MARC21/slim">${fields}</record></recordData></record></records></searchRetrieveResponse>`
@@ -56,7 +56,8 @@ describe('Wikidata', () => {
         ses: v('Nacidos de la bruma'),
         n: v('1'),
         wiki: v('https://es.wikipedia.org/wiki/El_imperio_final'),
-        country: v('Estados Unidos'),
+        a: v('http://www.wikidata.org/entity/Q1'),
+        born: v('Estados Unidos'),
       },
       {
         w: v('http://www.wikidata.org/entity/Q2778373'),
@@ -64,7 +65,8 @@ describe('Wikidata', () => {
         s: v('http://www.wikidata.org/entity/Q18535364'),
         sen: v('Cosmere'),
         n: v('1'),
-        country: v('Estados Unidos'),
+        a: v('http://www.wikidata.org/entity/Q1'),
+        citizen: v('Estados Unidos'),
       },
     ])
     expect(info).toEqual({
@@ -83,5 +85,26 @@ describe('Wikidata', () => {
       { w: v('http://www.wikidata.org/entity/Q43361'), s: v('http://www.wikidata.org/entity/Q8337'), smul: v('Harry Potter'), n: v('1') },
     ])
     expect(info?.series).toEqual({ item: 'Q8337', name: 'Harry Potter', spanish: true, index: '1' })
+  })
+})
+
+describe('países de los autores', () => {
+  const v = (value: string) => ({ value })
+  const a = (id: string) => v(`http://www.wikidata.org/entity/${id}`)
+  it('uno por autor: donde nació, no todas sus nacionalidades (un irlandés sumaba cinco)', () => {
+    const joyce = ['Irlanda', 'Reino Unido', 'Francia'].map((c) => ({ a: a('Q6882'), born: v('Irlanda'), citizen: v(c) }))
+    expect(authorCountries(joyce)).toEqual(['Irlanda'])
+  })
+  it('sin lugar de nacimiento, su nacionalidad; con dos autores, dos países', () => {
+    const rows = [{ a: a('Q1'), citizen: v('Reino Unido') }, { a: a('Q2'), born: v('Rusia'), citizen: v('Estados Unidos') }, { a: a('Q3') }]
+    expect(authorCountries(rows)).toEqual(['Reino Unido', 'Rusia'])
+  })
+  it('dos autores del mismo país cuentan uno', () => {
+    expect(
+      authorCountries([
+        { a: a('Q1'), born: v('España') },
+        { a: a('Q2'), born: v('España') },
+      ]),
+    ).toEqual(['España'])
   })
 })

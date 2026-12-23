@@ -72,25 +72,48 @@ function seriesName(r: Binding): { name: string; spanish: boolean } | null {
   return name ? { name, spanish: !!(r.ses ?? r.smul) } : null
 }
 
-const DETAILS = (values: string) => `SELECT ?w ?es ?s ?ses ?smul ?sen ?n ?wiki ?country WHERE {
+/**
+ * El país de cada autor (para el resumen): **uno por autor**, el país en el que está hoy su
+ * lugar de nacimiento (Asimov → Rusia); si no consta, su nacionalidad. Nunca estados
+ * desaparecidos (P576): antes se sumaban todas las nacionalidades, y un autor irlandés daba
+ * cinco «países» (Estado Libre Irlandés, Reino Unido de Gran Bretaña e Irlanda…).
+ */
+const DETAILS = (values: string) => `SELECT ?w ?es ?s ?ses ?smul ?sen ?n ?wiki ?a ?born ?citizen WHERE {
   VALUES ?w { ${values} }
   OPTIONAL { ?w rdfs:label ?es FILTER(lang(?es) = "es") }
   OPTIONAL { ?w p:P179 ?st . ?st ps:P179 ?s . OPTIONAL { ?st pq:P1545 ?n }
              ${SERIES_LABELS} }
   OPTIONAL { ?wiki schema:about ?w ; schema:isPartOf <https://es.wikipedia.org/> }
-  OPTIONAL { ?w wdt:P50 ?a . ?a wdt:P27 ?c . ?c rdfs:label ?country FILTER(lang(?country) = "es") }
+  OPTIONAL { ?w wdt:P50 ?a .
+    OPTIONAL { ?a wdt:P19 ?place . ?place wdt:P17 ?bc . FILTER NOT EXISTS { ?bc wdt:P576 [] }
+               ?bc rdfs:label ?born FILTER(lang(?born) = "es") }
+    OPTIONAL { ?a wdt:P27 ?cc . FILTER NOT EXISTS { ?cc wdt:P576 [] }
+               ?cc rdfs:label ?citizen FILTER(lang(?citizen) = "es") } }
 }`
+
+/** Un país por autor: donde nació (país actual) o, si no consta, su nacionalidad actual. */
+export function authorCountries(rows: Binding[]): string[] {
+  const byAuthor = new Map<string, { born: Set<string>; citizen: Set<string> }>()
+  for (const r of rows) {
+    const a = r.a?.value
+    if (!a) continue
+    const e = byAuthor.get(a) ?? { born: new Set<string>(), citizen: new Set<string>() }
+    if (r.born) e.born.add(r.born.value)
+    if (r.citizen) e.citizen.add(r.citizen.value)
+    byAuthor.set(a, e)
+  }
+  const pick = (set: Set<string>) => [...set].sort((x, y) => x.localeCompare(y, 'es'))[0]
+  return [...new Set([...byAuthor.values()].map((e) => pick(e.born) ?? pick(e.citizen)).filter((c): c is string => !!c))]
+}
 
 export function parseDetails(rows: Binding[]): WikidataInfo | null {
   if (!rows.length) return null
   const series = new Map<string, WikidataSeries>()
-  const countries = new Set<string>()
   let titleEs: string | undefined
   let wiki: string | undefined
   for (const r of rows) {
     titleEs ??= r.es?.value
     wiki ??= r.wiki?.value
-    if (r.country) countries.add(r.country.value)
     const s = qid(r.s?.value)
     const label = seriesName(r)
     if (s && label && !series.has(s)) series.set(s, { item: s, ...label, index: r.n?.value })
@@ -99,7 +122,7 @@ export function parseDetails(rows: Binding[]): WikidataInfo | null {
     item: qid(rows[0]!.w?.value)!,
     titleEs,
     series: pickSeries([...series.values()]),
-    countries: [...countries],
+    countries: authorCountries(rows),
     wikipediaEs: wiki ? decodeURIComponent(wiki.split('/wiki/')[1] ?? '').replace(/_/g, ' ') : undefined,
   }
 }

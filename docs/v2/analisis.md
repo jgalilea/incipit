@@ -209,6 +209,11 @@ por el autor (Open Library guarda a menudo su id de Wikidata) y el título.
 | …con el nombre de la saga en español | 95 («Crónica del asesino de reyes», «El legado», «Leyendas de los Otori»); **99** contando la etiqueta multilingüe (ver abajo) |
 | Varias sagas a la vez (saga y universo, como Cosmere) | 9: hay que quedarse con la más concreta |
 
+**Corrección del 23-12-2026 (países):** «país del autor» salía de todas sus nacionalidades (P27), con estados
+desaparecidos: 20 países con esta biblioteca, cinco de ellos de un solo autor irlandés. Ahora es uno por autor, el país
+actual de su lugar de nacimiento (P19 → P17, sin P576) o, si falta, su nacionalidad actual: **13 países** para 69
+autores (1 sin país).
+
 **Corrección del 22-12-2026:** desde 2025 Wikidata guarda muchos nombres una sola vez como etiqueta «multilingüe»
 (`mul`) en vez de repetirlos en cada idioma. La saga «Harry Potter» solo tiene esa, y la app la descartaba (pedía `es` y
 `en`): en Buscar no salía ninguna saga de Harry Potter. Ahora se usa español, multilingüe e inglés, por ese orden. Con

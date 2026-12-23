@@ -369,7 +369,7 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
     if (values) {
       const d = Object.values(WIKIDATA).find((x) => x.item === values[1])
       if (!d) return json(route, { results: { bindings: [] } })
-      const row: Record<string, { value: string }> = { w: ent(d.item), country: { value: d.country } }
+      const row: Record<string, { value: string }> = { w: ent(d.item), a: ent(`A${d.item}`), born: { value: d.country } }
       if (d.es) row.es = { value: d.es }
       if (d.wiki) row.wiki = { value: `https://es.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g, '_'))}` }
       if (d.series)
