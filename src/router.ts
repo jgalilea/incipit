@@ -84,9 +84,38 @@ if (typeof window !== 'undefined') {
   window.addEventListener('popstate', () =>
     backTransition(() => {
       emit()
-      window.scrollTo(0, typeof history.state?.scrollY === 'number' ? (history.state.scrollY as number) : 0)
+      restoreScroll(typeof history.state?.scrollY === 'number' ? (history.state.scrollY as number) : 0)
     }),
   )
+}
+
+/**
+ * Vuelve a la posición guardada. Si la pantalla aún no es tan alta (los datos
+ * de IndexedDB llegan un instante después: con una lista larga, el navegador
+ * recortaba la posición y «atrás» no volvía al libro), se reintenta cada vez
+ * que crece, durante 1,5 s como mucho y solo si el usuario no se ha movido.
+ */
+function restoreScroll(y: number): void {
+  window.scrollTo(0, y)
+  if (y === 0 || Math.abs(window.scrollY - y) < 2) return
+  let stop = false
+  const cancel = () => {
+    stop = true
+    ro.disconnect()
+    window.removeEventListener('wheel', cancel)
+    window.removeEventListener('touchstart', cancel)
+    window.removeEventListener('keydown', cancel)
+  }
+  const ro = new ResizeObserver(() => {
+    if (stop) return
+    window.scrollTo(0, y)
+    if (Math.abs(window.scrollY - y) < 2) cancel()
+  })
+  ro.observe(document.body)
+  window.addEventListener('wheel', cancel, { passive: true })
+  window.addEventListener('touchstart', cancel, { passive: true })
+  window.addEventListener('keydown', cancel)
+  setTimeout(cancel, 1500)
 }
 
 /** Profundidad de la navegación dentro de la app, guardada en cada entrada del historial. */

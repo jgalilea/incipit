@@ -7,6 +7,7 @@ import { back } from '../../router'
 import { STATUS_PLURAL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
 import { Icon } from '../../ui/Icon'
+import { useIncremental } from '../../ui/useIncremental'
 import { ratingText } from '../../lib/rating'
 import { SortControl, type SortOption } from '../../ui/SortControl'
 import { Link } from '../../ui/TabBar'
@@ -84,6 +85,13 @@ function ShelfMeta({ book: b }: { book: Book }) {
   )
 }
 
+interface ShelfState {
+  filter: string
+  sort: Sort
+  reversed: boolean
+}
+const shelfState = new Map<Status, ShelfState>()
+
 type ShelfView = 'list' | 'grid'
 const VIEW_KEY = 'incipit.shelfView'
 
@@ -102,9 +110,20 @@ function useShelfView(): [ShelfView, (v: ShelfView) => void] {
 export function Shelf({ status }: { status: Status }) {
   const books = useBooks()
   const readings = useReadingsByBook()
-  const [filter, setFilter] = useState('')
-  const [sort, setSort] = useState<Sort>('added')
-  const [reversed, setReversed] = useState(false)
+  // Filtro y orden de cada estante, recordados mientras la app esté abierta: al volver de una ficha siguen igual.
+  const saved = shelfState.get(status)
+  const [filter, setFilterRaw] = useState(saved?.filter ?? '')
+  const [sort, setSortRaw] = useState<Sort>(saved?.sort ?? 'added')
+  const [reversed, setReversedRaw] = useState(saved?.reversed ?? false)
+  const setFilter = (v: string) => {
+    setFilterRaw(v)
+    shelfState.set(status, { filter: v, sort, reversed })
+  }
+  const setOrder = (v: Sort, r: boolean) => {
+    setSortRaw(v)
+    setReversedRaw(r)
+    shelfState.set(status, { filter, sort: v, reversed: r })
+  }
   const [view, setView] = useShelfView()
 
   const list = useMemo(() => {
@@ -116,6 +135,9 @@ export function Shelf({ status }: { status: Status }) {
   }, [books, readings, status, filter, sort, reversed])
 
   const total = books?.filter((b) => b.status === status).length ?? 0
+  // Las listas largas se pintan por tandas (vuelven al principio al cambiar el filtro, el orden o la vista).
+  const { count, sentinel, more } = useIncremental(list.length, `${status}|${filter}|${sort}|${reversed}|${view}`)
+  const visible = list.slice(0, count)
 
   return (
     <main className="screen">
@@ -135,13 +157,7 @@ export function Shelf({ status }: { status: Status }) {
           aria-label={t.shelf.filter}
         />
         <div className="shelf-sortbar">
-          <SortControl
-            label={t.shelf.sort}
-            value={sort}
-            reversed={reversed}
-            onChange={(v, r) => (setSort(v), setReversed(r))}
-            options={SHELF_SORTS}
-          />
+          <SortControl label={t.shelf.sort} value={sort} reversed={reversed} onChange={setOrder} options={SHELF_SORTS} />
           {/* Lista o cuadrícula (solo portadas, con la nota en una esquina). */}
           <button
             type="button"
@@ -157,7 +173,7 @@ export function Shelf({ status }: { status: Status }) {
       {books && list.length === 0 && <p className="empty">{total ? t.shelf.noMatches : t.shelf.empty}</p>}
       {view === 'grid' ? (
         <ul className="cover-grid shelf-grid">
-          {list.map((b) => (
+          {visible.map((b) => (
             <li key={b.id}>
               <Link to={{ name: 'book', id: b.id }} aria-label={b.rating > 0 ? `${b.title}, ${ratingText(b.rating)}` : b.title}>
                 <Cover book={b} />
@@ -169,10 +185,11 @@ export function Shelf({ status }: { status: Status }) {
               </Link>
             </li>
           ))}
+          {more && <li ref={sentinel} className="list-sentinel" aria-hidden="true" />}
         </ul>
       ) : (
         <ul className="book-list">
-          {list.map((b) => (
+          {visible.map((b) => (
             <li key={b.id}>
               <Link to={{ name: 'book', id: b.id }} className="book-item">
                 <Cover book={b} className="book-item-cover" />
@@ -189,6 +206,7 @@ export function Shelf({ status }: { status: Status }) {
               </Link>
             </li>
           ))}
+          {more && <li ref={sentinel} className="list-sentinel" aria-hidden="true" />}
         </ul>
       )}
     </main>
