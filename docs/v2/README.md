@@ -31,7 +31,7 @@ Material de apoyo:
 - La 2.0 se escribió de cero en `src/` y se portó lo útil de la v1.
 - **Fase 2 (resumen anual): terminada** y en producción.
 - **Fase 3 (cuentas y sincronización): construida, probada y desplegada a mano desde la rama `fase-3`** el 23-12-2026
-  (versión `a09dfb41`; con los arreglos de la primera prueba en el móvil, `ab9cb669`; con los de varias pestañas, `2e74fdfa`; con lotes de 100 KB, `b7d35159`; con borrar los datos y los límites, `87f26aaa`; con los cambios sin recargar y el arreglo de escritorio, `13e82dcd`; con las pruebas completas y los arreglos de la revisión, `f35fbb75`; con las sagas en el ordenador y los autores romanizados, `b6d28c6b`), con permiso del usuario: widget de Turnstile, su secreto y la base D1 `incipit` (jurisdicción UE)
+  (versión `a09dfb41`; con los arreglos de la primera prueba en el móvil, `ab9cb669`; con los de varias pestañas, `2e74fdfa`; con lotes de 100 KB, `b7d35159`; con borrar los datos y los límites, `87f26aaa`; con los cambios sin recargar y el arreglo de escritorio, `13e82dcd`; con las pruebas completas y los arreglos de la revisión, `f35fbb75`; con las sagas en el ordenador y los autores romanizados, `b6d28c6b`; con Wikidata identificada y avisos, `adc8b8d7`; con el plan B de Wikidata, `c490924c`), con permiso del usuario: widget de Turnstile, su secreto y la base D1 `incipit` (jurisdicción UE)
   creados. **`main` todavía no la tiene:** no subas nada a `main` hasta unir la rama (Workers Builds desplegaría la versión
   anterior). Falta que el usuario vincule su móvil con otro dispositivo, unir la rama con `main` y cambiar el comando de
   Workers Builds. Diseño en [sincronizacion.md](sincronizacion.md).
