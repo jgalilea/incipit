@@ -203,13 +203,22 @@ let pendingChange = false
 let lastStart = 0
 
 /**
- * Hasta cuándo no se reintenta solo tras un error: el límite diario (hasta las
- * 00:00 UTC), sin espacio (hasta abrir otra vez la app), demasiadas peticiones o
- * la espera tras un fallo. Lo respetan los avisos automáticos (volver a la app,
- * el intervalo, un cambio local); «Sincronizar ahora» y abrir la app, no.
+ * Tras chocar con un límite del servidor, hasta cuándo no se reintenta solo: el
+ * límite diario (hasta las 00:00 UTC), sin espacio (hasta abrir otra vez la app)
+ * o demasiadas peticiones (un minuto). Lo respetan todos los avisos automáticos
+ * (volver a la app, el intervalo, un cambio local); «Sincronizar ahora» y abrir
+ * la app, no.
  */
 let holdUntil = 0
 const held = () => Date.now() < holdUntil
+/**
+ * Tras un fallo pasajero (sin red, el servidor falla), cuándo toca el reintento.
+ * Solo lo respeta el intervalo: volver a la app, un cambio local o recuperar la
+ * conexión sí prueban antes. Es el caso de siempre: el móvil, dormido, falló al
+ * sincronizar, y al volver a la app tiene que mirar (pedido por el usuario el
+ * 23-12-2026: «lo normal es hacer cambios en uno y visitar el otro al rato»).
+ */
+let retryAt = 0
 
 function start(force: boolean): Promise<void> {
   lastStart = Date.now()
@@ -294,6 +303,7 @@ async function run(force: boolean): Promise<void> {
     if (stale()) return
     failures = 0
     holdUntil = 0
+    retryAt = 0
     state = await local(saveSyncState({ lastSync: Date.now() }), 'guardar la hora')
     syncLog(`sincronización: hecha (${sentCount} subidos, ${received} recibidos)`)
     setSyncStatus(skip.size ? { phase: 'error', error: 'tooLarge', lastSync: state.lastSync } : { phase: 'idle', lastSync: state.lastSync })
@@ -320,17 +330,16 @@ async function handleError(e: unknown, lastSync?: number): Promise<void> {
     holdUntil = Infinity
     return
   }
-  let wait: number
-  // Límite diario del plan gratuito: hasta que se reinicie (00:00 UTC), con unos minutos al azar
-  // para que no vuelvan todos los dispositivos a la vez.
-  if (code === 'dailyLimit') wait = nextLimitReset() - Date.now() + 60_000 + Math.random() * 240_000
-  // Nuestro límite de peticiones por minuto.
-  else if (code === 'tooMany') wait = 60_000
-  else {
-    wait = BACKOFF[Math.min(failures, BACKOFF.length - 1)]!
-    failures++
+  if (code === 'dailyLimit' || code === 'tooMany') {
+    // Límite diario del plan gratuito: hasta que se reinicie (00:00 UTC), con unos minutos al azar
+    // para que no vuelvan todos los dispositivos a la vez. Nuestro límite por minuto: un minuto.
+    const wait = code === 'dailyLimit' ? nextLimitReset() - Date.now() + 60_000 + Math.random() * 240_000 : 60_000
+    holdUntil = Date.now() + wait
+    return scheduleSync(wait)
   }
-  holdUntil = Date.now() + wait
+  const wait = BACKOFF[Math.min(failures, BACKOFF.length - 1)]!
+  failures++
+  retryAt = Date.now() + wait
   scheduleSync(wait)
 }
 
@@ -356,6 +365,7 @@ export async function startLinked(patch: { key?: string; keyId?: string } = {}):
   clearTimeout(timer)
   syncLog('vincular: empieza')
   holdUntil = 0
+  retryAt = 0
   await local(resetSyncState({ linked: true, cursor: 0, linkedAt: Date.now(), ...patch }), 'guardar la vinculación')
   await local(markAllDirty(), 'marcar la biblioteca para subirla')
   failures = 0
@@ -368,6 +378,7 @@ export async function stopLinked(erase = false): Promise<void> {
   clearTimeout(timer)
   syncLog(`desvincular: guardar en local${erase ? ' y borrar los libros' : ''}`)
   holdUntil = 0
+  retryAt = 0
   await local(resetSyncState(), 'guardar la desvinculación')
   if (erase) await local(db.transaction('rw', db.books, db.readings, async () => Promise.all([db.books.clear(), db.readings.clear()])), 'borrar los libros')
   setSyncStatus({ phase: 'off' })
@@ -411,12 +422,10 @@ export async function initSync(): Promise<void> {
     if (e.persisted) onReturn()
   })
   addEventListener('online', () => {
-    // Sin conexión, la espera era por la red: al volver la conexión ya no tiene sentido.
-    if (getSyncStatus().phase === 'offline') holdUntil = 0
     if (!held()) void syncIfLinked()
   })
   setInterval(() => {
-    if (document.visibilityState !== 'visible' || held()) return
+    if (document.visibilityState !== 'visible' || held() || Date.now() < retryAt) return
     const every = document.hasFocus() ? FOCUSED_INTERVAL : VISIBLE_INTERVAL
     if (Date.now() - lastStart >= every) void syncIfLinked()
   }, 15_000)

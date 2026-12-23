@@ -527,6 +527,82 @@ describe('motor de sincronización', () => {
     }
   })
 
+  it('lo de siempre: cambias algo en uno y, al rato, abres el otro (aunque su última sincronización fallara sin red)', async () => {
+    const movil = await device('movil')
+    const b = await movil.repo.addBook({ title: 'Dune', authors: ['Frank Herbert'], source: 'manual' }, 'reading', TODAY)
+    const key = await activate(movil)
+    const portatil = await device('portatil')
+    await linkWithKey(portatil, key)
+    let offline = false
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (offline && current === portatil) throw new TypeError('Failed to fetch')
+      return fakeFetch(input, init)
+    })
+    const win = desktopWindow()
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    const status = () => portatil.state.getSyncStatus()
+    try {
+      current = portatil
+      await portatil.engine.initSync()
+      await vi.waitFor(() => expect(status().phase).toBe('idle'))
+
+      // El portátil se queda sin red un rato: varios fallos seguidos y el próximo reintento, a 5 minutos.
+      offline = true
+      for (let i = 0; i < 5; i++) await portatil.engine.syncNow({ force: true })
+      expect(status()).toMatchObject({ phase: 'offline', error: 'network' })
+      win.visibilityState = 'hidden'
+      win.onDocument.visibilitychange!()
+
+      // Mientras, en el móvil se termina el libro. (El `document` simulado es de los dos: el móvil sube a mano.)
+      await movil.repo.updateBook(b.id, { rating: 9 })
+      await on(movil, () => movil.engine.syncNow({ force: true }))
+      expect(await movil.db.books.where('dirty').equals(1).count()).toBe(0)
+      current = portatil
+      await vi.advanceTimersByTimeAsync(60_000)
+      offline = false
+
+      // Al rato vuelve al portátil (sin que haya llegado el aviso de «conexión recuperada»): mira enseguida.
+      win.visibilityState = 'visible'
+      win.onDocument.visibilitychange!()
+      await vi.waitFor(async () => expect((await portatil.db.books.get(b.id))!.rating).toBe(9))
+      await vi.waitFor(() => expect(status().phase).toBe('idle'))
+    } finally {
+      vi.useRealTimers()
+      current = null
+    }
+  })
+
+  it('con el servidor fallando, el intervalo espera a su reintento (no insiste cada minuto)', async () => {
+    const movil = await device('movil')
+    await movil.repo.addBook({ title: 'Dune', authors: ['Frank Herbert'], source: 'manual' }, 'reading', TODAY)
+    await activate(movil)
+    let calls = 0
+    movil.beforeSend = async (path) => void (path === '/api/sync' && calls++)
+    const win = desktopWindow()
+    win.focused = true
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      current = movil
+      await movil.engine.initSync()
+      await vi.waitFor(() => expect(movil.state.getSyncStatus().phase).toBe('idle'))
+      // Cuatro fallos seguidos (15, 30, 60 s…): el siguiente reintento, a los 2 minutos.
+      movil.fail = (path) => path === '/api/sync'
+      for (let i = 0; i < 4; i++) await movil.engine.syncNow({ force: true })
+      expect(movil.state.getSyncStatus()).toMatchObject({ phase: 'error', error: 'server' })
+      const before = calls
+      await vi.advanceTimersByTimeAsync(105_000)
+      expect(calls).toBe(before)
+      // Pasado el reintento, el intervalo vuelve a probar (y el servidor ya responde).
+      movil.fail = undefined
+      await vi.advanceTimersByTimeAsync(30_000)
+      await vi.waitFor(() => expect(movil.state.getSyncStatus().phase).toBe('idle'))
+      expect(calls).toBe(before + 1)
+    } finally {
+      vi.useRealTimers()
+      current = null
+    }
+  })
+
   it('tras un límite del servidor no reintenta solo (ni el intervalo, ni al volver, ni con un cambio); a mano, sí', async () => {
     const movil = await device('movil')
     const b = await movil.repo.addBook({ title: 'Dune', authors: ['Frank Herbert'], source: 'manual' }, 'reading', TODAY)

@@ -1,7 +1,8 @@
 /**
- * Los cambios de otro dispositivo aparecen sin recargar (lo vio el usuario el
- * 23-12-2026: «hay que actualizar para ver los cambios»). Dos dispositivos con
- * la Biblioteca abierta; ninguno recarga la página.
+ * Los cambios de otro dispositivo aparecen sin recargar a mano. Lo normal (dicho
+ * por el usuario el 23-12-2026): «hacer cambios en uno y visitar el otro al
+ * rato»; también, los dos a la vista a la vez («hay que actualizar para ver los
+ * cambios»). Ninguna prueba recarga la página a mano.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
@@ -11,10 +12,11 @@ async function device(browser: Browser, baseURL: string, ip: string): Promise<Pa
   return context.newPage()
 }
 
-test('un cambio en un dispositivo aparece en el otro sin recargar, al volver a su ventana', async ({ browser, baseURL }) => {
+/** Un móvil con un libro y la sincronización activada, y un portátil vinculado con su clave, los dos en la Biblioteca. */
+async function pair(browser: Browser, baseURL: string) {
   const ip = `203.0.113.${Math.floor(Math.random() * 250) + 1}`
-  const phone = await device(browser, baseURL!, ip)
-  const laptop = await device(browser, baseURL!, ip)
+  const phone = await device(browser, baseURL, ip)
+  const laptop = await device(browser, baseURL, ip)
 
   await phone.goto('/nuevo')
   await phone.getByLabel('Título').fill('Los asquerosos')
@@ -36,21 +38,66 @@ test('un cambio en un dispositivo aparece en el otro sin recargar, al volver a s
   await expect(laptop.getByText('Vinculado: tu biblioteca ya está en este dispositivo.')).toBeVisible()
   // A la Biblioteca sin recargar (navegación dentro de la app).
   await laptop.getByRole('link', { name: 'Biblioteca' }).click()
-  const laptopRow = laptop.locator('.now-row').filter({ hasText: 'Los asquerosos' })
-  await expect(laptopRow).toBeVisible()
-
-  // El móvil anota el progreso; se sube solo 2 s después.
+  await expect(row(laptop)).toBeVisible()
   await phone.getByRole('link', { name: 'Biblioteca' }).click()
-  const row = phone.locator('.now-row').filter({ hasText: 'Los asquerosos' })
-  await row.getByRole('button', { name: 'Anotar por dónde vas' }).click()
-  await row.getByRole('spinbutton', { name: 'Porcentaje' }).fill('40')
+  return { phone, laptop }
+}
+
+const row = (page: Page) => page.locator('.now-row').filter({ hasText: 'Los asquerosos' })
+
+/** El móvil anota el progreso; se sube solo 2 s después. */
+async function noteProgress(phone: Page, pct: string) {
+  await row(phone).getByRole('button', { name: /Anotar por dónde vas|Llevas/ }).click()
+  await row(phone).getByRole('spinbutton', { name: 'Porcentaje' }).fill(pct)
   await expect
     .poll(() => phone.evaluate(() => localStorage.getItem('incipit-sync-log') ?? ''), { timeout: 8000 })
     .toMatch(/hecha \(1 subidos/)
+}
+
+/** Simula que la pestaña pasa a segundo plano o vuelve (como al cambiar de app en el móvil). */
+const setVisibility = (page: Page, state: 'hidden' | 'visible') =>
+  page.evaluate((s) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s })
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => s === 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, state)
+
+test('lo normal: cambias en el móvil y, al rato, abres la app en el portátil', async ({ browser, baseURL }) => {
+  const { phone, laptop } = await pair(browser, baseURL!)
+  // El portátil cierra la app.
+  const context = laptop.context()
+  await laptop.close()
+
+  await noteProgress(phone, '40')
+
+  // Al rato la abre otra vez: ve el cambio sin hacer nada.
+  const again = await context.newPage()
+  await again.goto('/')
+  await expect(row(again).locator('.now-pct')).toContainText('40', { timeout: 8000 })
+})
+
+test('lo normal, con la app en segundo plano: al volver a ella aparece el cambio', async ({ browser, baseURL }) => {
+  const { phone, laptop } = await pair(browser, baseURL!)
+  // El portátil (o el otro móvil) se va a otra app: la pestaña queda oculta.
+  await setVisibility(laptop, 'hidden')
+
+  await noteProgress(phone, '40')
+  // Oculta, no sincroniza (solo lo hace la pestaña que se ve).
+  await laptop.waitForTimeout(1000)
+  await expect(row(laptop).locator('.now-pct')).toHaveCount(0)
+
+  // Vuelve a la app.
+  await setVisibility(laptop, 'visible')
+  await expect(row(laptop).locator('.now-pct')).toContainText('40', { timeout: 8000 })
+})
+
+test('los dos a la vista: al volver a la ventana del portátil aparece el cambio', async ({ browser, baseURL }) => {
+  const { phone, laptop } = await pair(browser, baseURL!)
+  await noteProgress(phone, '40')
   // Sin hacer nada, el portátil no se entera todavía (no se ha recargado ni ha vuelto a él).
-  await expect(laptopRow.locator('.now-pct')).toHaveCount(0)
+  await expect(row(laptop).locator('.now-pct')).toHaveCount(0)
 
   // El usuario vuelve a la ventana del portátil (en escritorio, la pestaña no deja de verse: solo cambia el foco).
   await laptop.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(laptopRow.locator('.now-pct')).toContainText('40', { timeout: 8000 })
+  await expect(row(laptop).locator('.now-pct')).toContainText('40', { timeout: 8000 })
 })

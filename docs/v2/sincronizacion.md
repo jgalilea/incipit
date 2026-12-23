@@ -216,7 +216,10 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
     su espera: el límite diario, hasta las 00:00 UTC más unos minutos al azar; sin espacio, sin reintentos automáticos.
   - Esa espera la respetan todos los avisos automáticos (el intervalo, volver a la app o a la ventana, un cambio local):
     antes, un cambio local pisaba el reintento de medianoche y el intervalo volvía a probar. «Sincronizar ahora» y abrir
-    la app sí prueban; recuperar la conexión, también, si la espera era por estar sin red.
+    la app sí prueban.
+  - Tras un fallo pasajero (sin red, el servidor falla), la espera creciente (15 s… 5 min) solo la respeta el intervalo:
+    volver a la app, un cambio local o recuperar la conexión prueban antes. Es el caso normal según el usuario («hacer
+    cambios en uno y visitar el otro al rato»): el móvil, dormido, falló al sincronizar y, al volver, tiene que mirar.
 
 ## 9. Pruebas
 
