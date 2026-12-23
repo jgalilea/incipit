@@ -212,6 +212,8 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
 - [x] Probado con dos dispositivos de verdad (23-12-2026): juntó las dos bibliotecas. Arreglado después: los cambios del
   otro llegan sin recargar (al volver a la ventana y cada minuto con foco) y, en escritorio, el enlace de privacidad que
   se colaba junto al botón de borrar.
+- [x] Pruebas de toda la sincronización y **revisión independiente** (23-12-2026): lo encontrado y arreglado, en
+  [sincronizacion.md](sincronizacion.md) («Revisión independiente»).
 - [ ] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt`.
 - [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
 

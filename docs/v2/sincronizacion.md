@@ -47,8 +47,8 @@ Decidido con el usuario el 23-12-2026 (antes era «de cada registro»).
 Una sola petición sube y baja (cursor del servidor, cambios incrementales).
 
 ```
-→ { cursor: number, changes: Array<{ kind, id, data }> }       // hasta 200 registros
-← { cursor: number, changes: Array<{ kind, id, data }>, more: boolean }   // hasta 500 registros
+→ { cursor: number, changes: Array<{ kind, id, data }> }       // hasta 150 registros y 96 KB
+← { cursor: number, changes: Array<{ kind, id, data }>, more: boolean }   // hasta 500 registros o ~600 KB
 ```
 
 En el servidor, por petición:
@@ -92,7 +92,11 @@ En el navegador (`src/sync/engine.ts`):
 - Así el QR nunca enseña la clave permanente: una foto de la pantalla no sirve pasados 10 minutos.
 - En el dispositivo nuevo, «Vincular este dispositivo» ofrece: **escanear el QR** con la cámara dentro de la app
   (`BarcodeDetector` si existe; si no, `jsQR` cargado bajo demanda), **escribir el código o la clave**, o **entrar con
-  passkey**. El enlace del QR también funciona leído con la cámara del sistema en Android (abre la app instalada).
+  passkey**. El enlace del QR también funciona leído con la cámara del sistema en Android (abre la app instalada), pero
+  **pide confirmación** antes de canjear el código (revisión independiente, 23-12-2026): cualquiera podría mandar un
+  enlace de su biblioteca y, al abrirlo, la tuya se subiría a ella. El lector de la app no pregunta: lo abre el usuario.
+- Mientras se ve el QR, la app consulta cada 4 s si otro dispositivo lo usó (uno dado de alta desde que se creó el
+  código, con la hora del servidor); con la pestaña oculta o el código caducado, no consulta.
 
 ### Passkeys
 
@@ -118,7 +122,7 @@ En el navegador (`src/sync/engine.ts`):
 - Límite de peticiones (binding de Rate Limiting): 10 por minuto y por IP para crear cuenta, entrar y canjear códigos; 120
   por minuto y por usuario para el resto.
 - **Turnstile** al crear la cuenta (el script de Cloudflare solo se carga al pulsar «Crear cuenta»; la CSP lo permite).
-- Límites de tamaño: 1 MB por petición, 64 KB por registro, 20.000 registros y **20 MB por cuenta** (para que una sola
+- Límites de tamaño: 96 KB por petición (antes 1 MB; ver «Límites de la plataforma»), 64 KB por registro, 20.000 registros y **20 MB por cuenta** (para que una sola
   cuenta no pueda llenar los 500 MB de D1 del plan gratuito). Los bytes los lleva `users.bytes`, que mantienen exacto
   unos triggers de SQLite sobre `records`.
 - Turnstile: además del token, se comprueba que el `hostname` que devuelve siteverify es el de la app. En `localhost`,
@@ -172,8 +176,9 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
   middleware de relojes, que necesita cada escritura.
 - **Duplicados al juntar bibliotecas:** además de la misma obra, el mismo id de Goodreads (el mismo CSV importado en los
   dos dispositivos). Las notas iguales no se repiten al fundir. `mergeDuplicates` vive en `src/db/duplicates.ts`.
-- **Lote de subida:** como mucho 200 registros y unos 200 KB (el Worker tiene 10 ms de CPU); si el servidor responde
-  «demasiado grande», el lote se parte y un registro que no cabe solo se aparta (y se avisa).
+- **Lote de subida:** como mucho 150 registros y 64 KB (el Worker tiene 10 ms de CPU; antes eran 200 registros y 200 KB);
+  si el servidor responde «demasiado grande» o no admite el lote, se parte, y un registro que no cabe o no le vale solo
+  se aparta (y se avisa con cuántos).
 
 - **Tras la primera prueba del usuario en el móvil (23-12-2026):**
   - Cada petición tiene un plazo de 30 s: si Android congela la pestaña (al ir al gestor de contraseñas a guardar la
@@ -220,6 +225,37 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
   - Tras un fallo pasajero (sin red, el servidor falla), la espera creciente (15 s… 5 min) solo la respeta el intervalo:
     volver a la app, un cambio local o recuperar la conexión prueban antes. Es el caso normal según el usuario («hacer
     cambios en uno y visitar el otro al rato»): el móvil, dormido, falló al sincronizar y, al volver, tiene que mirar.
+
+- **Revisión independiente (23-12-2026, pedida por el usuario).** Un revisor sin el contexto de la conversación revisó
+  la rama entera. Lo comprobado y arreglado, cada uno con su prueba (`src/sync/review.test.ts`, `sync-qr.spec.ts` y las
+  de `sync.spec.ts` y `worker/edges.test.ts`), comprobadas rompiendo el arreglo:
+  - **Alto:** `/vincular#código` canjeaba el código sin preguntar → confirmación (ver arriba).
+  - **Medio-alto:** el QR seguía consultando la cuenta cada 4 s después de caducar, sin fin (unas 21.600 peticiones al
+    día con una pestaña abierta) → para al caducar y con la pestaña oculta. Además, al abrirlo antes de cargar la cuenta
+    anunciaba un falso «vinculado».
+  - **Medio:** lo que `sanitize` recorta al recibir (más de 10 autores, valores por defecto…) acababa en todos los
+    dispositivos en cuanto el que lo recibió subía el libro por otro cambio → lo que la limpieza cambia se guarda sin
+    reloj, así que nunca gana a lo del servidor.
+  - **Medio:** dos dispositivos que funden la misma pareja de gemelos (el catálogo) elegían distinto superviviente y
+    desaparecían los dos → orden siempre estable (fecha de alta e id), y las lecturas que se quedan colgando de un gemelo
+    borrado pasan al que queda.
+  - **Bajo-medio:** «Deshacer» devolvía el libro entero a la instantánea y pisaba en todos los dispositivos lo que había
+    llegado de otro mientras tanto → la instantánea guarda también el «después» y deshacer solo vuelve atrás lo que cambió
+    esa acción y nadie tocó después.
+  - **Bajo:** el cursor de una sincronización de antes de desvincular podía quedar en el estado nuevo (ahora se comprueba
+    dentro de la transacción); al agotar las 100 vueltas se daba por sincronizado (ahora sigue enseguida); la
+    sincronización encadenada perdía «aunque no se vea»; un registro que el servidor no admite (`badRequest`) bloqueaba
+    todo para siempre (ahora se aparta como los demasiado grandes, y la marca dice cuántos faltan); un 401 con solo la
+    cookie compañera no la borraba.
+  - **Textos:** la cuota (la sincronización se para; no «lo nuevo se queda aquí»), `busy` (se reintenta solo, no «en unos
+    segundos»), al activar (si sales, la subida sigue y la clave queda en Ajustes) y la marca con registros apartados.
+  - **Accesibilidad:** el lector de QR lleva el foco dentro y se cierra con Escape; la clave se lee carácter a carácter
+    (antes, un `aria-label` en un `div` que muchos lectores ignoran); el QR se llama «QR para vincular otro
+    dispositivo»; el aviso de estado no incluye el botón ni anuncia cada vuelta; la marca se puede tocar sin afinar; quitar
+    una passkey pide confirmación, como lo demás; el QR lleva sus 4 módulos de margen.
+  - **Pendiente, sin arreglar (bajo):** con la cuota llena se para toda la sincronización (también bajar); la consulta del
+    QR sigue contando todos los registros (`COUNT(*)`; se podría llevar un contador en `users`); el simulador de D1 cuenta
+    filas devueltas y no recorridas; `cpu.test.ts` descuenta todo el tiempo dentro del D1 simulado.
 
 ## 9. Pruebas
 

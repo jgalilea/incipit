@@ -16,7 +16,7 @@ import { today } from '../lib/dates'
 import { DEFAULT_SETTINGS, type Reading, type Settings } from '../lib/model'
 import { api, SyncApiError } from './api'
 import { FROM_SYNC, setLocalChangeListener } from './clocks'
-import { clocksOf, mergeRecords, sameRecord, type Clocks, type SyncRecord } from './merge'
+import { clocksOf, mergeRecords, META_FIELDS, sameRecord, stableJson, type Clocks, type SyncRecord } from './merge'
 import { normalizeBooks } from './normalize'
 import { LIMITS, type RecordKind, type WireRecord } from './protocol'
 import { syncLog } from './log'
@@ -83,6 +83,14 @@ export function sanitizeIncoming(w: WireRecord): Row | null {
   if (!clean || clean.id !== w.id || clean.id !== data.id) return null
   if (w.kind === 'settings') (clean as unknown as Settings).deleted = 0
   clean.clocks = cleanClocks(data.clocks)
+  // Lo que la limpieza cambia (recortes, valores por defecto, campos que esta versión no conoce) se
+  // guarda sin reloj: vale aquí, pero nunca gana a lo del servidor. Si no, en cuanto este dispositivo
+  // subiera el registro por otro cambio, el recorte llegaría a todos (revisión independiente, 23-12-2026).
+  const raw = data as Record<string, unknown>
+  const out = clean as unknown as Record<string, unknown>
+  for (const k of new Set([...Object.keys(raw), ...Object.keys(out)])) {
+    if (!META_FIELDS.has(k) && raw[k] !== out[k] && stableJson(raw[k]) !== stableJson(out[k])) delete clean.clocks[k]
+  }
   return clean
 }
 
@@ -111,9 +119,15 @@ async function countDirty(): Promise<number> {
 }
 
 /** Aplica la respuesta: quita la marca a lo subido que no cambió y funde lo que llega. Devuelve los libros afectados. */
-async function applyResponse(sent: WireRecord[], changes: WireRecord[]): Promise<Set<string>> {
+async function applyResponse(sent: WireRecord[], changes: WireRecord[], stale: () => boolean): Promise<Set<string> | null> {
   const affected = new Set<string>()
+  let skipped = false
   await db.transaction('rw', db.books, db.readings, db.settings, async () => {
+    // Dentro de la transacción: si entretanto se desvinculó (y quizá se borraron los libros), no se escribe nada.
+    if (stale()) {
+      skipped = true
+      return
+    }
     for (const s of sent) {
       const table = TABLES[s.kind]()
       const cur = await table.get(s.id)
@@ -132,7 +146,7 @@ async function applyResponse(sent: WireRecord[], changes: WireRecord[]): Promise
       else if (c.kind === 'reading') affected.add((clean as unknown as Reading).bookId)
     }
   })
-  return affected
+  return skipped ? null : affected
 }
 
 /* ------------------------------------------------------------- bucle */
@@ -189,12 +203,18 @@ export function syncNow(opts: { force?: boolean; allowHidden?: boolean } = {}): 
   }
   // Una de otra generación (la de antes de desvincular o vincular) no se espera: se descarta sola.
   if (!running || running.epoch !== epoch) return start(!!opts.allowHidden)
+  // La encadenada conserva «aunque no se vea»: un cambio hecho justo antes de ocultar la pestaña sube.
+  queuedHidden ||= !!opts.allowHidden
   queued ??= running.promise.then(() => {
     queued = null
-    return syncNow()
+    const allowHidden = queuedHidden
+    queuedHidden = false
+    return syncNow({ allowHidden })
   })
   return queued
 }
+
+let queuedHidden = false
 
 /** Hay un cambio local esperando su subida (los 2 s tras el cambio). */
 let pendingChange = false
@@ -264,6 +284,7 @@ async function run(force: boolean): Promise<void> {
     let maxRecords: number = LIMITS.pushBatch
     let maxBytes = PUSH_BYTES
     const skip = new Set<string>()
+    let finished = false
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const sent = await local(collectDirty(maxRecords, maxBytes, skip), 'preparar la subida')
       let res
@@ -278,8 +299,10 @@ async function run(force: boolean): Promise<void> {
           syncLog(`sincronización: el servidor falló con ${sent.length} registros; se prueba con ${maxRecords}`)
           continue
         }
-        // Un lote que el servidor no acepta por tamaño: se parte. Un registro solo que no cabe, se aparta.
-        if (e instanceof SyncApiError && e.code === 'tooLarge') {
+        // Un lote que el servidor no acepta (por tamaño, o porque un registro no le vale): se parte. Un
+        // registro solo que no admite se aparta, para que no bloquee lo demás para siempre.
+        if (e instanceof SyncApiError && (e.code === 'tooLarge' || (e.code === 'badRequest' && sent.length > 0))) {
+          if (e.code === 'badRequest') syncLog(`sincronización: el servidor no admite el lote (${sent.length} registros); se parte`)
           if (sent.length <= 1) {
             if (sent[0]) skip.add(`${sent[0].kind}:${sent[0].id}`)
           } else {
@@ -291,22 +314,36 @@ async function run(force: boolean): Promise<void> {
         throw e
       }
       if (stale()) return
-      const affected = await local(applyResponse(sent, res.changes), 'guardar lo recibido')
-      state = await local(saveSyncState({ cursor: res.cursor }), 'guardar el cursor')
-      if (affected.size) await local(normalizeBooks(affected), 'revisar los libros')
+      const affected = await local(applyResponse(sent, res.changes, stale), 'guardar lo recibido')
+      if (!affected) return
+      // El cursor, también con la comprobación dentro de la transacción: una sincronización de antes de
+      // desvincular y volver a vincular no puede dejar su cursor en el estado nuevo.
+      const saved = await local(saveSyncState({ cursor: res.cursor }, () => !stale()), 'guardar el cursor')
+      if (!saved) return
+      state = saved
+      if (affected.size && !stale()) await local(normalizeBooks(affected), 'revisar los libros')
       sentCount += sent.length
       received += res.changes.length
       if (stale()) return
       setSyncStatus({ phase: 'syncing', lastSync: state.lastSync, progress: progress() })
-      if (!res.more && (await local(countDirty(), 'contar los cambios')) - skip.size <= 0) break
+      if (!res.more && (await local(countDirty(), 'contar los cambios')) - skip.size <= 0) {
+        finished = true
+        break
+      }
     }
     if (stale()) return
+    if (!finished) {
+      // Queda más (una subida o una bajada enormes): sigue en otra sincronización, sin dar esta por hecha.
+      syncLog(`sincronización: ${MAX_ROUNDS} vueltas sin acabar (${sentCount} subidos, ${received} recibidos); sigue enseguida`)
+      scheduleSync(1000, true)
+      return
+    }
     failures = 0
     holdUntil = 0
     retryAt = 0
     state = await local(saveSyncState({ lastSync: Date.now() }), 'guardar la hora')
     syncLog(`sincronización: hecha (${sentCount} subidos, ${received} recibidos)`)
-    setSyncStatus(skip.size ? { phase: 'error', error: 'tooLarge', lastSync: state.lastSync } : { phase: 'idle', lastSync: state.lastSync })
+    setSyncStatus(skip.size ? { phase: 'error', error: 'tooLarge', skipped: skip.size, lastSync: state.lastSync } : { phase: 'idle', lastSync: state.lastSync })
   } catch (e) {
     if (!stale()) await handleError(e, state?.lastSync)
   }

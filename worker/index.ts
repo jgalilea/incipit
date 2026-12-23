@@ -8,7 +8,7 @@
 import { accountInfo, createAccount, createLinkCode, deleteAccount, deleteSession, loginWithKey, loginWithLinkCode, logout, rotateKey } from './auth'
 import type { ApiErrorCode } from '../src/sync/protocol'
 import type { Env } from './env'
-import { ApiError, checkWriteRequest, errorResponse, sessionCookies } from './http'
+import { ApiError, checkWriteRequest, errorResponse, LINKED_COOKIE, readCookie, sessionCookies } from './http'
 import { login, loginOptions, register, registerOptions, removePasskey } from './passkeys'
 import { ensureSchema } from './schema'
 import { type Ctx, createCtx } from './session'
@@ -80,8 +80,10 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   } catch (e) {
     if (e instanceof ApiError) {
       const res = errorResponse(e.code, e.status)
-      // La sesión de la cookie ya no existe (desvinculada o cuenta borrada): fuera las cookies.
-      if (e.code === 'unauthorized' && ctx.staleSession) for (const c of sessionCookies(ctx.url, null)) res.headers.append('Set-Cookie', c)
+      // La sesión de la cookie ya no existe (desvinculada o cuenta borrada), o solo queda la cookie
+      // compañera: fuera las cookies. Si no, la app volvería a intentar vincularse en cada arranque.
+      if (e.code === 'unauthorized' && (ctx.staleSession || readCookie(request, LINKED_COOKIE) !== null))
+        for (const c of sessionCookies(ctx.url, null)) res.headers.append('Set-Cookie', c)
       return res
     }
     console.error('Error en la API:', e)

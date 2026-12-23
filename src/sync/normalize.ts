@@ -13,12 +13,28 @@
  * escribe aquí son cambios locales: vuelven al servidor en la siguiente vuelta.
  */
 import { db } from '../db/db'
-import { mergeDuplicates } from '../db/duplicates'
+import { byAge, mergeDuplicates } from '../db/duplicates'
 import { stamp } from '../db/stamp'
 import type { Book, ProgressMark, Reading } from '../lib/model'
 import { deduceStatus } from '../lib/readings'
 
 const live = <T extends { deleted: 0 | 1 }>(xs: T[]) => xs.filter((x) => !x.deleted)
+
+/**
+ * Lecturas vivas de un libro borrado que tiene un gemelo vivo: pasan al gemelo
+ * (el que quedaría al fundir). Pasa si dos dispositivos funden gemelos distintos
+ * a la vez: uno mueve lecturas a un libro que el otro acaba de borrar. Sin
+ * gemelo vivo no se toca nada: borrar gana a un cambio a la vez (decidido).
+ */
+async function adoptOrphans(book: Book): Promise<string | null> {
+  const orphans = live(await db.readings.where('bookId').equals(book.id).toArray())
+  if (!orphans.length) return null
+  const heir = (await twinsOf(book)).sort(byAge)[0]
+  if (!heir) return null
+  // Si así quedan dos lecturas abiertas, se juntan justo después (joinOpenReadings).
+  await db.readings.bulkPut(orphans.map((r) => ({ ...r, bookId: heir.id, updatedAt: stamp() })))
+  return heir.id
+}
 
 async function twinsOf(book: Book): Promise<Book[]> {
   const found = new Map<string, Book>()
@@ -53,10 +69,19 @@ export async function normalizeBooks(bookIds: Iterable<string>): Promise<number>
     done.add(id)
     await db.transaction('rw', db.books, db.readings, async () => {
       let book = await db.books.get(id)
-      if (!book || book.deleted) return
+      if (!book) return
+      if (book.deleted) {
+        const heir = await adoptOrphans(book)
+        if (!heir) return
+        changed++
+        book = await db.books.get(heir)
+        // Se revisa el heredero aunque ya se hubiera revisado: ahora tiene más lecturas.
+        if (!book || book.deleted) return
+        done.add(heir)
+      }
       const twins = await twinsOf(book)
       if (twins.length) {
-        const kept = await mergeDuplicates(book, { twins, stableOrder: true })
+        const kept = await mergeDuplicates(book, { twins })
         for (const t of twins) done.add(t.id)
         done.add(kept)
         changed++

@@ -140,6 +140,9 @@ Además:
 - Probó la sincronización con dos dispositivos: «ha ido bien, ha unido ambas bibliotecas. Lo único es que me ha parecido
   que hay que actualizar para ver los cambios». Y en escritorio, un ajuste visual (captura: el enlace de privacidad, al
   lado del botón de borrar).
+- «La sincro yo la he probado con dos dispositivos viendo ambos a la vez, que no es lo habitual: lo normal es hacer cambios
+  en uno y visitar el otro al rato». «Cubre toda la sincronización con tests». «Lanza un revisor independiente sin
+  contexto para comprobar que todo está ok».
 
 ## Ronda 9 — Cierre de la sesión
 

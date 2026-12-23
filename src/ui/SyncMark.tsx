@@ -19,7 +19,7 @@ export function SyncMark() {
       : status.phase === 'offline'
         ? [m.offline, 'off']
         : status.phase === 'error'
-          ? [m.error, 'bad']
+          ? [status.error === 'tooLarge' && status.skipped ? t.sync.markSkipped(status.skipped) : m.error, 'bad']
           : [m.synced, '']
   return (
     <button type="button" className={`sync-mark ${cls}`} onClick={() => navigate({ name: 'sync' })}>

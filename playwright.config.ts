@@ -51,7 +51,15 @@ export default defineConfig({
     launchOptions: { executablePath: installedChromium() },
   },
   projects: [
-    { name: 'movil', use: { ...devices['Pixel 7'], browserName: 'chromium' } },
+    { name: 'movil', use: { ...devices['Pixel 7'], browserName: 'chromium' }, testIgnore: /large-library\.spec\.ts/ },
+    // Las pruebas de tiempos con 1.000 libros (y la CPU frenada) van después y solas: en paralelo con las
+    // demás, la máquina va cargada y los tiempos salen inflados (como el presupuesto de CPU del Worker).
+    {
+      name: 'rendimiento',
+      use: { ...devices['Pixel 7'], browserName: 'chromium' },
+      testMatch: /large-library\.spec\.ts/,
+      dependencies: ['movil'],
+    },
   ],
   webServer: {
     command: `npx vite preview --port ${PORT} --strictPort`,

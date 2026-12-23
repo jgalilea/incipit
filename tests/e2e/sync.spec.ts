@@ -75,7 +75,7 @@ test('activar, vincular con el código del QR, cambios que viajan, desvincular y
 
   // QR con el código de un solo uso.
   await phone.getByRole('button', { name: 'Mostrar QR' }).click()
-  await expect(phone.getByRole('img', { name: 'Mostrar QR' })).toBeVisible()
+  await expect(phone.getByRole('img', { name: 'QR para vincular otro dispositivo' })).toBeVisible()
   const code = (await phone.getByTestId('link-code').innerText()).trim()
   expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/)
   await expect(phone.getByText(/Caduca en \d:\d\d/)).toBeVisible()
@@ -179,15 +179,17 @@ test('passkey: se añade en un dispositivo y sirve para vincular otro', async ({
   await expect(tablet.getByText('Vinculado: tu biblioteca ya está en este dispositivo.')).toBeVisible()
   await expect.poll(() => shelfTitles(tablet)).toEqual(['Los asquerosos'])
 
-  // Quitar la passkey desde la tableta.
+  // Quitar la passkey desde la tableta (pide confirmación en el sitio, como lo demás).
   await tablet.getByRole('button', { name: 'Quitar', exact: true }).click()
+  await expect(tablet.getByText(/dejará de servir para entrar/)).toBeVisible()
+  await tablet.locator('.confirm').getByRole('button', { name: 'Quitar', exact: true }).click()
   await expect(tablet.getByText('Passkey quitada.', { exact: false })).toBeVisible()
 
   await phoneCtx.close()
   await tabletCtx.close()
 })
 
-test('un enlace /vincular#código (el QR leído con la cámara del sistema) vincula solo', async ({ browser, baseURL, playwright }) => {
+test('un enlace /vincular#código (el QR leído con la cámara del sistema) vincula tras confirmar; sin confirmar, nada', async ({ browser, baseURL, playwright }) => {
   const address = ip()
   // El móvil crea la cuenta y un código por la API (más rápido; el QR ya se prueba arriba).
   const api = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL!, 'CF-Connecting-IP': address } })
@@ -195,7 +197,19 @@ test('un enlace /vincular#código (el QR leído con la cámara del sistema) vinc
   const { code } = (await (await api.post('/api/link', { data: {} })).json()) as { code: string }
 
   const { context, page } = await deviceContext(browser, baseURL!, address)
+  // Cualquiera podría mandar un enlace así: primero pregunta (y no ha canjeado nada).
   await page.goto(`/vincular#${code}`)
+  await expect(page.getByRole('heading', { name: '¿Vincular este dispositivo?' })).toBeVisible()
+  await expect(page.getByText(/Hazlo solo si el QR lo enseña otro dispositivo tuyo/)).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(async () => (await fetch('/api/account')).status)).toBe(401)
+  // «Cancelar» lleva a vincular a mano, sin canjear.
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(page.getByLabel('Código o clave')).toBeVisible()
+  expect(await page.evaluate(async () => (await fetch('/api/account')).status)).toBe(401)
+  // Con el enlace otra vez y «Vincular», sí.
+  await page.goto(`/vincular#${code}`)
+  await page.getByRole('button', { name: 'Vincular', exact: true }).click()
   await expect(page.getByText('Vinculado: tu biblioteca ya está en este dispositivo.')).toBeVisible()
   // El código ya no está en la dirección.
   expect(new URL(page.url()).pathname).toBe('/ajustes/sincronizar')

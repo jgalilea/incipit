@@ -62,6 +62,20 @@ describe('cookies y sesiones', () => {
     expect(d.cookies.has('incipit_linked')).toBe(false)
   })
 
+  it('si solo queda la cookie compañera (sin sesión), el 401 la borra: la app no intenta vincularse en cada arranque', async () => {
+    const { env } = makeEnv()
+    const d = new Device(env)
+    d.cookies.set('incipit_linked', '1')
+    const r = await d.sync(0)
+    expect(r.status).toBe(401)
+    expect(r.setCookies.some((c) => c.startsWith('incipit_linked=;') && c.includes('Max-Age=0'))).toBe(true)
+    expect(d.cookies.has('incipit_linked')).toBe(false)
+    // Sin ninguna cookie, el 401 no pone cabeceras de más.
+    const clean = await new Device(env).sync(0)
+    expect(clean.status).toBe(401)
+    expect(clean.setCookies).toEqual([])
+  })
+
   it('una cabecera Cookie con trozos sin «=» no rompe nada', async () => {
     const { phone } = await twoDevices()
     const token = phone.cookies.get('__Host-incipit')!

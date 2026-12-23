@@ -3,8 +3,10 @@
  * lleve su `updatedAt` y nada se borre de verdad (se marca `deleted`).
  *
  * Deshacer: antes de cada cambio se toma una instantánea del libro y sus
- * lecturas; restaurarla vuelve todo a como estaba (también con un
- * `updatedAt` nuevo, para que la sincronización lo trate como un cambio más).
+ * lecturas, y otra justo después. Restaurar vuelve atrás solo lo que cambió esa
+ * acción y nadie ha tocado después (con un `updatedAt` nuevo, para que la
+ * sincronización lo trate como un cambio más): lo que llegó de otro dispositivo
+ * mientras tanto se respeta (revisión independiente, 23-12-2026).
  */
 import { db } from './db'
 import type { Book, IsoDate, Reading, Status } from '../lib/model'
@@ -12,6 +14,7 @@ import { changeStatus, deleteReading, editReading, openReading, type EditError, 
 import { withProgress } from '../lib/progress'
 import { clampRating } from '../lib/rating'
 import { stamp } from './stamp'
+import { stableJson } from '../sync/merge'
 
 export { stamp }
 /**
@@ -32,6 +35,8 @@ export function newId(): string {
 export interface Snapshot {
   book: Book
   readings: Reading[]
+  /** Cómo quedó todo justo después del cambio. Sin él, deshacer lo devuelve todo a la instantánea. */
+  after?: { book: Book; readings: Reading[] }
 }
 
 /** Resultado de un cambio que se puede deshacer. */
@@ -76,10 +81,52 @@ async function writeReadings(bookId: string, next: Reading[]): Promise<void> {
   if (puts.length) await db.readings.bulkPut(puts)
 }
 
+/** Toma la instantánea de después del cambio (para deshacer solo lo suyo). */
+async function withAfter(undo: Snapshot): Promise<Snapshot> {
+  const now = await snapshot(undo.book.id)
+  return { ...undo, after: { book: now.book, readings: now.readings } }
+}
+
+/** Campos que no se comparan al deshacer (metadatos). */
+const META = new Set(['id', 'updatedAt', 'clocks', 'dirty'])
+const same = (a: unknown, b: unknown) => a === b || stableJson(a) === stableJson(b)
+const readingContent = (r: Reading | undefined) => (r ? stableJson([r.bookId, r.start, r.end, r.result, r.progress]) : '')
+
 export async function restore(snap: Snapshot): Promise<void> {
   await db.transaction('rw', db.books, db.readings, async () => {
-    await db.books.put({ ...snap.book, updatedAt: stamp() })
-    await writeReadings(snap.book.id, snap.readings)
+    const after = snap.after
+    if (!after) {
+      await db.books.put({ ...snap.book, updatedAt: stamp() })
+      await writeReadings(snap.book.id, snap.readings)
+      return
+    }
+    // El libro: cada campo que cambió la acción y sigue como lo dejó, vuelve a como estaba.
+    const current = await db.books.get(snap.book.id)
+    if (current) {
+      const before = snap.book as unknown as Record<string, unknown>
+      const done = after.book as unknown as Record<string, unknown>
+      const next = { ...current } as unknown as Record<string, unknown>
+      let touched = false
+      for (const k of new Set([...Object.keys(before), ...Object.keys(done)])) {
+        if (META.has(k) || same(before[k], done[k]) || !same(next[k], done[k])) continue
+        if (before[k] === undefined) delete next[k]
+        else next[k] = structuredClone(before[k])
+        touched = true
+      }
+      if (touched) await db.books.put({ ...(next as unknown as Book), updatedAt: stamp() })
+    }
+    // Las lecturas: igual, cada una entera.
+    const puts: Reading[] = []
+    for (const id of new Set([...snap.readings, ...after.readings].map((r) => r.id))) {
+      const was = snap.readings.find((r) => r.id === id)
+      const done = after.readings.find((r) => r.id === id)
+      const stored = await db.readings.get(id)
+      const now = stored && !stored.deleted ? stored : undefined
+      if (readingContent(was) === readingContent(done) || readingContent(now) !== readingContent(done)) continue
+      if (was) puts.push({ ...(stored ?? was), ...was, deleted: 0, updatedAt: stamp() })
+      else if (stored) puts.push({ ...stored, deleted: 1, updatedAt: stamp() })
+    }
+    if (puts.length) await db.readings.bulkPut(puts)
   })
 }
 
@@ -121,7 +168,7 @@ export async function setStatus(bookId: string, status: Status, today: IsoDate):
   const change = changeStatus(bookId, undo.book.status, undo.readings, status, today, newId)
   if (!change) return null
   await applyChange(undo.book, change)
-  return { message: change.message, undo }
+  return { message: change.message, undo: await withAfter(undo) }
 }
 
 export async function editReadingDates(
@@ -134,14 +181,14 @@ export async function editReadingDates(
   const change = editReading(undo.book.status, undo.readings, readingId, patch, today)
   if ('error' in change) return change
   await applyChange(undo.book, change)
-  return { message: change.message, undo }
+  return { message: change.message, undo: await withAfter(undo) }
 }
 
 export async function removeReading(bookId: string, readingId: string): Promise<Change> {
   const undo = await snapshot(bookId)
   const change = deleteReading(undo.book.status, undo.readings, readingId)
   await applyChange(undo.book, change)
-  return { message: change.message, undo }
+  return { message: change.message, undo: await withAfter(undo) }
 }
 
 /** Anota por dónde vas en la lectura en curso. */
@@ -161,7 +208,7 @@ export async function finishBook(bookId: string, today: IsoDate): Promise<Change
   const change = changeStatus(bookId, book.status, await liveReadings(bookId), 'read', today, newId)
   if (!change) return null
   await applyChange(book, change)
-  return { message: change.message, undo }
+  return { message: change.message, undo: await withAfter(undo) }
 }
 
 export async function updateBook(bookId: string, patch: Partial<Omit<Book, 'id' | 'updatedAt' | 'deleted'>>): Promise<Snapshot> {
@@ -172,7 +219,7 @@ export async function updateBook(bookId: string, patch: Partial<Omit<Book, 'id' 
     const next = { ...undo.book, ...patch, updatedAt: stamp() }
     if (patch.rating !== undefined) next.rating = clampRating(patch.rating)
     await db.books.put(next)
-    return undo
+    return withAfter(undo)
   })
 }
 
@@ -183,5 +230,5 @@ export async function deleteBook(bookId: string): Promise<Change> {
     await writeReadings(bookId, [])
     await db.books.put({ ...undo.book, deleted: 1, updatedAt: stamp() })
   })
-  return { message: `«${undo.book.title}» eliminado`, undo }
+  return { message: `«${undo.book.title}» eliminado`, undo: await withAfter(undo) }
 }

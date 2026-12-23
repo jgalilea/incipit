@@ -29,8 +29,12 @@ export async function loadSyncState(): Promise<SyncState> {
   return { ...EMPTY, ...(row?.value as Partial<SyncState> | undefined) }
 }
 
-export async function saveSyncState(patch: Partial<SyncState>): Promise<SyncState> {
+/** Guarda un cambio del estado. Con `guard`, solo si sigue valiendo dentro de la transacción (si no, null). */
+export async function saveSyncState(patch: Partial<SyncState>): Promise<SyncState>
+export async function saveSyncState(patch: Partial<SyncState>, guard: () => boolean): Promise<SyncState | null>
+export async function saveSyncState(patch: Partial<SyncState>, guard?: () => boolean): Promise<SyncState | null> {
   return db.transaction('rw', db.meta, async () => {
+    if (guard && !guard()) return null
     const next = { ...(await loadSyncState()), ...patch }
     for (const k of Object.keys(next) as (keyof SyncState)[]) if (next[k] === undefined) delete next[k]
     await db.meta.put({ key: KEY, value: next })
@@ -74,6 +78,8 @@ export interface SyncStatus {
   /** Código del último error (`network`, `server`, `quota`…). */
   error?: string
   progress?: SyncProgress
+  /** Con `tooLarge`: cuántos registros se han quedado sin subir (lo demás, sí). */
+  skipped?: number
 }
 
 let status: SyncStatus = { phase: 'off' }
@@ -85,7 +91,7 @@ export function getSyncStatus(): SyncStatus {
 
 export function setSyncStatus(next: SyncStatus): void {
   const same = (a?: SyncProgress, b?: SyncProgress) => a?.sent === b?.sent && a?.total === b?.total && a?.received === b?.received
-  if (next.phase === status.phase && next.lastSync === status.lastSync && next.error === status.error && same(next.progress, status.progress)) return
+  if (next.phase === status.phase && next.lastSync === status.lastSync && next.error === status.error && next.skipped === status.skipped && same(next.progress, status.progress)) return
   status = next
   for (const fn of listeners) fn()
 }

@@ -361,7 +361,7 @@ describe('validación y límites', () => {
     expect(r).toMatchObject({ status: 400, body: { error: 'badRequest' } })
   })
 
-  it('más de 200 registros por subida o un registro de más de 64 KB: 413', async () => {
+  it('más de LIMITS.pushBatch (150) registros por subida o un registro de más de 64 KB: 413', async () => {
     const { db, phone } = await twoDevices()
     const many = Array.from({ length: LIMITS.pushBatch + 1 }, (_, i) => book(`b${i}`, { t: 1 }, 1))
     expect(await phone.sync(0, many)).toMatchObject({ status: 413, body: { error: 'tooLarge' } })

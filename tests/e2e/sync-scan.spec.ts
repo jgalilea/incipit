@@ -61,3 +61,35 @@ test('escanear el QR con la cámara de la app vincula el dispositivo', async ({ 
   await api.dispose()
   rmSync(dir, { recursive: true, force: true })
 })
+
+test('el lector es un diálogo de verdad: el foco va dentro, Escape lo cierra y el foco vuelve', async ({ playwright, baseURL }) => {
+  // Una cámara que solo ve gris (ningún QR).
+  const dir = mkdtempSync(join(tmpdir(), 'incipit-qr-'))
+  const video = join(dir, 'gris.y4m')
+  const W = 320
+  const H = 240
+  const frame = Buffer.concat([Buffer.from('FRAME\n'), Buffer.alloc(W * H, 128), Buffer.alloc((W / 2) * (H / 2) * 2, 128)])
+  writeFileSync(video, Buffer.concat([Buffer.from(`YUV4MPEG2 W${W} H${H} F10:1 Ip A1:1 C420jpeg\n`), ...Array.from({ length: 5 }, () => frame)]))
+  const browser = await playwright.chromium.launch({
+    executablePath: installedChromium(),
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${video}`],
+  })
+  const context = await browser.newContext({ baseURL, locale: 'es-ES' })
+  await context.grantPermissions(['camera'], { origin: baseURL })
+  await context.route(/^https?:\/\/(?!localhost)/, (route) => route.abort())
+  const page = await context.newPage()
+  await page.goto('/ajustes/sincronizar')
+  await page.getByRole('button', { name: 'Vincular este dispositivo' }).click()
+  const open = page.getByRole('button', { name: 'Escanear QR' })
+  await open.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Escanear QR' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(open).toBeFocused()
+  expect(await page.evaluate(() => document.querySelectorAll('video').length)).toBe(0)
+  await browser.close()
+  rmSync(dir, { recursive: true, force: true })
+})

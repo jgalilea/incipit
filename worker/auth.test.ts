@@ -427,7 +427,7 @@ describe('protección', () => {
     expect((await d.request('GET', '/api/account')).status).toBe(200)
   })
 
-  it('cuerpos: más de 1 MB → 413; JSON roto o que no es un objeto → 400', async () => {
+  it('cuerpos: más del tope (LIMITS.requestBytes) → 413; JSON roto o que no es un objeto → 400', async () => {
     const { env } = makeEnv()
     const d = new Device(env)
     await d.createAccount()

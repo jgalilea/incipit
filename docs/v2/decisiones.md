@@ -147,6 +147,9 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
     «Sincronizando», «Sin conexión», «Desvinculado»). Solo si la sincronización está activada o se acaba de perder.
   - **Desvincular este dispositivo** ofrece dos salidas: dejar los libros en él o borrarlos de él.
   - Confirmaciones en el sitio (sin ventanas emergentes), como en Buscar.
+- **El enlace del QR (`/vincular#código`) pide confirmación** antes de vincular (23-12-2026, tras la revisión
+  independiente; pendiente de que el usuario lo vea): un enlace así lo puede mandar cualquiera y, sin preguntar, subía la
+  biblioteca a la cuenta de otro. El lector de QR de la app no pregunta.
 - **«Borrar los datos de este dispositivo»** (decidido con el usuario el 23-12-2026): en Ajustes → Tus datos, aparte de
   la sincronización. Deja la app como recién instalada (libros, lecturas, notas, ajustes y cachés), con confirmación en el
   sitio y un enlace para exportar antes. Si la sincronización está activa, antes desvincula el dispositivo: el servidor y

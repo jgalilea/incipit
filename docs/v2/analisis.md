@@ -291,7 +291,8 @@ afectan a quien activa la sincronización.
 - CPU del Worker por petición (V8, sin contar la base de datos, que no es CPU): un cambio normal, **0,3 ms**; bajar 500
   registros a otro dispositivo, 3 ms; subir 100 KB nuevos, 3–5 ms; fundir 70 libros que cambiaron en los dos lados, 6–8
   ms. Con lotes de 200 KB, fundir llegaba a **15 ms** y se pasaba de los 10 ms del plan gratuito: desde ahora los lotes
-  son de 100 KB y, si el servidor falla con un lote, el cliente lo parte.
+  son de 100 KB y, si el servidor falla con un lote, el cliente lo parte. (Después, 64 KB en el cliente y 96 KB y 150
+  registros como mucho en el servidor: ver «Límites de la plataforma» en sincronizacion.md.)
 
 **Cuotas del plan gratuito** (documentación de Cloudflare, 23-12-2026): 100.000 peticiones al día y 10 ms de CPU por
 petición en el Worker; en D1, 5 millones de filas leídas y 100.000 escritas al día, 500 MB por base de datos y 5 GB en

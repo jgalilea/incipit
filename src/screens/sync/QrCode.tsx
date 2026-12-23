@@ -5,7 +5,8 @@ import { encode } from 'uqr'
  * Un solo `path` con un cuadrado por módulo: nítido a cualquier tamaño.
  */
 export function QrCode({ text, label }: { text: string; label: string }) {
-  const { data, size } = encode(text, { ecc: 'M', border: 0 })
+  // Con 4 módulos de margen en blanco, como pide el estándar (con menos, algunas cámaras no lo leen).
+  const { data, size } = encode(text, { ecc: 'M', border: 4 })
   let d = ''
   data.forEach((row, y) =>
     row.forEach((on, x) => {

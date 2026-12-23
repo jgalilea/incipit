@@ -9,22 +9,25 @@ import { stamp } from './stamp'
 import type { Book } from '../lib/model'
 import { deduceStatus, sortReadings } from '../lib/readings'
 
+/** El orden de los gemelos: el más antiguo en la biblioteca primero; si empatan, por id (igual en todos los dispositivos). */
+export const byAge = (a: Book, b: Book): number => a.addedAt.localeCompare(b.addedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+
 /**
  * Si ya hay otro libro de la misma obra, se funden en uno (el más antiguo en
  * la biblioteca) con todas las lecturas. Devuelve el id del que queda.
  *
  * La sincronización (src/sync/normalize.ts) pasa sus propios gemelos (también
- * los que comparten id de Goodreads) y pide un orden estable: los dos
- * dispositivos tienen que elegir el mismo libro aunque sus `updatedAt` aún no
- * coincidan, así que el empate se deshace por id.
+ * los que comparten id de Goodreads). El orden es siempre estable (fecha de
+ * alta y, si empatan, id): dos dispositivos que funden la misma pareja cada uno
+ * por su cuenta (el catálogo, al emparejar) tienen que quedarse con el mismo
+ * libro. Si cada uno borrara el otro, tras sincronizar desaparecerían los dos
+ * (revisión independiente, 23-12-2026).
  */
-export async function mergeDuplicates(book: Book, opts: { twins?: Book[]; stableOrder?: boolean } = {}): Promise<string> {
+export async function mergeDuplicates(book: Book, opts: { twins?: Book[] } = {}): Promise<string> {
   if (!book.workId && !opts.twins) return book.id
   const twins = opts.twins ?? (await db.books.where('workId').equals(book.workId!).toArray()).filter((b) => !b.deleted && b.id !== book.id)
   if (!twins.length) return book.id
-  const all = [book, ...twins].sort(
-    (a, b) => a.addedAt.localeCompare(b.addedAt) || (opts.stableOrder ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.updatedAt - b.updatedAt),
-  )
+  const all = [book, ...twins].sort(byAge)
   const target = all[0]!
   const others = all.slice(1)
 

@@ -59,6 +59,14 @@ function KeyText({ value, masked = false }: { value: string; masked?: boolean })
   )
 }
 
+/** La clave para leerla en voz alta: carácter a carácter, con una pausa entre grupos. */
+function spell(key: string): string {
+  return key
+    .split('-')
+    .map((g) => g.split('').join(' '))
+    .join(', ')
+}
+
 /** Copia la clave (o, sin portapapeles, la deja seleccionada para copiarla a mano). */
 async function copyText(text: string, fallback?: HTMLElement | null): Promise<boolean> {
   try {
@@ -228,7 +236,8 @@ function KeyView({ value, onSaved }: { value: string; onSaved: () => void }) {
       <h1 className="page-title">{t.sync.keyTitle}</h1>
       <p className="lead">{t.sync.keyLead}</p>
       <Section n={1} title={t.sync.keepIt} />
-      <div className="key-box" ref={box} data-testid="sync-key" aria-label={value}>
+      <p className="visually-hidden">{spell(value)}</p>
+      <div className="key-box" ref={box} data-testid="sync-key" aria-hidden="true">
         <KeyText value={value} />
       </div>
       <div className="actions">
@@ -295,7 +304,9 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
   const [error, setError] = useState('')
   const [scanning, setScanning] = useState(false)
   const [joining, setJoining] = useState<0 | 1 | 2>(0)
-  const started = useRef(false)
+  // Un código que llega en el enlace (/vincular#código) no se canjea sin preguntar: cualquiera podría
+  // mandar un enlace de su biblioteca y llevarse la tuya (revisión independiente, 23-12-2026).
+  const [offered, setOffered] = useState(autoCode)
   const status = useSyncStatus()
 
   const go = useCallback(
@@ -314,12 +325,6 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
   )
 
   const redeem = useCallback((code: string) => void go((cb) => actions.link({ kind: 'code', value: code }, cb)), [go])
-
-  useEffect(() => {
-    if (!autoCode || started.current) return
-    started.current = true
-    redeem(autoCode)
-  }, [autoCode, redeem])
 
   const onScan = useCallback(
     (code: string) => {
@@ -348,6 +353,37 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
       </main>
     )
   }
+
+  if (offered)
+    return (
+      <main className="screen sync">
+        <nav className="subnav caps">
+          <button type="button" className="link" onClick={onBack}>
+            ← {t.sync.title}
+          </button>
+        </nav>
+        <h1 className="page-title">{t.sync.linkTitle}</h1>
+        <Section n={1} title={t.sync.confirmLinkTitle} />
+        <p className="lead">{t.sync.confirmLink}</p>
+        <p className="note num">{t.sync.confirmLinkCode(offered)}</p>
+        {!!books?.length && <p className="note">{t.sync.mergeHint(books.length)}</p>}
+        <div className="actions">
+          <button
+            type="button"
+            className="btn btn-solid"
+            onClick={() => {
+              setOffered(null)
+              redeem(offered)
+            }}
+          >
+            {t.sync.link}
+          </button>
+          <button type="button" className="btn" onClick={() => setOffered(null)}>
+            {t.cancel}
+          </button>
+        </div>
+      </main>
+    )
 
   const submit = () => {
     const clean = text.trim()
@@ -474,7 +510,7 @@ function useNow(ms: number): number {
   return now
 }
 
-type Confirm = { kind: 'device'; id: string; name: string } | { kind: 'newKey' } | { kind: 'unlink' } | { kind: 'delete' } | null
+type Confirm = { kind: 'device' | 'passkey'; id: string; name: string } | { kind: 'newKey' } | { kind: 'unlink' } | { kind: 'delete' } | null
 
 function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
   const toast = useToast()
@@ -540,7 +576,10 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
         </button>
       </nav>
       <h1 className="page-title">{t.sync.title}</h1>
-      <p className={`sync-status ${line.cls}`} role="status">
+      <p className={`sync-status ${line.cls}`}>
+        <span role="status" className="visually-hidden">
+          {t.sync.syncPhase[status.phase] ?? ''}
+        </span>
         <span>
           {line.text}
           {line.detail && <small>{line.detail}</small>}
@@ -551,7 +590,7 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
       </p>
 
       <Section n={1} title={t.sync.linkOther} />
-      <LinkQr devices={account?.devices.length ?? 0} onUsed={refresh} />
+      <LinkQr onUsed={refresh} />
 
       <Section n={2} title={t.sync.devices} aside={account?.devices.length} />
       {accountError && <p className="note">{accountError}</p>}
@@ -592,19 +631,34 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
       <Section n={3} title={t.sync.passkeys} aside={account?.passkeys.length} />
       {account && !account.passkeys.length && <p className="note flush">{t.sync.noPasskeys}</p>}
       {account?.passkeys.map((p) => (
-        <div className="setting-row" key={p.id}>
-          <span>
-            {p.device || '—'}
-            <small>{t.sync.passkeyRow(date(p.createdAt))}</small>
-          </span>
-          <button
-            type="button"
-            className="btn-small"
-            disabled={busy}
-            onClick={() => act(() => actions.removePasskey(p.id), () => (toast({ message: t.sync.passkeyRemoved }), void refresh()))}
-          >
-            {t.sync.removePasskey}
-          </button>
+        <div key={p.id}>
+          <div className="setting-row">
+            <span>
+              {p.device || '—'}
+              <small>{t.sync.passkeyRow(date(p.createdAt))}</small>
+            </span>
+            <button type="button" className="btn-small" onClick={() => setConfirm({ kind: 'passkey', id: p.id, name: p.device || '—' })}>
+              {t.sync.removePasskey}
+            </button>
+          </div>
+          {confirm?.kind === 'passkey' && confirm.id === p.id && (
+            <div className="confirm">
+              <p>{t.sync.removePasskeyAsk(confirm.name)}</p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="btn btn-solid"
+                  disabled={busy}
+                  onClick={() => act(() => actions.removePasskey(p.id), () => (toast({ message: t.sync.passkeyRemoved }), void refresh()))}
+                >
+                  {t.sync.removePasskey}
+                </button>
+                <button type="button" className="btn" onClick={() => setConfirm(null)}>
+                  {t.cancel}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       ))}
       {actions.passkeysSupported() ? (
@@ -626,7 +680,8 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
       <Section n={4} title={t.sync.key} />
       {state.key ? (
         <>
-          <div className={`key-box${showKey ? '' : ' masked'}`} ref={keyBox} data-testid="sync-key" aria-label={showKey ? state.key : t.sync.key}>
+          <p className="visually-hidden">{showKey ? spell(state.key) : t.sync.keyHidden}</p>
+          <div className={`key-box${showKey ? '' : ' masked'}`} ref={keyBox} data-testid="sync-key" aria-hidden="true">
             <KeyText value={state.key} masked={!showKey} />
           </div>
           <div className="actions">
@@ -748,19 +803,20 @@ function SyncDetails() {
 }
 
 /** QR con un código de vinculación de un solo uso (10 minutos). Avisa cuando otro dispositivo lo usa. */
-function LinkQr({ devices, onUsed }: { devices: number; onUsed: () => void }) {
+function LinkQr({ onUsed }: { onUsed: () => void }) {
   const [code, setCode] = useState<LinkCode | null>(null)
   const [error, setError] = useState('')
   const [used, setUsed] = useState<string | null>(null)
   const now = useNow(1000)
-  const baseline = useRef(0)
+  /** Cuándo se creó el código, con la hora del servidor: un dispositivo dado de alta desde entonces es el que lo usó. */
+  const since = useRef(0)
 
   const open = async () => {
     setError('')
     setUsed(null)
     try {
-      baseline.current = devices
       const c = await actions.createLinkCode()
+      since.current = c.expiresAt - LINK_CODE_TTL
       // La cuenta atrás va con el reloj de este dispositivo desde que llega el código: si su hora no
       // coincide con la del servidor, restar la `expiresAt` del servidor daría cualquier cosa.
       setCode({ ...c, expiresAt: Date.now() + LINK_CODE_TTL - 5000 })
@@ -769,15 +825,18 @@ function LinkQr({ devices, onUsed }: { devices: number; onUsed: () => void }) {
     }
   }
 
-  // Mientras se ve el QR, se mira cada pocos segundos si entró un dispositivo nuevo.
+  // Mientras se ve el QR (y no ha caducado), se mira cada pocos segundos si entró un dispositivo nuevo.
+  // Con la pestaña oculta o el código caducado, no: cada consulta cuenta en los límites diarios de D1.
   useEffect(() => {
     if (!code || used) return
     const id = setInterval(async () => {
+      if (Date.now() >= code.expiresAt) return clearInterval(id)
+      if (document.visibilityState === 'hidden') return
       try {
         const info = await actions.loadAccount()
-        if (info.devices.length > baseline.current) {
-          const newest = [...info.devices].sort((a, b) => b.createdAt - a.createdAt)[0]!
-          setUsed(newest.device || '—')
+        const fresh = info.devices.filter((d) => !d.current && d.createdAt >= since.current).sort((a, b) => b.createdAt - a.createdAt)[0]
+        if (fresh) {
+          setUsed(fresh.device || '—')
           setCode(null)
           onUsed()
         }
@@ -826,7 +885,7 @@ function LinkQr({ devices, onUsed }: { devices: number; onUsed: () => void }) {
     )
   return (
     <div className="qr-panel">
-      <QrCode text={`${location.origin}/vincular#${code.code}`} label={t.sync.showQr} />
+      <QrCode text={`${location.origin}/vincular#${code.code}`} label={t.sync.qrAlt} />
       <div>
         <p className="caps muted">{t.sync.orTypeCode}</p>
         <p className="qr-code" data-testid="link-code">

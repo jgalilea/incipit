@@ -1615,6 +1615,7 @@
 }
 
 .sync-mark {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1625,6 +1626,13 @@
   font: 600 9.5px/1 var(--sans);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+/* La marca es pequeña a la vista, pero se puede tocar sin afinar (al menos 24 px de alto). */
+.sync-mark::after {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
 }
 
 .sync-mark::before,
@@ -1780,7 +1788,6 @@
   display: block;
   width: 148px;
   height: 148px;
-  padding: 8px;
   background: #fff;
   outline: 2px solid var(--rule);
 }

@@ -91,6 +91,23 @@ export function Scanner({ onCode, onCancel }: { onCode: (code: string) => void; 
     }
   }, [onCode])
 
+  // Un diálogo: el foco va dentro (al botón de cancelar) y Escape lo cierra; al cerrar, vuelve a donde estaba.
+  const cancel = useRef<HTMLButtonElement>(null)
+  const onCancelNow = useRef(onCancel)
+  onCancelNow.current = onCancel
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    cancel.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancelNow.current()
+    }
+    addEventListener('keydown', onKey)
+    return () => {
+      removeEventListener('keydown', onKey)
+      before?.focus()
+    }
+  }, [])
+
   return (
     <div className="scanner" role="dialog" aria-modal="true" aria-label={t.sync.scan}>
       <div className="scanner-view">
@@ -99,7 +116,7 @@ export function Scanner({ onCode, onCancel }: { onCode: (code: string) => void; 
       </div>
       <div className="scanner-foot">
         <p role="status">{message}</p>
-        <button type="button" className="btn" onClick={onCancel}>
+        <button type="button" className="btn" onClick={onCancel} ref={cancel}>
           {t.cancel}
         </button>
       </div>
