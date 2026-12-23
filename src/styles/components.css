@@ -2062,21 +2062,21 @@
   cursor: pointer;
 }
 
-.hit-preview {
+.hits li {
   position: relative;
 }
 
-.hit-preview-close {
+/* La «×» va en la fila del resultado abierto, a la derecha, centrada en ella. */
+.hit-close {
   position: absolute;
-  /* Bajo la raya de los datos, a la altura de «Autor». */
-  top: 20px;
+  /* A la altura de la portada del resultado (48 × 72, con 10 de margen arriba). */
+  top: 10px;
   right: 0;
-  z-index: 1;
+  height: 72px;
   margin: 0 -10px 0 0;
 }
 
-/* Que el autor (primera fila de datos) no quede debajo de la «×». */
-.hit-preview .book-data > div:first-child {
+.hits li.open > .hit {
   padding-right: 34px;
 }
 

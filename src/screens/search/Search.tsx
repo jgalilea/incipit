@@ -14,6 +14,7 @@ import { HitPreview } from './HitPreview'
 import { navigate, replaceUrlSilently } from '../../router'
 import { STATUS_LABEL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
+import { CloseButton } from '../../ui/CloseButton'
 import { useToast } from '../../ui/Toast'
 
 const HIT_SORTS: SortOption<HitSort>[] = [
@@ -248,6 +249,8 @@ export function Search({ initial }: { initial?: string }) {
                     )}
                   </span>
                 </button>
+                {/* «×» en la fila del resultado (encima de la raya), para que se lea como «cerrar este resultado». */}
+                {expanded && <CloseButton className="hit-close" label={t.closeLabels.detail} onClick={() => setOpen(null)} />}
                 {expanded && (
                   <HitPreview
                     hit={h}
@@ -257,7 +260,6 @@ export function Search({ initial }: { initial?: string }) {
                     onUndo={() => void undo(h.workId)}
                     onEdition={(e) => setChosen((c) => ({ ...c, [h.workId]: e }))}
                     knownSeries={hitSeries[h.workId]}
-                    onClose={() => setOpen(null)}
                     onSeries={(found) => setSeries((s) => (s[h.workId] ? s : { ...s, [h.workId]: found }))}
                   />
                 )}
