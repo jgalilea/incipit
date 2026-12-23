@@ -4,13 +4,12 @@
  * guarda su SHA-256 (con tanta entropía no hace falta un hash lento).
  */
 import { isCode, isKey, newCode, newKey, normalize } from '../src/sync/key'
-import type { AccountCreated, AccountInfo, DeviceInfo, LinkCode, PasskeyInfo } from '../src/sync/protocol'
+import { LINK_CODE_TTL, type AccountCreated, type AccountInfo, type DeviceInfo, type LinkCode, type PasskeyInfo } from '../src/sync/protocol'
 import { randomId, sha256 } from './crypto'
 import { ApiError, json, readJson, sessionCookies, shortText } from './http'
 import { type Ctx, DEVICE_LENGTH, limitAuth, newSession, publicSessionId, requireSession } from './session'
 
-/** Un código de vinculación vale 10 minutos. */
-export const LINK_CODE_TTL = 10 * 60 * 1000
+export { LINK_CODE_TTL }
 const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 /** Valor del secreto que, solo en localhost, se salta Turnstile (desarrollo y pruebas). */
 export const TURNSTILE_BYPASS = 'local-bypass'

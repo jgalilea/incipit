@@ -96,6 +96,9 @@ export interface AccountInfo {
   records: number
 }
 
+/** Un código de vinculación vale 10 minutos. */
+export const LINK_CODE_TTL = 10 * 60 * 1000
+
 export interface LinkCode {
   /** 8 caracteres en base32 de Crockford, en dos grupos (`7K2M-Q9XF`). */
   code: string

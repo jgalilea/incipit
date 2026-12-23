@@ -2,7 +2,7 @@ import { href, navigate, type Route } from '../router'
 import { t } from '../strings'
 
 const TABS = [
-  { route: { name: 'library' }, label: t.tabs.library, match: ['library', 'shelf', 'book', 'settings', 'import', 'review', 'manual'] },
+  { route: { name: 'library' }, label: t.tabs.library, match: ['library', 'shelf', 'book', 'settings', 'sync', 'privacy', 'import', 'review', 'manual'] },
   { route: { name: 'search' }, label: t.tabs.search, match: ['search'] },
   { route: { name: 'summary' }, label: t.tabs.summary, match: ['summary'] },
 ] as const satisfies readonly { route: Route; label: string; match: readonly Route['name'][] }[]

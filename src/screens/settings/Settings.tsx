@@ -13,6 +13,20 @@ import { Icon } from '../../ui/Icon'
 import { Section } from '../../ui/Section'
 import { Segmented } from '../../ui/Segmented'
 import { useToast } from '../../ui/Toast'
+import { useSyncState, useSyncStatus } from '../../sync/useSync'
+import type { SyncState, SyncStatus } from '../../sync/state'
+
+/** Estado corto de la sincronización para la fila de Ajustes. */
+function syncRow(state: SyncState | undefined, status: SyncStatus): string {
+  const s = t.sync.settingsRow
+  if (!state) return ''
+  if (!state.linked) return state.lost ? s.lost : s.off
+  if (status.phase === 'syncing') return s.syncing
+  if (status.phase === 'offline') return s.offline
+  if (status.phase === 'error') return s.error
+  const last = status.lastSync ?? state.lastSync
+  return last ? s.on(t.sync.ago(Date.now() - last)) : s.syncing
+}
 
 const VERSION = '2.0'
 
@@ -20,6 +34,8 @@ export function Settings() {
   const settings = useSettings()
   const stats = useImportStats()
   const toast = useToast()
+  const syncState = useSyncState()
+  const syncStatus = useSyncStatus()
   const [dark, setDark] = useState(systemIsDark())
   const isDark = settings.theme === 'dark' || (settings.theme === 'auto' && dark)
 
@@ -117,6 +133,11 @@ export function Settings() {
       <p className="note">{t.settings.countryHint}</p>
 
       <Section n={3} title={t.settings.data} />
+      <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'sync' })}>
+        <span>{t.settings.sync}</span>
+        <b>{syncRow(syncState, syncStatus)}</b>
+        <Icon name="chevron" size={14} />
+      </button>
       <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'import' })}>
         <span>{t.settings.importGoodreads}</span>
         <b>{stats?.pending ? `${stats.total - stats.pending} / ${stats.total}` : ''}</b>
@@ -145,9 +166,14 @@ export function Settings() {
         <b>CSV</b>
         <Icon name="chevron" size={14} />
       </button>
-      <p className="note">{t.settings.privacy}</p>
+      <p className="note">{syncState?.linked ? t.settings.privacySynced : t.settings.privacy}</p>
 
       <Section n={4} title={t.settings.about} />
+      <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'privacy' })}>
+        <span>{t.settings.privacyRow}</span>
+        <b />
+        <Icon name="chevron" size={14} />
+      </button>
       <a className="setting-row link-row" href="https://github.com/jgalilea/incipit/issues" target="_blank" rel="noopener noreferrer">
         <span>{t.settings.feedback}</span>
         <b>GitHub</b>

@@ -12,8 +12,8 @@
  * dos dispositivos con los mismos datos llegan al mismo resultado. Lo que se
  * escribe aquí son cambios locales: vuelven al servidor en la siguiente vuelta.
  */
-import { mergeDuplicates } from '../catalog/apply'
 import { db } from '../db/db'
+import { mergeDuplicates } from '../db/duplicates'
 import { stamp } from '../db/stamp'
 import type { Book, ProgressMark, Reading } from '../lib/model'
 import { deduceStatus } from '../lib/readings'

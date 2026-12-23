@@ -41,13 +41,15 @@ const Summary = screen(() => import('./screens/summary/Summary').then((m) => m.S
 const Import = screen(() => import('./screens/import/Import').then((m) => m.Import))
 const Review = screen(() => import('./screens/import/Review').then((m) => m.Review))
 const ManualAdd = screen(() => import('./screens/book/ManualAdd').then((m) => m.ManualAdd))
+const Sync = screen(() => import('./screens/sync/Sync').then((m) => m.Sync))
+const Privacy = screen(() => import('./screens/privacy/Privacy').then((m) => m.Privacy))
 
 /**
  * En cuanto la app está quieta se carga el resto de pantallas: el arranque
  * sigue siendo ligero y, al tocar, la pantalla ya está lista.
  */
 function preloadScreens() {
-  const all = [BookDetail, Shelf, Search, Summary, Settings, ManualAdd, Import, Review]
+  const all = [BookDetail, Shelf, Search, Summary, Settings, ManualAdd, Import, Review, Sync, Privacy]
   const run = () => {
     all.forEach((s) => void s.preload().catch(() => undefined))
     // Respuestas del catálogo guardadas hace más de 30 días: fuera (la caché no paraba de crecer).
@@ -76,6 +78,8 @@ const TITLES: Partial<Record<Route['name'], string>> = {
   import: 'Importar de Goodreads',
   review: 'Revisar la importación',
   manual: 'Añadir a mano',
+  sync: 'Sincronizar dispositivos',
+  privacy: 'Privacidad',
 }
 
 function Screen({ route }: { route: Route }) {
@@ -92,6 +96,10 @@ function Screen({ route }: { route: Route }) {
       return <ManualAdd />
     case 'settings':
       return <Settings />
+    case 'sync':
+      return <Sync link={route.link} />
+    case 'privacy':
+      return <Privacy />
     case 'summary':
       return <Summary />
     case 'import':
@@ -138,6 +146,9 @@ function Shell() {
     // Lo que quedó a medio guardar al cerrarse la app (notas, progreso), y la importación donde se quedó.
     void applyPending().catch(() => undefined)
     void resumeMatching()
+    // Sincronización en segundo plano (solo hace peticiones si este dispositivo está vinculado).
+    // El motor se carga aparte: no hace falta para pintar la Biblioteca.
+    void import('./sync/engine').then((m) => m.initSync()).catch(() => undefined)
     preloadScreens()
     const onOnline = () => void resumeMatching()
     window.addEventListener('online', onOnline)

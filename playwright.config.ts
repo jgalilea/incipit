@@ -12,7 +12,7 @@ import { join } from 'node:path'
  * Usa el Chromium ya instalado en ~/.cache/ms-playwright (o CHROMIUM=/ruta).
  * Open Library no se toca: las pruebas responden con datos fijos (tests/e2e/fixtures).
  */
-function installedChromium(): string | undefined {
+export function installedChromium(): string | undefined {
   if (process.env.CHROMIUM) return process.env.CHROMIUM
   const base = join(homedir(), '.cache/ms-playwright')
   if (!existsSync(base)) return undefined

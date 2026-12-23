@@ -13,6 +13,9 @@ export type Route =
   | { name: 'search'; q?: string }
   | { name: 'manual' }
   | { name: 'settings' }
+  /** Ajustes → «Sincronizar dispositivos». `link`: se llegó leyendo el QR con la cámara del sistema. */
+  | { name: 'sync'; link?: boolean }
+  | { name: 'privacy' }
   | { name: 'summary' }
   | { name: 'import' }
   | { name: 'review' }
@@ -43,7 +46,11 @@ export function parse(path: string, search = ''): Route {
   if (a === 'libro' && b) return { name: 'book', id: b }
   if (a === 'buscar') return { name: 'search', q: new URLSearchParams(search).get('q') ?? undefined }
   if (a === 'nuevo') return { name: 'manual' }
+  if (a === 'ajustes' && b === 'sincronizar') return { name: 'sync' }
   if (a === 'ajustes') return { name: 'settings' }
+  // El QR de vinculación lleva /vincular#CÓDIGO: el código va en el fragmento, que no llega al servidor.
+  if (a === 'vincular') return { name: 'sync', link: true }
+  if (a === 'privacidad') return { name: 'privacy' }
   if (a === 'resumen') return { name: 'summary' }
   if (a === 'importar') return { name: 'import' }
   if (a === 'revisar') return { name: 'review' }
@@ -65,6 +72,10 @@ export function href(route: Route): string {
       return '/nuevo'
     case 'settings':
       return '/ajustes'
+    case 'sync':
+      return route.link ? '/vincular' : '/ajustes/sincronizar'
+    case 'privacy':
+      return '/privacidad'
     case 'summary':
       return '/resumen'
     case 'import':
