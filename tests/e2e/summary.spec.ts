@@ -20,6 +20,8 @@ test('resumen por periodos y la imagen en las cuatro plantillas y los tres forma
   // 2026: La sombra del viento, terminada el 14-01-2026 (relectura).
   await expect(page.locator('.summary-hero')).toContainText('1')
   await expect(page.locator('.facts')).toContainText('Relecturas1')
+  // Se ve qué países cuentan (el de Zafón, del Wikidata simulado).
+  await expect(page.locator('.summary-countries')).toContainText('España')
   // Año anterior: 2025 tiene Dune (06-2025).
   await page.getByRole('button', { name: 'Periodo anterior' }).click()
   await expect(page.locator('.period-step b')).toHaveText('2025')

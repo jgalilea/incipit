@@ -198,6 +198,12 @@ export function Summary() {
               <dd className="num">{summary.rereads}</dd>
             </div>
           </dl>
+          {summary.countries.length > 0 && (
+            // Cuáles cuentan: el país donde nació cada autor (decisiones.md).
+            <p className="note summary-countries">
+              {summary.countries.length === 1 ? 'País' : 'Países'} de los autores (donde nacieron): {summary.countries.join(' · ')}
+            </p>
+          )}
           {summary.withoutPages > 0 && (
             <p className="note">
               {summary.withoutPages === 1

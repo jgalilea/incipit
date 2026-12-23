@@ -401,12 +401,17 @@ async function renderE(
 /* ------------------------------------------------------- tipográfica */
 
 const TIPO = {
-  '916': { hero: 230, sub: 26, line: 30, bars: 40 },
-  '45': { hero: 160, sub: 22, line: 22, bars: 30 },
-  '11': { hero: 120, sub: 18, line: 17, bars: 0 },
+  '916': { hero: 230, sub: 26, line: 30, bars: 40, favLines: 3 },
+  '45': { hero: 160, sub: 22, line: 22, bars: 30, favLines: 2 },
+  '11': { hero: 120, sub: 18, line: 17, bars: 0, favLines: 2 },
 } as const
 
-/** Cartel suizo en blanco y negro, sin portadas: la cifra enorme y cuatro líneas. */
+/**
+ * Cartel suizo en blanco y negro, sin portadas: la cifra enorme, tres líneas
+ * (páginas, nota, países), el favorito y las barras de los meses al pie. La
+ * cifra crece hasta llenar el hueco que dejan las líneas (antes quedaba un
+ * vacío grande en 9:16), y el favorito va a lo ancho en hasta dos líneas.
+ */
 async function renderTipo(data: ExportData, format: ExportFormat, accent: AccentId): Promise<HTMLCanvasElement> {
   const { canvas, ctx, W, H } = await setup(format)
   const { font, caps } = textTools(ctx)
@@ -423,19 +428,39 @@ async function renderTipo(data: ExportData, format: ExportFormat, accent: Accent
   caps(data.period, W - pad, pad + 8, 8.5, 'right')
   ctx.fillRect(pad, pad + 14, innerW, 2)
 
-  // La cifra, tan grande como quepa a lo ancho.
-  let size: number = T.hero
+  // El favorito: a lo ancho, en una o dos líneas (tres en 9:16), encogiéndose hasta un 70 % si hace falta.
+  const fav = data.favorite
+  let favSize: number = T.line
+  let favLines: string[] = []
+  if (fav) {
+    for (; favSize >= T.line * 0.7; favSize -= 1) {
+      font(700, favSize, -0.045)
+      favLines = wrap(ctx, fav.title, innerW, 99)
+      if (favLines.length <= T.favLines) break
+    }
+    font(700, favSize, -0.045)
+    favLines = wrap(ctx, fav.title, innerW, T.favLines)
+  }
+  const lineH = T.line + 14
+  const favH = fav ? 10 + 12 + favLines.length * favSize * 1.02 + 6 : 0
+  const barsH = T.bars ? T.bars + 14 : 0
+
+  // La cifra, tan grande como quepa a lo ancho y en el alto que queda libre.
+  const numTop = pad + 26
+  const subH = T.sub + 10
+  font(800, 100, -0.07)
+  const widthFit = ((innerW + 8) * 100) / ctx.measureText(String(data.books)).width
+  const heightFit = (n: number) => (H - pad - (n * lineH + favH + barsH) - numTop - subH - 18) / 0.74
+  // Si la cifra no puede crecer más a lo ancho (tres cifras), el hueco lo llena una cuarta línea (relecturas).
+  const stats = data.stats.slice(0, heightFit(4) >= widthFit ? 4 : 3)
+  const size = Math.max(T.hero * 0.5, Math.min(widthFit, heightFit(stats.length)))
   font(800, size, -0.07)
-  const w = ctx.measureText(String(data.books)).width
-  if (w > innerW + 8) size = (size * (innerW + 8)) / w
-  font(800, size, -0.07)
-  const numTop = pad + 24
   const numBase = numTop + size * 0.72
   ctx.fillText(String(data.books), pad - size * 0.035, numBase)
   font(700, T.sub, -0.04)
   ctx.fillText(data.books === 1 ? 'libro leído' : 'libros leídos', pad, numBase + T.sub + 6)
 
-  // Las líneas, de abajo arriba; las barras de los meses, al pie (no en 1:1).
+  // De abajo arriba: barras, favorito y las tres líneas.
   let y = H - pad
   if (T.bars) {
     const max = Math.max(1, ...data.rows.map((r) => r.pages))
@@ -447,27 +472,25 @@ async function renderTipo(data: ExportData, format: ExportFormat, accent: Accent
       ctx.fillRect(pad + i * (colW + gap), y - h, colW, h)
     })
     ctx.fillStyle = ink
-    y -= T.bars + 10
+    y -= barsH
   }
-  const fav = data.favorite
-  const lines: { value: string; label: string; accent?: boolean }[] = [
-    ...data.stats.slice(0, 3).map((s) => ({ value: s.value, label: s.label })),
-    ...(fav ? [{ value: fav.title, label: 'Favorito', accent: true }] : []),
-  ]
-  const lineH = T.line + 14
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const l = lines[i]!
-    ctx.fillStyle = l.accent ? colors.text : ink
-    font(700, T.line, -0.045)
-    caps(l.label, W - pad, y - 4, 9, 'right')
-    ctx.fillStyle = l.accent ? colors.text : ink
-    font(700, T.line, -0.045)
-    // Un título largo se encoge hasta un 70 % antes de cortarse.
-    const room = innerW - 90
-    const tw = ctx.measureText(l.value).width
-    if (tw > room) font(700, Math.max(T.line * 0.7, (T.line * room) / tw), -0.045)
-    ctx.fillText(ellipsis(ctx, l.value, room), pad, y - 4)
+  if (fav) {
+    ctx.fillStyle = colors.text
+    font(700, favSize, -0.045)
+    const lh = favSize * 1.02
+    favLines.forEach((l, i) => ctx.fillText(l, pad, y - 6 - (favLines.length - 1 - i) * lh))
+    y -= 6 + favLines.length * lh
+    caps('Favorito', pad, y - 2, 9)
+    y -= 10 + 12
     ctx.fillStyle = ink
+    ctx.fillRect(pad, y + 8, innerW, 1)
+  }
+  for (let i = stats.length - 1; i >= 0; i--) {
+    const l = stats[i]!
+    ctx.fillStyle = ink
+    caps(l.label, W - pad, y - 4, 9, 'right')
+    font(700, T.line, -0.045)
+    ctx.fillText(ellipsis(ctx, l.value, innerW - 90), pad, y - 4)
     y -= lineH
     ctx.fillRect(pad, y + 2, innerW, 1)
   }
@@ -571,7 +594,11 @@ async function renderMuro(
   // Si la placa ha salido más grande de lo justo, la cifra crece hasta llenarla (hasta el doble).
   const fixedH = plateH - big * 0.78
   font(800, big, -0.065)
-  const grow = Math.min(2, (L.blockCols * w - 30) / Math.max(1, ctx.measureText(String(data.books)).width), (L.blockRows * h - fixedH) / (big * 0.78))
+  const grow = Math.min(
+    2,
+    (L.blockCols * w - 30) / Math.max(1, ctx.measureText(String(data.books)).width),
+    (L.blockRows * h - fixedH) / (big * 0.78),
+  )
   const size = big * Math.max(1, grow)
   ctx.fillStyle = colors.on
   caps(head, 16, H - 12 - 9 - 8 - size * 0.78 - 8)
@@ -618,7 +645,7 @@ async function renderCal(
   const coverH = rowH * 0.82
   const coverW = coverH / 1.5
   const labelW = 30
-  const pagesW = 44
+  const pagesW = 64
   // Cuántas portadas caben por fila (las que no quepan se resumen con «+n»).
   const fit = Math.max(1, Math.floor((innerW - labelW - pagesW - 12 + 2) / (coverW + 2)))
   // Si no caben todas, las últimas casillas son para el «+n» (unos 20 de ancho).
@@ -643,7 +670,8 @@ async function renderCal(
     ctx.fillStyle = r.best && r.pages ? colors.text : '#767676'
     font(700, 9)
     ctx.textAlign = 'right'
-    ctx.fillText(r.pages.toLocaleString('es-ES'), W - px, mid + 3)
+    // Con «págs.» para que se entienda qué es la columna.
+    ctx.fillText(`${r.pages.toLocaleString('es-ES')} págs.`, W - px, mid + 3)
     ctx.textAlign = 'left'
     ctx.fillStyle = '#e6e6e6'
     ctx.fillRect(px, top + rowH - 1, innerW, 1)

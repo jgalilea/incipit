@@ -37,7 +37,9 @@ function backup(n: number) {
   const books = []
   const readings = []
   for (let i = 0; i < n; i++) {
-    const [title, author, cover, pages, rating, start, end] = BOOKS[i % BOOKS.length]!
+    const [title0, author, cover, pages, rating, start, end] = BOOKS[i % BOOKS.length]!
+    // Con 6 libros, un favorito de título largo (se cortaba en la tipográfica).
+    const title = n === 6 && i === 0 ? 'Club del Misterio número 037: Goldfinger, una aventura de James Bond' : title0
     const id = `b${i}`
     books.push({
       id,
