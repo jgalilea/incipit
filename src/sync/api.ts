@@ -3,7 +3,7 @@
  * la cookie de sesión (`HttpOnly`) viaja sola.
  */
 import { syncLog } from './log'
-import type { AccountCreated, AccountInfo, ApiErrorCode, LinkCode, SyncRequest, SyncResponse } from './protocol'
+import type { AccountCreated, AccountInfo, ApiErrorCode, DeviceInfo, LinkCode, SyncRequest, SyncResponse } from './protocol'
 
 /**
  * Error de la API con su código; `network` si no hubo respuesta y `blocked` si
@@ -33,7 +33,7 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
   signal?.addEventListener('abort', onAbort)
   const started = Date.now()
   // La consulta de la cuenta se repite cada pocos segundos con el QR a la vista: solo se anota si falla.
-  const quiet = method === 'GET' && path === '/api/account'
+  const quiet = method === 'GET' && (path === '/api/account' || path === '/api/devices')
   let res: Response
   let data: unknown = null
   try {
@@ -77,6 +77,7 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
 export const api = {
   createAccount: (turnstile: string, device: string) => call<AccountCreated>('POST', '/api/account', { turnstile, device }),
   account: () => call<AccountInfo>('GET', '/api/account'),
+  devices: () => call<{ devices: DeviceInfo[] }>('GET', '/api/devices'),
   deleteAccount: () => call<{ ok: true }>('DELETE', '/api/account'),
   rotateKey: () => call<AccountCreated>('POST', '/api/account/key'),
   loginWithKey: (key: string, device: string) => call<{ ok: true }>('POST', '/api/login/key', { key, device }),

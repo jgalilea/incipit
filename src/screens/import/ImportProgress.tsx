@@ -16,9 +16,8 @@ export function ImportProgress() {
   const enriching = useSyncExternalStore(subscribeEnrichPending, getEnrichPending)
   if (!s?.pending)
     return enriching >= ENRICH_NOTICE ? (
-      <p className="import-progress caps num" role="status">
-        {t.library.enriching(enriching)}
-      </p>
+      // Sin role="status": el número cambia cada pocos segundos y el lector de pantalla lo repetiría sin parar.
+      <p className="import-progress caps num">{t.library.enriching(enriching)}</p>
     ) : null
   const done = s.total - s.pending
   const pct = s.total ? Math.round((done / s.total) * 100) : 0

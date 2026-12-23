@@ -11,6 +11,7 @@ import { toEdition, type Candidate } from './edition'
 import type { MatchResult } from './match'
 import { descriptionOf, idOf, type OLWork } from './openLibrary'
 import { cleanTitle, splitTitle, yearIn } from './text'
+import { catalogAuthors } from './authors'
 
 export function toWork(w: OLWork, authors: string[]): Work {
   return {
@@ -66,7 +67,7 @@ export async function applyMatch(
       ...book,
       ...fields,
       workId: m.workId,
-      authors: m.authors.length ? m.authors : book.authors,
+      authors: catalogAuthors(book.authors, m.authors),
       originalYear: book.originalYear ?? work.firstPublishYear,
       language: m.fellBackToOriginal ? 'original' : book.language,
       // Edición nueva: hay que volver a completarla con Wikidata y la BNE.

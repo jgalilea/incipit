@@ -111,3 +111,47 @@ describe('Wikidata a través del servidor', () => {
     expect(upstream).toHaveLength(0)
   })
 })
+
+describe('Wikidata a través del servidor: topes y caché (segunda revisión)', () => {
+  it('un tope para todos juntos, además del de cada IP', async () => {
+    const global = new FakeRateLimit(3)
+    const { env } = makeEnv({ WIKIDATA_GLOBAL_LIMIT: global as unknown as RateLimit })
+    const req = { kind: 'details', item: 'Q1' }
+    // Tres IP distintas: entre todas, el tope global.
+    for (const ip of ['198.51.100.1', '198.51.100.2', '198.51.100.3']) expect((await ask(new Device(env, 'x', undefined, ip), req)).status).toBe(200)
+    expect(await ask(new Device(env, 'x', undefined, '198.51.100.4'), req)).toMatchObject({ status: 429, body: { error: 'tooMany' } })
+    expect([...global.counts.keys()]).toEqual(['todos'])
+  })
+
+  it('las consultas que podrían devolver miles de filas llevan LIMIT', () => {
+    expect(buildSparql({ kind: 'seriesMembers', item: 'Q1' })).toMatch(/LIMIT 1000$/)
+    expect(buildSparql({ kind: 'worksOfAuthors', authors: ['Q1'] })).toMatch(/LIMIT 4000$/)
+  })
+
+  it('una consulta repetida sale de la caché de Cloudflare sin llegar a Wikidata', async () => {
+    const stored = new Map<string, Response>()
+    vi.stubGlobal('caches', {
+      default: {
+        match: async (r: Request) => stored.get(r.url)?.clone(),
+        put: async (r: Request, res: Response) => void stored.set(r.url, res),
+      },
+    })
+    const { env } = makeEnv()
+    const d = new Device(env)
+    const req = { kind: 'details', item: 'Q7243' }
+    const first = await ask(d, req)
+    expect(first.res.headers.get('X-Incipit-Cache')).toBe('miss')
+    const second = await ask(d, req)
+    expect(second.res.headers.get('X-Incipit-Cache')).toBe('hit')
+    expect(second.body).toEqual(first.body)
+    expect(upstream).toHaveLength(1)
+    // Se guarda un día; al navegador, sin caché.
+    expect([...stored.values()][0]!.headers.get('Cache-Control')).toBe('public, max-age=86400')
+    expect(second.res.headers.get('Cache-Control')).toBe('no-store')
+    // Un error no se guarda.
+    answer = () => new Response('', { status: 503 })
+    expect((await ask(d, { kind: 'details', item: 'Q1' })).status).toBe(503)
+    expect(stored.size).toBe(1)
+    vi.unstubAllGlobals()
+  })
+})

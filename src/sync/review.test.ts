@@ -324,3 +324,16 @@ describe('el estado guardado', () => {
     expect(await movil.state.saveSyncState({ cursor: 9 }, () => true)).toMatchObject({ cursor: 9 })
   })
 })
+
+describe('deshacer con escrituras a la vez (segunda revisión)', () => {
+  it('lo que se escribe a la vez que el cambio (completar el libro, la sincronización) no se lo lleva «Deshacer»', async () => {
+    const movil = await device('movil')
+    const b = await movil.repo.addBook(book('Nada'), 'reading', TODAY)
+    // El cambio de estado y, a la vez, otra escritura sobre el libro (sin esperar a la primera).
+    const [change] = await Promise.all([movil.repo.setStatus(b.id, 'read', TODAY), movil.db.books.update(b.id, { countries: ['España'] })])
+    await movil.repo.restore(change!.undo)
+    const after = (await movil.db.books.get(b.id))!
+    expect(after.status).toBe('reading')
+    expect(after.countries).toEqual(['España'])
+  })
+})

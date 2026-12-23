@@ -18,6 +18,7 @@ import { splitTitle } from './text'
 import { findWikidata, type WikidataInfo } from './wikidata'
 import { latinAuthorsOfWork, romanizeWith } from './authors'
 import { isLatinName } from '../lib/names'
+import { AUTHORS_FIX, ENRICH_FIX } from './enrichState'
 
 /** La obra en Wikidata a partir de la de Open Library (con sus autores). */
 export async function wikidataForWork(workId: string, titles: string[], opts: FetchOptions = {}, notLinked = false): Promise<WikidataInfo | null> {
@@ -116,7 +117,10 @@ export async function enrichBook(bookId: string, opts: FetchOptions = {}, known?
     for (const [k, v] of Object.entries(patch) as [keyof Book, unknown][]) {
       if (JSON.stringify(current[k]) !== JSON.stringify(v)) (fresh as Record<string, unknown>)[k] = v
     }
-    await db.books.put({ ...current, ...fresh, enrichedAt: failed ? current.enrichedAt : Date.now(), updatedAt: stamp() })
+    // Nunca antes de las fechas de corte: con el reloj del dispositivo atrasado, el libro se volvería a
+    // repasar en cada apertura de la app.
+    const enrichedAt = Math.max(Date.now(), ENRICH_FIX + 1, AUTHORS_FIX + 1)
+    await db.books.put({ ...current, ...fresh, enrichedAt: failed ? current.enrichedAt : enrichedAt, updatedAt: stamp() })
     return Object.keys(fresh).length > 0
   })
 }

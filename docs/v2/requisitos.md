@@ -167,6 +167,10 @@ Además:
 - «Sí, trata de limitar esto al máximo. Si es necesario, pon un mensaje en la app mientras se usa Wikidata y va lenta.»
 - «¿Se quitará el bloqueo?»
 
+## Ronda 15 — Segunda revisión (24-12-2026)
+
+- «Vuelve a lanzar un revisor externo y corrige y mejora lo que encuentre.»
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

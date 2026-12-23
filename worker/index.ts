@@ -5,7 +5,7 @@
  * sirven los recursos estáticos. Usa solo `Request`, `Response`, Web Crypto y
  * D1, así que las pruebas lo ejecutan en Node (worker/test).
  */
-import { accountInfo, createAccount, createLinkCode, deleteAccount, deleteSession, loginWithKey, loginWithLinkCode, logout, rotateKey } from './auth'
+import { accountDevices, accountInfo, createAccount, createLinkCode, deleteAccount, deleteSession, loginWithKey, loginWithLinkCode, logout, rotateKey } from './auth'
 import type { ApiErrorCode } from '../src/sync/protocol'
 import type { Env } from './env'
 import { ApiError, checkWriteRequest, errorResponse, LINKED_COOKIE, readCookie, sessionCookies } from './http'
@@ -21,6 +21,7 @@ type Handler = (ctx: Ctx, param: string) => Promise<Response>
 const ROUTES: [string, string, Handler][] = [
   ['POST', '/api/account', createAccount],
   ['GET', '/api/account', accountInfo],
+  ['GET', '/api/devices', accountDevices],
   ['DELETE', '/api/account', deleteAccount],
   ['POST', '/api/account/key', rotateKey],
   ['POST', '/api/login/key', loginWithKey],

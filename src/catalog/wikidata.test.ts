@@ -310,7 +310,7 @@ describe('plan B: si Wikidata rechaza al navegador, a través del servidor de In
     expect(viaServer).toHaveLength(0)
   })
 
-  it('un 5xx de Wikidata también se intenta por el servidor, pero no se recuerda como rechazo', async () => {
+  it('un 5xx de Wikidata no se pregunta otra vez por el servidor (la cargaría más) ni se recuerda como rechazo', async () => {
     const direct: string[] = []
     const viaServer: unknown[] = []
     vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
@@ -321,10 +321,23 @@ describe('plan B: si Wikidata rechaza al navegador, a través del servidor de In
       direct.push(input)
       return new Response('', { status: 503 })
     })
-    await seriesForWorks(['OL1W'])
-    await seriesForWorks(['OL1W'])
+    await expect(seriesForWorks(['OL1W'])).rejects.toMatchObject({ status: 503 })
+    await expect(seriesForWorks(['OL1W'])).rejects.toMatchObject({ status: 503 })
     expect(direct).toHaveLength(2)
-    expect(viaServer).toHaveLength(2)
+    expect(viaServer).toHaveLength(0)
+  })
+
+  it('lo de fondo: un rechazo se recuerda, y durante esa hora no vuelve a preguntar desde el navegador', async () => {
+    const { direct, viaServer } = blocked()
+    await expect(findWikidata('OL1W', [], ['Dune'], { background: true, retries: 0 })).rejects.toBeTruthy()
+    expect(direct).toHaveLength(1)
+    await expect(findWikidata('OL2W', [], ['Nada'], { background: true, retries: 0 })).rejects.toBeTruthy()
+    expect(direct).toHaveLength(1)
+    expect(viaServer).toHaveLength(0)
+    // Lo del usuario, por el servidor.
+    await seriesForWorks(['OL1W'])
+    expect(direct).toHaveLength(1)
+    expect(viaServer).toHaveLength(1)
   })
 
   it('si el servidor tampoco puede, error (Buscar lo dice)', async () => {

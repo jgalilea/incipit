@@ -85,13 +85,36 @@ const limitFor = (host: string, background: boolean) => {
   return background ? Math.max(1, max - 1) : max
 }
 
+/** Espera turno en la cola del sitio; si se cancela, sale de la cola sin tomarlo. */
+function waitTurn(host: string, background: boolean, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(new CatalogError('Cancelado', 'aborted'))
+  return new Promise<void>((resolve, reject) => {
+    const turn = {
+      background,
+      go: () => {
+        signal?.removeEventListener('abort', onAbort)
+        resolve()
+      },
+    }
+    const onAbort = () => {
+      waiting.set(
+        host,
+        (waiting.get(host) ?? []).filter((w) => w !== turn),
+      )
+      reject(new CatalogError('Cancelado', 'aborted'))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+    waiting.set(host, [...(waiting.get(host) ?? []), turn])
+  })
+}
+
 async function slot(host: string, background = false, signal?: AbortSignal): Promise<() => void> {
   for (;;) {
     const gap = background ? (lastBackground.get(host) ?? 0) + (HOSTS[host]?.backgroundGap ?? 0) : 0
     const pause = background ? Math.max(cooldown.get(host) ?? 0, gap) - Date.now() : 0
     if (pause > 0) await sleep(pause, signal)
     else if ((running.get(host) ?? 0) < limitFor(host, background)) break
-    else await new Promise<void>((go) => waiting.set(host, [...(waiting.get(host) ?? []), { background, go }]))
+    else await waitTurn(host, background, signal)
   }
   if (background) lastBackground.set(host, Date.now())
   running.set(host, (running.get(host) ?? 0) + 1)
@@ -114,6 +137,7 @@ export function resetSlots(): void {
   waiting.clear()
   cooldown.clear()
   lastBackground.clear()
+  inFlight.clear()
 }
 
 /** Dirección completa y comprobada: solo https y solo los sitios de la lista (nada armado con datos externos raros). */
@@ -129,7 +153,7 @@ export function catalogUrl(pathOrUrl: string): URL {
 }
 
 /** Peticiones iguales en vuelo: se comparten (la ficha previa pedía la misma obra tres veces a la vez). */
-const inFlight = new Map<string, Promise<unknown>>()
+const inFlight = new Map<string, { promise: Promise<unknown>; ctrl: AbortController; waiting: number }>()
 
 /**
  * JSON (o texto) de un catálogo: Open Library, Wikidata, Wikipedia o la BNE.
@@ -142,22 +166,43 @@ export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Pro
     const hit = await db.http.get(url)
     if (hit && Date.now() - hit.fetchedAt < maxAge) return hit.body as T | null
   }
-  // Las peticiones iguales que ya están en marcha se comparten; quien la cancela con su señal deja
-  // de esperarla (la petición de fondo sigue para los demás).
-  const key = `${opts.text ? 't' : 'j'}|${opts.persist ? 'p' : ''}|${url}`
-  let shared = inFlight.get(key) as Promise<T | null> | undefined
+  // Las peticiones iguales que ya están en marcha se comparten, pero lo del usuario nunca se suma a una de
+  // fondo (heredaría sus esperas). Quien la cancela deja de esperarla; si ya no la espera nadie, se cancela
+  // también la petición (no sale, o deja su turno): si no, las búsquedas abandonadas seguían gastando
+  // consultas y turnos (segunda revisión independiente, 24-12-2026).
+  const key = `${opts.text ? 't' : 'j'}|${opts.persist ? 'p' : ''}|${opts.background ? 'b' : ''}|${url}`
+  let shared = inFlight.get(key)
   if (!shared) {
-    shared = request<T>(url, { ...opts, signal: undefined }).finally(() => inFlight.delete(key))
-    inFlight.set(key, shared)
+    const ctrl = new AbortController()
+    const entry = { ctrl, waiting: 0, promise: Promise.resolve() as Promise<unknown> }
+    entry.promise = request<T>(url, { ...opts, signal: ctrl.signal }).finally(() => {
+      if (inFlight.get(key) === entry) inFlight.delete(key)
+    })
+    inFlight.set(key, entry)
+    shared = entry
   }
-  return opts.signal ? untilAborted(shared, opts.signal) : shared
+  const entry = shared
+  entry.waiting++
+  if (!opts.signal) return entry.promise as Promise<T | null>
+  return untilAborted(entry.promise as Promise<T | null>, opts.signal, () => {
+    if (--entry.waiting === 0) {
+      entry.ctrl.abort()
+      if (inFlight.get(key) === entry) inFlight.delete(key)
+    }
+  })
 }
 
-/** La promesa, o un error «Cancelado» en cuanto se cancele la señal. */
-function untilAborted<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(new CatalogError('Cancelado', 'aborted'))
+/** La promesa, o un error «Cancelado» en cuanto se cancele la señal (y entonces avisa con `onAbort`). */
+function untilAborted<T>(p: Promise<T>, signal: AbortSignal, abandoned: () => void = () => undefined): Promise<T> {
+  if (signal.aborted) {
+    abandoned()
+    return Promise.reject(new CatalogError('Cancelado', 'aborted'))
+  }
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(new CatalogError('Cancelado', 'aborted'))
+    const onAbort = () => {
+      abandoned()
+      reject(new CatalogError('Cancelado', 'aborted'))
+    }
     signal.addEventListener('abort', onAbort, { once: true })
     p.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
   })

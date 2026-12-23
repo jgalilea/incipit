@@ -231,6 +231,8 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
   usuario va a través del servidor (ver [decisiones.md](decisiones.md)).
 - [x] **Wikidata, lo menos posible** (24-12-2026, pedido por el usuario): de 20 en 20 al completar, una consulta de fondo
   cada 3 s como mucho, sagas de Buscar al dejar de escribir y avisos cuando va lenta (ver [decisiones.md](decisiones.md)).
+- [x] **Segunda revisión independiente** (24-12-2026): un fallo crítico (lo recortado al recibir hacía que la
+  sincronización no acabara) y varios medios, arreglados con sus pruebas (ver [sincronizacion.md](sincronizacion.md)).
 - [ ] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt`.
 - [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
 

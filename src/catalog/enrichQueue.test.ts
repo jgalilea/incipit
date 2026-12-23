@@ -8,11 +8,12 @@ import { db } from '../db/db'
 import type { Book } from '../lib/model'
 import { enrichBook } from './enrich'
 import { getEnrichPending, subscribeEnrichPending } from './enrichProgress'
-import { queueTiming, startEnrichment } from './enrichQueue'
+import { queueTiming, RETRY_AFTER, startEnrichment } from './enrichQueue'
 import { wikidataForWorks } from './wikidata'
 
 vi.mock('./enrich', () => ({ enrichBook: vi.fn(async (id: string) => (await db.books.update(id, { enrichedAt: Date.now() }), true)) }))
-vi.mock('./wikidata', () => ({ WORKS_PER_QUERY: 20, wikidataForWorks: vi.fn(async () => new Map()) }))
+const rejected = vi.hoisted(() => ({ now: false }))
+vi.mock('./wikidata', () => ({ WORKS_PER_QUERY: 20, wikidataForWorks: vi.fn(async () => new Map()), wikidataRejected: () => rejected.now }))
 
 const batch = vi.mocked(wikidataForWorks)
 const enrich = vi.mocked(enrichBook)
@@ -40,6 +41,7 @@ beforeEach(async () => {
   await db.delete()
   await db.open()
   vi.clearAllMocks()
+  rejected.now = false
   queueTiming.pauseMs = 0
   await db.books.bulkPut(Array.from({ length: 45 }, (_, i) => book(i + 1)))
 })
@@ -68,5 +70,58 @@ describe('cola de completar', () => {
     expect(enrich).toHaveBeenCalledTimes(20)
     expect(getEnrichPending()).toBe(0)
     expect((await db.books.toArray()).filter((b) => !b.enrichedAt)).toHaveLength(25)
+  })
+
+  it('si Wikidata rechaza al navegador a mitad de pasada, se para; si ya lo había rechazado, ni empieza', async () => {
+    enrich.mockImplementation(async () => {
+      if (enrich.mock.calls.length === 3) rejected.now = true
+      return false
+    })
+    await startEnrichment()
+    expect(enrich).toHaveBeenCalledTimes(3)
+    vi.clearAllMocks()
+    await startEnrichment()
+    expect(batch).not.toHaveBeenCalled()
+    expect(enrich).not.toHaveBeenCalled()
+  })
+
+  it('un libro que no se pudo completar se vuelve a intentar como mucho una vez al día', async () => {
+    // Nada se completa (enrichBook no pone enrichedAt): todos fallan.
+    enrich.mockImplementation(async () => false)
+    await startEnrichment()
+    expect(enrich).toHaveBeenCalledTimes(45)
+    vi.clearAllMocks()
+    // Otra apertura de la app, enseguida: ni una consulta.
+    await startEnrichment()
+    expect(batch).not.toHaveBeenCalled()
+    expect(enrich).not.toHaveBeenCalled()
+    // Al día siguiente, sí.
+    const tried = (await db.meta.get('enrichTried'))!.value as Record<string, number>
+    await db.meta.put({ key: 'enrichTried', value: Object.fromEntries(Object.entries(tried).map(([k, t]) => [k, t - RETRY_AFTER - 1])) })
+    await startEnrichment()
+    expect(enrich).toHaveBeenCalledTimes(45)
+  })
+
+  it('si cambia la edición del libro, cuenta como otro intento', async () => {
+    enrich.mockImplementation(async () => false)
+    await startEnrichment()
+    vi.clearAllMocks()
+    await db.books.update('b01', { editionId: 'OL99M' })
+    await startEnrichment()
+    expect(enrich).toHaveBeenCalledTimes(1)
+    expect(enrich.mock.calls[0]![0]).toBe('b01')
+  })
+
+  it('sin conexión a mitad de pasada, se para', async () => {
+    enrich.mockImplementation(async () => {
+      if (enrich.mock.calls.length === 2) vi.stubGlobal('navigator', { onLine: false })
+      return false
+    })
+    try {
+      await startEnrichment()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(enrich).toHaveBeenCalledTimes(2)
   })
 })

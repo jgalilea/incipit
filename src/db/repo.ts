@@ -163,12 +163,23 @@ export async function addBook(input: NewBook, status: Status, today: IsoDate): P
   return (await db.books.get(book.id))!
 }
 
+/**
+ * Un cambio que se puede deshacer, entero en una transacción: la instantánea de antes, el cambio y la
+ * de después. Así ninguna otra escritura (completar el libro, la sincronización) cae entre medias y
+ * «Deshacer» no se la lleva (segunda revisión independiente, 24-12-2026).
+ */
+function undoable<T>(work: () => Promise<T>): Promise<T> {
+  return db.transaction('rw', db.books, db.readings, work)
+}
+
 export async function setStatus(bookId: string, status: Status, today: IsoDate): Promise<Change | null> {
-  const undo = await snapshot(bookId)
-  const change = changeStatus(bookId, undo.book.status, undo.readings, status, today, newId)
-  if (!change) return null
-  await applyChange(undo.book, change)
-  return { message: change.message, undo: await withAfter(undo) }
+  return undoable(async () => {
+    const undo = await snapshot(bookId)
+    const change = changeStatus(bookId, undo.book.status, undo.readings, status, today, newId)
+    if (!change) return null
+    await applyChange(undo.book, change)
+    return { message: change.message, undo: await withAfter(undo) }
+  })
 }
 
 export async function editReadingDates(
@@ -177,18 +188,22 @@ export async function editReadingDates(
   patch: { start?: IsoDate | null; end?: IsoDate | null },
   today: IsoDate,
 ): Promise<Change | { error: EditError }> {
-  const undo = await snapshot(bookId)
-  const change = editReading(undo.book.status, undo.readings, readingId, patch, today)
-  if ('error' in change) return change
-  await applyChange(undo.book, change)
-  return { message: change.message, undo: await withAfter(undo) }
+  return undoable(async () => {
+    const undo = await snapshot(bookId)
+    const change = editReading(undo.book.status, undo.readings, readingId, patch, today)
+    if ('error' in change) return change
+    await applyChange(undo.book, change)
+    return { message: change.message, undo: await withAfter(undo) }
+  })
 }
 
 export async function removeReading(bookId: string, readingId: string): Promise<Change> {
-  const undo = await snapshot(bookId)
-  const change = deleteReading(undo.book.status, undo.readings, readingId)
-  await applyChange(undo.book, change)
-  return { message: change.message, undo: await withAfter(undo) }
+  return undoable(async () => {
+    const undo = await snapshot(bookId)
+    const change = deleteReading(undo.book.status, undo.readings, readingId)
+    await applyChange(undo.book, change)
+    return { message: change.message, undo: await withAfter(undo) }
+  })
 }
 
 /** Anota por dónde vas en la lectura en curso. */
@@ -202,13 +217,15 @@ export async function setProgress(bookId: string, fraction: number, today: IsoDa
 
 /** «Lo terminé»: progreso al 100 % y el libro pasa a Leídos. */
 export async function finishBook(bookId: string, today: IsoDate): Promise<Change | null> {
-  const undo = await snapshot(bookId)
-  await setProgress(bookId, 1, today)
-  const book = (await db.books.get(bookId))!
-  const change = changeStatus(bookId, book.status, await liveReadings(bookId), 'read', today, newId)
-  if (!change) return null
-  await applyChange(book, change)
-  return { message: change.message, undo: await withAfter(undo) }
+  return undoable(async () => {
+    const undo = await snapshot(bookId)
+    await setProgress(bookId, 1, today)
+    const book = (await db.books.get(bookId))!
+    const change = changeStatus(bookId, book.status, await liveReadings(bookId), 'read', today, newId)
+    if (!change) return null
+    await applyChange(book, change)
+    return { message: change.message, undo: await withAfter(undo) }
+  })
 }
 
 export async function updateBook(bookId: string, patch: Partial<Omit<Book, 'id' | 'updatedAt' | 'deleted'>>): Promise<Snapshot> {
@@ -225,10 +242,10 @@ export async function updateBook(bookId: string, patch: Partial<Omit<Book, 'id' 
 
 /** Borra un libro (y sus lecturas). Se puede deshacer con la instantánea. */
 export async function deleteBook(bookId: string): Promise<Change> {
-  const undo = await snapshot(bookId)
-  await db.transaction('rw', db.books, db.readings, async () => {
+  return undoable(async () => {
+    const undo = await snapshot(bookId)
     await writeReadings(bookId, [])
     await db.books.put({ ...undo.book, deleted: 1, updatedAt: stamp() })
+    return { message: `«${undo.book.title}» eliminado`, undo: await withAfter(undo) }
   })
-  return { message: `«${undo.book.title}» eliminado`, undo: await withAfter(undo) }
 }

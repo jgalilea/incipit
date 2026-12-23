@@ -96,7 +96,7 @@ export function buildSparql(req: unknown): string | null {
       const authors = list(r.authors, isQid, 10)
       return authors
         ? `SELECT ?w ?l WHERE { VALUES ?a { ${authors.map((q) => `wd:${q}`).join(' ')} } ?w wdt:P50 ?a . ?w rdfs:label ?l
-       FILTER(lang(?l) IN ("es","en","fr","de","it","pt","ja","ru")) }`
+       FILTER(lang(?l) IN ("es","en","fr","de","it","pt","ja","ru")) } LIMIT 4000`
         : null
     }
     case 'details':
@@ -135,7 +135,7 @@ export function buildSparql(req: unknown): string | null {
       ?w p:P179 ?st . ?st ps:P179 wd:${r.item} . OPTIONAL { ?st pq:P1545 ?n } OPTIONAL { ?w wdt:P648 ?olid }
       OPTIONAL { ?w rdfs:label ?les FILTER(lang(?les) = "es") }
       OPTIONAL { ?w rdfs:label ?lmul FILTER(lang(?lmul) = "mul") }
-      OPTIONAL { ?w rdfs:label ?len FILTER(lang(?len) = "en") } }`
+      OPTIONAL { ?w rdfs:label ?len FILTER(lang(?len) = "en") } } LIMIT 1000`
         : null
     case 'authorNames': {
       const authors = list(r.authors, isOlAuthor)

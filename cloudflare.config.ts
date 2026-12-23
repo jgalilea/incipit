@@ -34,6 +34,8 @@ export default defineConfig({
       API_LIMIT: bindings.rateLimit({ namespace: '1002', simple: { limit: 120, period: 60 } }),
       // Wikidata a través del servidor, cuando rechaza al navegador (worker/wikidata.ts): 60 por minuto y por IP.
       WIKIDATA_LIMIT: bindings.rateLimit({ namespace: '1003', simple: { limit: 60, period: 60 } }),
+      // …y 600 por minuto entre todos (por centro de datos): muchas IP no pueden cargar a Wikidata en nombre de Incipit.
+      WIKIDATA_GLOBAL_LIMIT: bindings.rateLimit({ namespace: '1004', simple: { limit: 600, period: 60 } }),
       // Clave secreta del widget de Turnstile (crear cuenta).
       TURNSTILE_SECRET: bindings.secret(),
     },

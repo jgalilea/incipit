@@ -11,7 +11,10 @@
  *   comprueban. Lo demás, 400.
  * - Se presenta a Wikidata con el contacto de la app en el User-Agent, como pide
  *   su política (https://w.wiki/4wJS).
- * - 60 consultas por minuto y por IP. No guarda ni registra lo consultado.
+ * - 60 consultas por minuto y por IP, y 600 por minuto en total (por centro de datos: así
+ *   funcionan los límites de Cloudflare). No registra lo consultado.
+ * - Las respuestas se guardan un día en la caché de Cloudflare (si la hay en este dominio):
+ *   una consulta repetida no vuelve a llegar a Wikidata.
  * - No usa D1: no se cuenta en sus límites diarios. La respuesta pasa sin leerla
  *   (casi nada de CPU).
  * - En local (desarrollo y pruebas) no pregunta a Wikidata: las pruebas no salen
@@ -23,14 +26,42 @@ import { type Ctx, rateLimit } from './session'
 
 export const WIKIDATA_TIMEOUT = 20_000
 
+const CACHE_SECONDS = 86_400
+
+/** La caché de Cloudflare, si este dominio la tiene (en workers.dev puede no hacer nada; en las pruebas no existe). */
+function edgeCache(): Cache | null {
+  try {
+    return (globalThis as { caches?: { default?: Cache } }).caches?.default ?? null
+  } catch {
+    return null
+  }
+}
+
+const answer = (body: BodyInit | null, cache: 'hit' | 'miss') =>
+  new Response(body, {
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Incipit-Cache': cache,
+    },
+  })
+
 export async function wikidataProxy(ctx: Ctx): Promise<Response> {
   await rateLimit(ctx.env.WIKIDATA_LIMIT, ctx.ip)
+  // Un tope para todos juntos: muchas IP a la vez no pueden cargar a Wikidata en nombre de Incipit.
+  await rateLimit(ctx.env.WIKIDATA_GLOBAL_LIMIT, 'todos')
   const query = buildSparql(await readJson(ctx.request))
   if (!query) throw new ApiError('badRequest')
   if (ctx.url.hostname === 'localhost' || ctx.url.hostname === '127.0.0.1') throw new ApiError('busy')
+  const url = sparqlUrl(query)
+  const cache = edgeCache()
+  const key = new Request(url)
+  const hit = cache ? await cache.match(key).catch(() => undefined) : undefined
+  if (hit) return answer(hit.body, 'hit')
   let res: Response
   try {
-    res = await fetch(sparqlUrl(query), {
+    res = await fetch(url, {
       headers: { Accept: 'application/sparql-results+json', 'User-Agent': WIKIDATA_AGENT },
       signal: AbortSignal.timeout(WIKIDATA_TIMEOUT),
     })
@@ -43,7 +74,11 @@ export async function wikidataProxy(ctx: Ctx): Promise<Response> {
     await res.body?.cancel()
     throw new ApiError(res.status === 429 || res.status >= 500 ? 'busy' : 'server')
   }
-  return new Response(res.body, {
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
-  })
+  const body = await res.arrayBuffer()
+  if (cache) {
+    await cache
+      .put(key, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${CACHE_SECONDS}` } }))
+      .catch(() => undefined)
+  }
+  return answer(body, 'miss')
 }

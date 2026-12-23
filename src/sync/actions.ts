@@ -99,6 +99,11 @@ export async function loadAccount(): Promise<AccountInfo> {
   return info
 }
 
+/** Solo los dispositivos vinculados (la consulta ligera que hace el QR mientras se ve). */
+export async function loadDevices() {
+  return (await api.devices()).devices
+}
+
 export async function rotateKey(): Promise<string> {
   const { key } = await api.rotateKey()
   await saveSyncState({ key, keyId: await keyIdOf(key) })

@@ -25,22 +25,32 @@ export interface AuthorEntry {
   doc?: OLAuthor | null
 }
 
-/** Los nombres, en alfabeto latino siempre que se pueda (una consulta a Wikidata, y solo si hace falta). */
-export async function romanize(entries: AuthorEntry[], opts: FetchOptions = {}): Promise<string[]> {
+/**
+ * Los nombres, en alfabeto latino siempre que se pueda (una consulta a Wikidata, y solo si hace falta).
+ * Con `strict`, si Wikidata falla y alguno se queda sin romanizar, error (completar un libro lo deja
+ * pendiente para otra vez, en vez de darlo por completado con el nombre en cirílico).
+ */
+export async function romanize(entries: AuthorEntry[], opts: FetchOptions & { strict?: boolean } = {}): Promise<string[]> {
   const need = entries.filter((e) => !isLatinName(e.name) && e.key)
+  let failure: unknown = null
   const byKey = need.length
     ? await latinAuthorNames(
         need.map((e) => idOf(e.key!)),
         opts,
-      ).catch(() => new Map<string, string>())
+      ).catch((e: unknown) => {
+        failure = e
+        return new Map<string, string>()
+      })
     : new Map<string, string>()
-  return entries.map((e) => {
+  const names = entries.map((e) => {
     if (isLatinName(e.name)) return e.name
     const found = e.key ? byKey.get(idOf(e.key)) : undefined
     if (found) return found
     const personal = e.doc?.personal_name
     return personal && isLatinName(personal) ? unflip(personal) : e.name
   })
+  if (failure && opts.strict && names.some((n) => !isLatinName(n))) throw failure
+  return names
 }
 
 /**
@@ -56,18 +66,33 @@ export async function latinAuthorsOfWork(workId: string, opts: FetchOptions = {}
     .slice(0, 3)
   const docs = await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null)))
   const entries = keys.map((key, i) => ({ key, doc: docs[i], name: docs[i]?.name ?? '' })).filter((e) => e.name)
-  const latin = await romanize(entries, o)
+  const latin = await romanize(entries, { ...o, strict: true })
   return entries.map((e, i) => ({
     native: [e.name, ...(e.doc?.alternate_names ?? [])].filter((n) => !isLatinName(n)),
     latin: latin[i]!,
   }))
 }
 
-/** Los autores de un libro, con los que no están en alfabeto latino romanizados según los de su obra. */
+/**
+ * Los autores de un libro, con los que no están en alfabeto latino romanizados según los de su obra:
+ * por el nombre (también los alternativos); por la posición, solo si hay un autor a cada lado (si no,
+ * podía ponerle a una autora el nombre de otro).
+ */
 export function romanizeWith(authors: string[], work: { native: string[]; latin: string }[]): string[] {
-  return authors.map((name, i) => {
+  return authors.map((name) => {
     if (isLatinName(name)) return name
-    const same = work.find((w) => w.native.includes(name)) ?? work[i]
+    const same = work.find((w) => w.native.includes(name)) ?? (authors.length === 1 && work.length === 1 ? work[0] : undefined)
     return same && isLatinName(same.latin) ? same.latin : name
   })
+}
+
+/**
+ * Los autores al emparejar con el catálogo: los de Open Library, salvo que cambien unos en alfabeto
+ * latino por otros que no lo están (si no se pudieron romanizar): entonces se quedan los que había
+ * (los de Goodreads venían bien escritos).
+ */
+export function catalogAuthors(current: string[], fromCatalog: string[]): string[] {
+  if (!fromCatalog.length) return current
+  if (current.length && current.every(isLatinName) && fromCatalog.some((n) => !isLatinName(n))) return current
+  return fromCatalog
 }

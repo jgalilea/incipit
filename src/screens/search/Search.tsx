@@ -72,7 +72,6 @@ export function Search({ initial }: { initial?: string }) {
             setState((st) => (st.kind === 'done' ? { ...st, hits: st.hits.map((h) => byId.get(h.workId) ?? h) } : st))
           })
           .catch(() => undefined)
-      romanized(hits)
       // La saga de todos los resultados, sin frenar la lista: primero por enlace directo y,
       // para los que falten, por título y autor (cada pasada, una sola consulta a Wikidata).
       // Un reintento como mucho: si Wikidata rechaza al navegador, insistir no sirve y lo alarga.
@@ -86,6 +85,7 @@ export function Search({ initial }: { initial?: string }) {
         // consultas a Wikidata (si llega otra búsqueda, esta se cancela antes).
         await new Promise((r) => setTimeout(r, SERIES_DELAY))
         if (ctrl.signal.aborted) return
+        romanized(hits)
         const o = { signal: ctrl.signal, retries: 1 }
         let failed = false
         const failedAs = (e: unknown) => {

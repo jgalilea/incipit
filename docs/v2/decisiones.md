@@ -181,12 +181,14 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
   no se insiste desde el navegador). Lo de fondo (completar la biblioteca) nunca va por el servidor. El servidor no es un
   intermediario abierto: recibe el tipo de consulta y sus datos y la arma con las mismas funciones que la app
   (`src/catalog/sparql.ts`), con 60 consultas por minuto y por IP, se presenta con el contacto de la app en el
-  User-Agent y no guarda ni registra lo consultado (lo dice la página de privacidad).
+  User-Agent y no guarda ni registra lo consultado (lo dice la página de privacidad). Además, 600 consultas por minuto
+  entre todos y caché de un día en Cloudflare para las repetidas (segunda revisión independiente, 24-12-2026).
 - **Wikidata, lo menos posible** (pedido por el usuario el 24-12-2026: «trata de limitar esto al máximo; si es necesario,
   pon un mensaje en la app mientras se usa Wikidata y va lenta»):
   - Completar la biblioteca pregunta de 20 en 20 libros con una sola consulta (los que Wikidata enlaza con Open Library);
     solo los demás, uno a uno por autor y título. Un libro detrás de otro, como mucho una consulta de fondo cada 3 s, y si
-    Wikidata no responde la pasada se para. Una biblioteca de 300 libros: unas 125 consultas en unos 7 minutos (antes,
+    Wikidata no responde o rechaza al navegador la pasada se para (y no vuelve a preguntar desde el navegador durante esa
+    hora). Un libro que no se pudo completar se reintenta como mucho una vez al día. Una biblioteca de 300 libros: unas 125 consultas en unos 7 minutos (antes,
     unas 650, varias por segundo).
   - Buscar pide las sagas 0,8 s después de los resultados, y no las pide si se sigue escribiendo.
   - Avisos: en la Biblioteca, «Completando N libros con Wikidata… Va despacio a propósito» (desde 5 libros); en Buscar,

@@ -112,6 +112,32 @@ export async function loginWithLinkCode(ctx: Ctx): Promise<Response> {
 }
 
 /** `GET /api/account`: fecha de alta, dispositivos (sesiones), passkeys y número de registros. */
+/** Los dispositivos vinculados, como los da `/api/account`. */
+async function devicesOf(rows: { id: string; device: string; created_at: number; last_seen: number }[], current: string): Promise<DeviceInfo[]> {
+  return Promise.all(
+    rows.map(async (s) => ({
+      id: await publicSessionId(s.id),
+      device: s.device,
+      createdAt: s.created_at,
+      lastSeen: s.last_seen,
+      current: s.id === current,
+    })),
+  )
+}
+
+/**
+ * GET /api/devices: solo los dispositivos vinculados. Lo consulta el QR cada 4 s mientras se ve
+ * (para avisar cuando otro lo usa): sin contar los registros, que con 20.000 eran 20.000 filas
+ * leídas de D1 en cada consulta (segunda revisión independiente, 24-12-2026).
+ */
+export async function accountDevices(ctx: Ctx): Promise<Response> {
+  const session = await requireSession(ctx)
+  const { results } = await ctx.env.DB.prepare(`SELECT id, device, created_at, last_seen FROM sessions WHERE user_id = ?1 ORDER BY created_at`)
+    .bind(session.userId)
+    .all<{ id: string; device: string; created_at: number; last_seen: number }>()
+  return json({ devices: await devicesOf(results, session.id) })
+}
+
 export async function accountInfo(ctx: Ctx): Promise<Response> {
   const session = await requireSession(ctx)
   const db = ctx.env.DB
@@ -124,15 +150,7 @@ export async function accountInfo(ctx: Ctx): Promise<Response> {
   ])
   const u = user!.results[0] as { created_at: number; key_hash: string } | undefined
   if (!u) throw new ApiError('unauthorized')
-  const devices: DeviceInfo[] = await Promise.all(
-    (sessions!.results as { id: string; device: string; created_at: number; last_seen: number }[]).map(async (s) => ({
-      id: await publicSessionId(s.id),
-      device: s.device,
-      createdAt: s.created_at,
-      lastSeen: s.last_seen,
-      current: s.id === session.id,
-    })),
-  )
+  const devices = await devicesOf(sessions!.results as { id: string; device: string; created_at: number; last_seen: number }[], session.id)
   const keys: PasskeyInfo[] = (passkeys!.results as { id: string; device: string; created_at: number; last_used: number | null }[]).map((p) => ({
     id: p.id,
     device: p.device,

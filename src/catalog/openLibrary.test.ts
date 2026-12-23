@@ -212,3 +212,57 @@ describe('lo de fondo con Wikidata: como mucho una consulta cada 3 s', () => {
     expect(at).toHaveLength(6)
   })
 })
+
+describe('peticiones compartidas y canceladas (segunda revisión)', () => {
+  const WD = (q: string) => `https://query.wikidata.org/sparql?format=json&query=${q}`
+
+  it('lo del usuario no se suma a una igual de fondo que espera (no hereda su espera)', async () => {
+    resetSlots()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const urls: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => (urls.push(url), Response.json({ ok: url })))
+    const first = olJson(WD('a'), { background: true })
+    await vi.advanceTimersByTimeAsync(10)
+    // Esta de fondo espera los 3 s de pausa…
+    const waitingBg = olJson(WD('b'), { background: true })
+    await vi.advanceTimersByTimeAsync(10)
+    // …y la misma del usuario sale ya, por su cuenta.
+    expect(await olJson(WD('b'))).toEqual({ ok: WD('b') })
+    expect(urls).toEqual([WD('a'), WD('b')])
+    await vi.advanceTimersByTimeAsync(3_500)
+    await Promise.all([first, waitingBg])
+    expect(urls).toEqual([WD('a'), WD('b'), WD('b')])
+  })
+
+  it('una petición cancelada mientras espera turno no sale; si otra la sigue esperando, sí', async () => {
+    resetSlots()
+    const urls: string[] = []
+    const answers: (() => void)[] = []
+    vi.stubGlobal('fetch', (url: string) => {
+      urls.push(url)
+      return new Promise<Response>((done) => answers.push(() => done(Response.json({ ok: url }))))
+    })
+    // Los dos turnos de Wikidata, ocupados.
+    const busy = [olJson(WD('1')), olJson(WD('2'))]
+    await vi.waitFor(() => expect(urls).toHaveLength(2))
+    // Una búsqueda que se abandona mientras espera.
+    const ctrl = new AbortController()
+    const abandoned = olJson(WD('x'), { signal: ctrl.signal }).catch((e: unknown) => e)
+    // Otra igual compartida por dos, de las que solo una se cancela.
+    const ctrl2 = new AbortController()
+    const keptA = olJson(WD('y'), { signal: ctrl2.signal }).catch((e: unknown) => e)
+    const keptB = olJson(WD('y'), { signal: new AbortController().signal })
+    ctrl.abort()
+    ctrl2.abort()
+    expect(await abandoned).toMatchObject({ kind: 'aborted' })
+    expect(await keptA).toMatchObject({ kind: 'aborted' })
+    // Se liberan los turnos: sale la que alguien sigue esperando, no la abandonada.
+    answers.shift()!()
+    await vi.waitFor(() => expect(urls).toHaveLength(3))
+    expect(urls[2]).toBe(WD('y'))
+    for (const a of answers.splice(0)) a()
+    expect(await keptB).toEqual({ ok: WD('y') })
+    await Promise.all(busy)
+    expect(urls).not.toContain(WD('x'))
+  })
+})

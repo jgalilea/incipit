@@ -33,3 +33,25 @@ describe('la saga que enseñaba la lista', () => {
     expect((await db.books.get(book.id))!.series).toBeUndefined()
   })
 })
+
+describe('añadir con la edición ya resuelta en la ficha previa', () => {
+  it('se aplica en el acto, queda fijada si la eligió el usuario y conserva la saga de la lista', async () => {
+    const { addFromSearch } = await import('./search')
+    const { enrichBook } = await import('./enrich')
+    const hit = { workId: 'OL1W', title: 'Dune', authors: ['Frank Herbert'], editions: 1 }
+    const resolved = {
+      found: true as const,
+      workId: 'OL1W',
+      work: { key: '/works/OL1W', title: 'Dune', first_publish_date: '1965' },
+      authors: ['Frank Herbert'],
+      via: 'search' as const,
+      confidence: 'high' as const,
+      main: null,
+      fellBackToOriginal: false,
+      editions: [],
+    }
+    const book = await addFromSearch(hit, 'toRead', '2026-12-24', resolved as never, { pinned: true, series: { name: 'Crónicas de Dune', index: '1' } })
+    expect(await db.books.get(book.id)).toMatchObject({ workId: 'OL1W', editionPinned: true, series: 'Crónicas de Dune', match: { state: 'matched', reviewed: true } })
+    expect(vi.mocked(enrichBook)).toHaveBeenCalledWith(book.id)
+  })
+})

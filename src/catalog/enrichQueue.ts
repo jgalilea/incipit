@@ -9,14 +9,17 @@
  *   Open Library; solo los que no, una a una (por autor y título);
  * - un libro detrás de otro, y lo de fondo con Wikidata como mucho una consulta
  *   cada 3 s (src/catalog/openLibrary.ts);
- * - si Wikidata no responde, la pasada se para y se deja para otra (sin insistir).
+ * - si Wikidata no responde o rechaza al navegador, la pasada se para y se deja para otra;
+ * - un libro que no se pudo completar se vuelve a intentar como mucho una vez al día (se
+ *   apunta en este dispositivo, sin sincronizar), no en cada apertura de la app.
  * La Biblioteca avisa mientras quedan libros (src/catalog/enrichProgress.ts).
  */
 import { db } from '../db/db'
+import type { Book } from '../lib/model'
 import { enrichBook } from './enrich'
 import { setEnrichPending } from './enrichProgress'
 import { needsEnrichment } from './enrichState'
-import { wikidataForWorks, WORKS_PER_QUERY } from './wikidata'
+import { wikidataForWorks, wikidataRejected, WORKS_PER_QUERY } from './wikidata'
 import type { WikidataInfo } from './wikidata'
 
 let running: Promise<void> | null = null
@@ -27,7 +30,23 @@ export const queueTiming = { pauseMs: 250 }
 /** Sin conexión se espera; si el entorno no lo sabe (Node), cuenta como conectado. */
 const online = () => typeof navigator === 'undefined' || navigator.onLine !== false
 
-const pending = async () => (await db.books.where('deleted').equals(0).toArray()).filter(needsEnrichment)
+/** Cada cuánto se vuelve a intentar un libro que no se pudo completar. */
+export const RETRY_AFTER = 24 * 3600_000
+const TRIED_KEY = 'enrichTried'
+
+/** Cuándo se intentó cada libro (con su obra y edición: si cambian, es otro intento). */
+type Tried = Record<string, number>
+const triedKey = (b: Book) => `${b.id}|${b.workId ?? ''}|${b.editionId ?? ''}|${b.isbn ?? ''}`
+const loadTried = async (): Promise<Tried> => ((await db.meta.get(TRIED_KEY))?.value as Tried | undefined) ?? {}
+async function saveTried(tried: Tried): Promise<void> {
+  const keep = Date.now() - 2 * RETRY_AFTER
+  await db.meta.put({ key: TRIED_KEY, value: Object.fromEntries(Object.entries(tried).filter(([, t]) => t > keep)) })
+}
+
+const pending = async (tried: Tried) =>
+  (await db.books.where('deleted').equals(0).toArray()).filter(
+    (b) => needsEnrichment(b) && !(Date.now() - (tried[triedKey(b)] ?? 0) < RETRY_AFTER),
+  )
 
 export function startEnrichment(): Promise<void> {
   running ??= run().finally(() => {
@@ -38,9 +57,11 @@ export function startEnrichment(): Promise<void> {
 }
 
 async function run(): Promise<void> {
-  // Cada libro se intenta una vez por pasada (si falla, en la próxima).
+  if (wikidataRejected()) return
+  const triedAt = await loadTried()
+  // Cada libro se intenta una vez por pasada (y, si falla, como mucho una vez al día).
   const tried = new Set<string>()
-  const next = async () => (await pending()).filter((b) => !tried.has(b.id))
+  const next = async () => (await pending(triedAt)).filter((b) => !tried.has(b.id))
   let queue = await next()
   while (queue.length && online()) {
     const chunk = queue.splice(0, WORKS_PER_QUERY)
@@ -59,7 +80,11 @@ async function run(): Promise<void> {
     for (const [i, b] of chunk.entries()) {
       if (!online()) return
       await enrichBook(b.id, { background: true }, known).catch(() => undefined)
+      triedAt[triedKey(b)] = Date.now()
+      await saveTried(triedAt)
       setEnrichPending(queue.length + chunk.length - i - 1)
+      // Si a mitad de pasada Wikidata empieza a rechazar al navegador, se para.
+      if (wikidataRejected()) return
       await new Promise((r) => setTimeout(r, queueTiming.pauseMs))
     }
     if (!queue.length) queue = online() ? await next() : []

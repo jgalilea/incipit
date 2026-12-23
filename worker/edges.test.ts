@@ -169,3 +169,18 @@ describe('esquema de D1', () => {
     expect(db.rows('SELECT * FROM meta')).toEqual([{ key: 'schema', value: '1' }])
   })
 })
+
+describe('dispositivos (lo que consulta el QR)', () => {
+  it('GET /api/devices: los dispositivos, como en /api/account, sin contar los registros', async () => {
+    const { phone, laptop, db } = await twoDevices()
+    await phone.sync(0, Array.from({ length: 5 }, (_, i) => book(`b${i}`, { title: 't' }, 1)))
+    const full = await phone.request<{ devices: unknown[] }>('GET', '/api/account')
+    const sql = vi.spyOn(db, 'execute')
+    const r = await phone.request<{ devices: { current: boolean }[] }>('GET', '/api/devices')
+    expect(r.status).toBe(200)
+    expect(r.body).toEqual({ devices: full.body.devices })
+    expect(r.body.devices.filter((d) => d.current)).toHaveLength(1)
+    expect(sql.mock.calls.map((c) => c[0]).join(' ')).not.toMatch(/COUNT|records/i)
+    expect((await new Device(laptop.env).request('GET', '/api/devices')).status).toBe(401)
+  })
+})

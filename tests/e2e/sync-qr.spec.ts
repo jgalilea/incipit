@@ -18,7 +18,7 @@ test('el QR consulta mientras se ve; oculto o caducado, no', async ({ page }) =>
   await page.clock.install()
   let polls = 0
   page.on('request', (r) => {
-    if (r.method() === 'GET' && new URL(r.url()).pathname === '/api/account') polls++
+    if (r.method() === 'GET' && new URL(r.url()).pathname === '/api/devices') polls++
   })
   await page.goto('/ajustes/sincronizar')
   await page.getByRole('button', { name: 'Activar la sincronización' }).click()

@@ -234,8 +234,9 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
     día con una pestaña abierta) → para al caducar y con la pestaña oculta. Además, al abrirlo antes de cargar la cuenta
     anunciaba un falso «vinculado».
   - **Medio:** lo que `sanitize` recorta al recibir (más de 10 autores, valores por defecto…) acababa en todos los
-    dispositivos en cuanto el que lo recibió subía el libro por otro cambio → lo que la limpieza cambia se guarda sin
-    reloj, así que nunca gana a lo del servidor.
+    dispositivos en cuanto el que lo recibió subía el libro por otro cambio → se arregló quitando el reloj a lo
+    recortado, **y eso fue peor** (ver la segunda revisión): ahora la limpieza de la sincronización no cambia nada que la
+    app pueda escribir.
   - **Medio:** dos dispositivos que funden la misma pareja de gemelos (el catálogo) elegían distinto superviviente y
     desaparecían los dos → orden siempre estable (fecha de alta e id), y las lecturas que se quedan colgando de un gemelo
     borrado pasan al que queda.
@@ -253,9 +254,39 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
     (antes, un `aria-label` en un `div` que muchos lectores ignoran); el QR se llama «QR para vincular otro
     dispositivo»; el aviso de estado no incluye el botón ni anuncia cada vuelta; la marca se puede tocar sin afinar; quitar
     una passkey pide confirmación, como lo demás; el QR lleva sus 4 módulos de margen.
-  - **Pendiente, sin arreglar (bajo):** con la cuota llena se para toda la sincronización (también bajar); la consulta del
-    QR sigue contando todos los registros (`COUNT(*)`; se podría llevar un contador en `users`); el simulador de D1 cuenta
-    filas devueltas y no recorridas; `cpu.test.ts` descuenta todo el tiempo dentro del D1 simulado.
+  - **Pendiente, sin arreglar (bajo):** con la cuota llena se para toda la sincronización (también bajar); el simulador
+    de D1 cuenta filas devueltas y no recorridas; `cpu.test.ts` descuenta todo el tiempo dentro del D1 simulado.
+- **Segunda revisión independiente (24-12-2026, pedida por el usuario).** Otro revisor sin contexto, sobre lo cambiado
+  desde la primera. Comprobado y arreglado, cada uno con su prueba (comprobadas quitando el arreglo):
+  - **Crítico (lo metió el arreglo de la primera revisión):** al recibir, la limpieza recortaba espacios, listas y
+    «no», y lo recortado perdía su reloj: ganaba el valor viejo de aquí, el libro volvía a quedar pendiente y la
+    sincronización daba vueltas sin fin (una nota con un salto de línea al final no llegaba nunca). Ahora
+    `sanitize` tiene un modo sincronización que comprueba tipos, ids y tamaños con margen **sin cambiar nada que la
+    app pueda escribir**, y lo recibido conserva sus relojes (prueba: registros de todo tipo escritos por la app salen
+    idénticos). Además, un **freno**: tres vueltas seguidas en las que lo subido vuelve igual de pendiente paran la
+    sincronización con espera creciente.
+  - **Medio:** un 4xx sin JSON (un proxy, un cortafuegos) contaba como `badRequest` y apartaba registros de uno en
+    uno → ahora es `server`, con espera.
+  - **Medio:** `POST /api/wikidata` solo tenía límite por IP → también 600/min entre todos (por centro de datos),
+    `LIMIT` en las dos consultas que podían devolver miles de filas, y caché de un día en Cloudflare para las consultas
+    repetidas (si el dominio la tiene).
+  - **Medio:** lo del usuario podía sumarse a una petición igual de fondo y heredar su espera, y una búsqueda cancelada
+    seguía ocupando turno y salía → lo del usuario no se suma a lo de fondo, y una petición que ya no espera nadie se
+    cancela (también en la cola de turnos).
+  - **Medio:** si romanizar fallaba, el libro se daba por completado con el nombre en cirílico, y emparejar podía
+    cambiar autores bien escritos de Goodreads por otros en cirílico → el libro queda pendiente, y emparejar no cambia
+    nombres en alfabeto latino por otros que no lo están.
+  - **Bajo-medio:** lo de fondo volvía a preguntar a Wikidata desde el navegador aunque lo hubiera rechazado, y un 5xx se
+    preguntaba dos veces → lo de fondo no pregunta durante esa hora y la cola se para a mitad de pasada; un 5xx no va por
+    el servidor. Un libro que no se pudo completar se reintenta como mucho una vez al día (se apunta en el dispositivo).
+  - **Bajo:** `romanizeWith` usaba la posición aunque hubiera varios autores (ponía a una autora el nombre de otro); Buscar
+    romanizaba sin la pausa y sin caché (ahora, tras la pausa y con caché por autor); la instantánea de después de
+    «Deshacer» se tomaba fuera de la transacción; con el reloj del dispositivo atrasado se repasaba todo en cada
+    apertura; el aviso «Completando…» se anunciaba sin parar al lector de pantalla.
+  - **Mejora:** el QR consulta `GET /api/devices` (solo los dispositivos) en vez de `/api/account`, que contaba todos los
+    registros (con 20.000, 20.000 filas leídas de D1 cada 4 s).
+  - **Sin hacer:** probar de extremo a extremo el manejador real de `/api/wikidata` (en local no sale a internet; las
+    pruebas de extremo a extremo simulan la ruta y el manejador tiene sus pruebas unitarias).
 
 ## 9. Pruebas
 

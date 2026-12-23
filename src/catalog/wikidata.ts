@@ -64,6 +64,9 @@ function rememberBlocked(): void {
   }
 }
 
+/** ¿Ha rechazado Wikidata a este navegador en la última hora? (Lo de fondo espera; la cola se para.) */
+export const wikidataRejected = (): boolean => throughServer()
+
 /** Para las pruebas: vuelve a ir directo. */
 export function resetWikidataRoute(): void {
   viaUntil = 0
@@ -108,12 +111,19 @@ async function viaServer(req: SparqlRequest, url: string, opts: FetchOptions): P
   return body?.results?.bindings ?? []
 }
 
-/** Una consulta a Wikidata: directa y, si rechaza al navegador (o falla) y la pide el usuario, por el servidor. */
+/**
+ * Una consulta a Wikidata: directa y, si rechaza al navegador y la pide el usuario, por el servidor.
+ * Lo de fondo, si Wikidata rechazó a este navegador en la última hora, ni pregunta (segunda revisión
+ * independiente, 24-12-2026: cada pasada de la cola volvía a preguntar desde el navegador).
+ */
 async function ask(req: SparqlRequest, opts: FetchOptions): Promise<Binding[]> {
   const query = buildSparql(req)
   if (!query) return []
   const url = sparqlUrl(query)
-  if (!opts.background && throughServer()) return viaServer(req, url, opts)
+  if (throughServer()) {
+    if (opts.background) throw new CatalogError('Wikidata rechaza a este navegador: lo de fondo espera', 'server', 403)
+    return viaServer(req, url, opts)
+  }
   try {
     const res = await catalogFetch<SparqlResponse>(url, {
       ...opts,
@@ -123,8 +133,11 @@ async function ask(req: SparqlRequest, opts: FetchOptions): Promise<Binding[]> {
     })
     return res?.results?.bindings ?? []
   } catch (e) {
-    if (opts.background || !(e instanceof CatalogError) || e.kind !== 'server') throw e
-    if (isRejection(e)) rememberBlocked()
+    // Solo un rechazo va por el servidor (y se recuerda); un 5xx es que Wikidata está mal: preguntar
+    // otra vez por otro camino solo la cargaría más.
+    if (!isRejection(e)) throw e
+    rememberBlocked()
+    if (opts.background) throw e
     return viaServer(req, url, opts)
   }
 }
@@ -352,9 +365,23 @@ export async function seriesByTitle(
  * traducir al español («Leo Tolstoy», no «León Tolstói»; decidido con el usuario
  * el 23-12-2026). Una sola consulta para todos.
  */
+/** Lo ya preguntado en esta sesión, por autor (también los que no tienen nombre romanizado: null). */
+const latinCache = new Map<string, string | null>()
+
+/** Para las pruebas: olvida lo preguntado. */
+export function resetAuthorNames(): void {
+  latinCache.clear()
+}
+
 export async function latinAuthorNames(olKeys: string[], opts: FetchOptions = {}): Promise<Map<string, string>> {
-  const ids = [...new Set(olKeys.filter((k) => /^OL\d+A$/.test(k)))]
+  const all = [...new Set(olKeys.filter((k) => /^OL\d+A$/.test(k)))]
   const out = new Map<string, string>()
+  for (const id of all) {
+    const known = latinCache.get(id)
+    if (known) out.set(id, known)
+  }
+  // Solo los que no se han preguntado ya (cada búsqueda repetía la consulta).
+  const ids = all.filter((id) => !latinCache.has(id))
   if (!ids.length) return out
   const rows = await ask({ kind: 'authorNames', authors: ids.slice(0, 60) }, { persist: true, ...opts })
   for (const r of rows) {
@@ -362,6 +389,7 @@ export async function latinAuthorNames(olKeys: string[], opts: FetchOptions = {}
     const name = [r.mul?.value, r.en?.value].find((n): n is string => !!n && isLatinName(n))
     if (id && name && !out.has(id)) out.set(id, name)
   }
+  for (const id of ids) latinCache.set(id, out.get(id) ?? null)
   return out
 }
 

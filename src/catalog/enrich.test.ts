@@ -250,3 +250,30 @@ describe('con lo ya traído de Wikidata para varias obras (la cola)', () => {
     expect(wd.mock.calls[0]![4]).toBe(true)
   })
 })
+
+describe('si romanizar falla', () => {
+  it('el libro queda pendiente (no se da por completado con el nombre en cirílico)', async () => {
+    author.mockResolvedValue({ name: 'Фёдор Достоевский' })
+    vi.mocked(latinAuthorNames).mockRejectedValue(new Error('Wikidata respondió 403'))
+    const { patch, failed } = await enrichment(book({ authors: ['Фёдор Достоевский'] }))
+    expect(failed).toBe(true)
+    expect(patch.authors).toBeUndefined()
+  })
+})
+
+describe('reloj del dispositivo atrasado', () => {
+  it('lo completado no queda antes de las fechas de corte (no se repasa en cada apertura)', async () => {
+    const { needsEnrichment, ENRICH_FIX, AUTHORS_FIX } = await import('./enrichState')
+    await db.books.put(book())
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    try {
+      await enrichBook('b1')
+    } finally {
+      vi.useRealTimers()
+    }
+    const saved = (await db.books.get('b1'))!
+    expect(saved.enrichedAt).toBeGreaterThan(Math.max(ENRICH_FIX, AUTHORS_FIX))
+    expect(needsEnrichment(saved)).toBe(false)
+  })
+})

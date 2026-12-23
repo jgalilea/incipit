@@ -6,10 +6,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/db'
 import { isLatinName } from '../lib/names'
-import { latinAuthorsOfWork, romanize, romanizeWith } from './authors'
+import { catalogAuthors, latinAuthorsOfWork, romanize, romanizeWith } from './authors'
 import { resetSlots } from './openLibrary'
 import { romanizeHits, type SearchHit } from './search'
-import { latinAuthorNames, resetWikidataRoute } from './wikidata'
+import { latinAuthorNames, resetAuthorNames, resetWikidataRoute } from './wikidata'
 
 /** Wikidata y Open Library simulados: qué nombres tiene cada autor (por su id de Open Library). */
 const WD: Record<string, { mul?: string; en?: string }> = {
@@ -30,6 +30,7 @@ beforeEach(async () => {
   await db.open()
   resetSlots()
   resetWikidataRoute()
+  resetAuthorNames()
   queries = []
   vi.stubGlobal('fetch', async (input: string) => {
     const url = new URL(input)
@@ -124,7 +125,38 @@ describe('romanizar', () => {
       { native: ['Чехов'], latin: 'Anton Chekhov' },
     ])
     expect(romanizeWith(['Фёдор Михайлович Достоевский'], work)).toEqual(['Fyodor Dostoyevsky'])
-    expect(romanizeWith(['Juan López-Morillas', 'А. Чехов'], work)).toEqual(['Juan López-Morillas', 'Anton Chekhov'])
+    // Por posición, solo con un autor a cada lado: si no, podía ponerle a uno el nombre de otro.
+    expect(romanizeWith(['Juan López-Morillas', 'А. Чехов'], work)).toEqual(['Juan López-Morillas', 'А. Чехов'])
+    expect(romanizeWith(['Мария Иванова', 'Фёдор Достоевский'], work)).toEqual(['Мария Иванова', 'Fyodor Dostoyevsky'])
+    expect(romanizeWith(['Ф. Достоевский'], [work[0]!])).toEqual(['Fyodor Dostoyevsky'])
     expect(romanizeWith(['Leo Tolstoy'], work)).toEqual(['Leo Tolstoy'])
+  })
+})
+
+describe('romanizar: fallos, caché y emparejar (segunda revisión)', () => {
+  it('lo preguntado se recuerda por autor: otra búsqueda con los mismos autores no vuelve a preguntar', async () => {
+    await latinAuthorNames(['OL26783A', 'OL9A'])
+    await latinAuthorNames(['OL26783A', 'OL9A'])
+    expect(queries).toHaveLength(1)
+    // Solo pregunta por el nuevo.
+    expect(Object.fromEntries(await latinAuthorNames(['OL26783A', 'OL382524A']))).toEqual({ OL26783A: 'Leo Tolstoy', OL382524A: 'Haruki Murakami' })
+    expect(queries).toHaveLength(2)
+    expect(queries[1]).not.toContain('OL26783A')
+  })
+
+  it('en modo estricto (completar un libro), si Wikidata falla y queda alguno sin romanizar, error', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    await expect(romanize([{ name: 'Лев Толстой', key: 'OL26783A' }], { strict: true })).rejects.toBeTruthy()
+    // Si el nombre personal lo arregla, no hace falta.
+    expect(await romanize([{ name: 'Чехов', key: 'OL8A', doc: { personal_name: 'Chekhov, Anton' } }], { strict: true })).toEqual(['Anton Chekhov'])
+  })
+
+  it('emparejar no cambia autores en alfabeto latino por otros que no lo están', () => {
+    expect(catalogAuthors(['Leo Tolstoy'], ['Лев Толстой'])).toEqual(['Leo Tolstoy'])
+    expect(catalogAuthors(['Leo Tolstoy'], ['Leo Tolstoy', 'Lydia Kuper'])).toEqual(['Leo Tolstoy', 'Lydia Kuper'])
+    expect(catalogAuthors(['Лев Толстой'], ['Лев Толстой'])).toEqual(['Лев Толстой'])
+    expect(catalogAuthors(['Autor'], [])).toEqual(['Autor'])
   })
 })

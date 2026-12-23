@@ -833,8 +833,8 @@ function LinkQr({ onUsed }: { onUsed: () => void }) {
       if (Date.now() >= code.expiresAt) return clearInterval(id)
       if (document.visibilityState === 'hidden') return
       try {
-        const info = await actions.loadAccount()
-        const fresh = info.devices.filter((d) => !d.current && d.createdAt >= since.current).sort((a, b) => b.createdAt - a.createdAt)[0]
+        const devices = await actions.loadDevices()
+        const fresh = devices.filter((d) => !d.current && d.createdAt >= since.current).sort((a, b) => b.createdAt - a.createdAt)[0]
         if (fresh) {
           setUsed(fresh.device || '—')
           setCode(null)
