@@ -1695,7 +1695,10 @@
   border-top-width: 2px;
 }
 
+/* De bloque: lo que va detrás baja a la línea siguiente también en escritorio,
+   donde la columna es más estrecha que la pantalla (si no, un enlace se colaba a su lado). */
 .btn.wide {
+  display: flex;
   width: 100%;
 }
 

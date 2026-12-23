@@ -46,8 +46,17 @@ const MIN_BATCH = 10
 const MAX_ROUNDS = 100
 /** Esperas tras un fallo (red o servidor), cada vez más largas. */
 const BACKOFF = [15_000, 30_000, 60_000, 120_000, 300_000]
-/** Con la app a la vista, cada 5 minutos. */
-const INTERVAL = 5 * 60_000
+/**
+ * Cada cuánto se miran los cambios de los otros dispositivos: cada minuto
+ * mientras se usa (la ventana tiene el foco) y cada 5 minutos si solo está a la
+ * vista. Además, al volver a la app o a la ventana. (Pedido por el usuario el
+ * 23-12-2026: «hay que actualizar para ver los cambios»; en escritorio la
+ * pestaña no deja de verse al cambiar de ventana, solo pierde el foco.)
+ */
+const FOCUSED_INTERVAL = 60_000
+const VISIBLE_INTERVAL = 5 * 60_000
+/** Al volver, «visible» y «foco» suelen llegar juntos: no se repite si la última empezó hace menos de esto. */
+const RETURN_THROTTLE = 2_000
 /** Tras un cambio local, 2 s (así varios cambios seguidos viajan juntos). */
 const AFTER_CHANGE = 2_000
 
@@ -190,7 +199,20 @@ export function syncNow(opts: { force?: boolean; allowHidden?: boolean } = {}): 
 /** Hay un cambio local esperando su subida (los 2 s tras el cambio). */
 let pendingChange = false
 
+/** Cuándo empezó la última sincronización (para los avisos de volver y el intervalo). */
+let lastStart = 0
+
+/**
+ * Hasta cuándo no se reintenta solo tras un error: el límite diario (hasta las
+ * 00:00 UTC), sin espacio (hasta abrir otra vez la app), demasiadas peticiones o
+ * la espera tras un fallo. Lo respetan los avisos automáticos (volver a la app,
+ * el intervalo, un cambio local); «Sincronizar ahora» y abrir la app, no.
+ */
+let holdUntil = 0
+const held = () => Date.now() < holdUntil
+
 function start(force: boolean): Promise<void> {
+  lastStart = Date.now()
   const entry = { epoch, promise: Promise.resolve() }
   entry.promise = run(force).finally(() => {
     if (running === entry) running = null
@@ -271,6 +293,7 @@ async function run(force: boolean): Promise<void> {
     }
     if (stale()) return
     failures = 0
+    holdUntil = 0
     state = await local(saveSyncState({ lastSync: Date.now() }), 'guardar la hora')
     syncLog(`sincronización: hecha (${sentCount} subidos, ${received} recibidos)`)
     setSyncStatus(skip.size ? { phase: 'error', error: 'tooLarge', lastSync: state.lastSync } : { phase: 'idle', lastSync: state.lastSync })
@@ -293,14 +316,21 @@ async function handleError(e: unknown, lastSync?: number): Promise<void> {
   const offline = code === 'network' || (typeof navigator !== 'undefined' && navigator.onLine === false)
   setSyncStatus({ phase: offline ? 'offline' : 'error', error: code, lastSync })
   // Sin espacio (en la cuenta o en el servidor): reintentar no sirve; se vuelve a probar al abrir la app o a mano.
-  if (code === 'quota' || code === 'serverFull') return
+  if (code === 'quota' || code === 'serverFull') {
+    holdUntil = Infinity
+    return
+  }
+  let wait: number
   // Límite diario del plan gratuito: hasta que se reinicie (00:00 UTC), con unos minutos al azar
   // para que no vuelvan todos los dispositivos a la vez.
-  if (code === 'dailyLimit') return scheduleSync(nextLimitReset() - Date.now() + 60_000 + Math.random() * 240_000)
+  if (code === 'dailyLimit') wait = nextLimitReset() - Date.now() + 60_000 + Math.random() * 240_000
   // Nuestro límite de peticiones por minuto.
-  if (code === 'tooMany') return scheduleSync(60_000)
-  const wait = BACKOFF[Math.min(failures, BACKOFF.length - 1)]!
-  failures++
+  else if (code === 'tooMany') wait = 60_000
+  else {
+    wait = BACKOFF[Math.min(failures, BACKOFF.length - 1)]!
+    failures++
+  }
+  holdUntil = Date.now() + wait
   scheduleSync(wait)
 }
 
@@ -325,6 +355,7 @@ export async function startLinked(patch: { key?: string; keyId?: string } = {}):
   epoch++
   clearTimeout(timer)
   syncLog('vincular: empieza')
+  holdUntil = 0
   await local(resetSyncState({ linked: true, cursor: 0, linkedAt: Date.now(), ...patch }), 'guardar la vinculación')
   await local(markAllDirty(), 'marcar la biblioteca para subirla')
   failures = 0
@@ -336,6 +367,7 @@ export async function stopLinked(erase = false): Promise<void> {
   epoch++
   clearTimeout(timer)
   syncLog(`desvincular: guardar en local${erase ? ' y borrar los libros' : ''}`)
+  holdUntil = 0
   await local(resetSyncState(), 'guardar la desvinculación')
   if (erase) await local(db.transaction('rw', db.books, db.readings, async () => Promise.all([db.books.clear(), db.readings.clear()])), 'borrar los libros')
   setSyncStatus({ phase: 'off' })
@@ -353,24 +385,41 @@ export function hasLinkedCookie(): boolean {
 
 /**
  * Arranca la sincronización en segundo plano: al abrir, tras cada cambio local,
- * al volver a la app, al recuperar la conexión y cada 5 minutos a la vista.
+ * al volver a la app o a la ventana, al recuperar la conexión, cada minuto
+ * mientras se usa y cada 5 minutos si solo está a la vista.
  */
 export async function initSync(): Promise<void> {
   if (started) return
   started = true
   // Los avisos primero: si la base de datos tarda (o no responde), que no se queden sin poner.
   setLocalChangeListener(() => {
-    if (getSyncStatus().phase !== 'off' && getSyncStatus().phase !== 'lost') scheduleSync(AFTER_CHANGE, true)
+    // Tras un error, el cambio espera al reintento ya previsto (y no lo pisa).
+    if (getSyncStatus().phase !== 'off' && getSyncStatus().phase !== 'lost' && !held()) scheduleSync(AFTER_CHANGE, true)
   })
+  const onReturn = () => {
+    if (Date.now() - lastStart > RETURN_THROTTLE && !held()) void syncIfLinked()
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void syncIfLinked()
+    if (document.visibilityState === 'visible') onReturn()
     // Al irse a otra app con un cambio sin subir: se sube ya, antes de que Android congele la pestaña.
-    else if (pendingChange) void syncNow({ allowHidden: true })
+    else if (pendingChange && !held()) void syncNow({ allowHidden: true })
   })
-  addEventListener('online', () => void syncIfLinked())
+  // En escritorio, cambiar de ventana no oculta la pestaña: se mira al recuperar el foco.
+  addEventListener('focus', onReturn)
+  // Y al volver con «atrás» a una página guardada en la caché del navegador.
+  addEventListener('pageshow', (e) => {
+    if (e.persisted) onReturn()
+  })
+  addEventListener('online', () => {
+    // Sin conexión, la espera era por la red: al volver la conexión ya no tiene sentido.
+    if (getSyncStatus().phase === 'offline') holdUntil = 0
+    if (!held()) void syncIfLinked()
+  })
   setInterval(() => {
-    if (document.visibilityState === 'visible') void syncIfLinked()
-  }, INTERVAL)
+    if (document.visibilityState !== 'visible' || held()) return
+    const every = document.hasFocus() ? FOCUSED_INTERVAL : VISIBLE_INTERVAL
+    if (Date.now() - lastStart >= every) void syncIfLinked()
+  }, 15_000)
   const state = await local(loadSyncState(), 'leer el estado al abrir').catch(() => null)
   if (!state) return void syncNow()
   if (!state.linked && hasLinkedCookie()) {

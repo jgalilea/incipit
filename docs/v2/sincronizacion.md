@@ -67,8 +67,9 @@ En el navegador (`src/sync/engine.ts`):
   repite mientras haya `more` o queden pendientes.
 - Un registro deja de estar pendiente solo si no ha cambiado mientras viajaba (mismo `updatedAt`).
 - Los registros que llegan se limpian con `src/backup/sanitize.ts`, como una copia importada.
-- **Cuándo:** al abrir la app, 2 s después de cada cambio, al volver a la pestaña, al recuperar la conexión y cada 5 minutos
-  con la app a la vista. Sin cuenta, nunca. Con errores, reintentos espaciados.
+- **Cuándo:** al abrir la app, 2 s después de cada cambio, al volver a la pestaña o a la ventana (el foco), al recuperar
+  la conexión, cada minuto mientras se usa (ventana con foco) y cada 5 minutos si solo está a la vista. Sin cuenta, nunca.
+  Con errores, reintentos espaciados.
 - **Juntar al vincular** (decidido): un dispositivo que ya tenía libros los sube y recibe los de la cuenta; los de la misma
   obra se funden solos.
 
@@ -196,6 +197,12 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
   - «Detalles técnicos» (plegado, al final de la pantalla) enseña el registro de la sincronización (peticiones,
     tiempos y errores, sin datos personales), guardado en localStorage para que funcione aunque IndexedDB no responda.
 
+- **Ver los cambios de otro dispositivo sin recargar (23-12-2026):** el usuario probó dos dispositivos y le pareció que
+  había que actualizar. La pantalla se repinta sola al llegar los cambios (Dexie avisa), pero en escritorio cambiar de
+  ventana no oculta la pestaña: no se enteraba hasta los 5 minutos. Ahora también mira al recuperar el foco, al volver con
+  «atrás» (bfcache) y cada minuto mientras la ventana tiene el foco; si «visible» y «foco» llegan juntos, no repite (2 s).
+  Cuesta ~20 peticiones más al día por usuario activo (`analisis.md` §11). Tiempo real de verdad (WebSocket o Durable
+  Objects) no compensa en el plan gratuito.
 - **Límites de la plataforma (23-12-2026, pedido por el usuario):**
   - Ninguna petición puede pasar de los 10 ms de CPU del plan gratuito: lotes de subida de 64 KB en el cliente; el
     servidor admite como mucho 150 registros y 96 KB por petición (más, `tooLarge`, y el cliente lo parte) y baja
@@ -207,6 +214,9 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
     `serverFull` (base llena), `busy` (D1 ocupada o reiniciándose), `tooMany` (nuestro límite por minuto) y `quota`
     (la cuenta llena). Cada uno con su mensaje (qué pasa, que lo tuyo sigue en el dispositivo y cuándo se reintenta) y
     su espera: el límite diario, hasta las 00:00 UTC más unos minutos al azar; sin espacio, sin reintentos automáticos.
+  - Esa espera la respetan todos los avisos automáticos (el intervalo, volver a la app o a la ventana, un cambio local):
+    antes, un cambio local pisaba el reintento de medianoche y el intervalo volvía a probar. «Sincronizar ahora» y abrir
+    la app sí prueban; recuperar la conexión, también, si la espera era por estar sin red.
 
 ## 9. Pruebas
 

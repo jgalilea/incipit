@@ -93,6 +93,29 @@ const sync = (dev: Device) => on(dev, () => dev.engine.syncNow())
 const live = async (dev: Device) => (await dev.db.books.toArray()).filter((b) => !b.deleted)
 const titles = async (dev: Device) => (await live(dev)).map((b) => b.title).sort()
 
+/**
+ * Una ventana de navegador de escritorio simulada para `initSync`: la pestaña
+ * se ve (o no) y el foco va y viene; los avisos se disparan a mano.
+ */
+function desktopWindow() {
+  const win = {
+    focused: false,
+    visibilityState: 'visible' as DocumentVisibilityState,
+    onDocument: {} as Record<string, () => void>,
+    onWindow: {} as Record<string, (e: Event) => void>,
+  }
+  vi.stubGlobal('document', {
+    get visibilityState() {
+      return win.visibilityState
+    },
+    cookie: '',
+    hasFocus: () => win.focused,
+    addEventListener: (type: string, fn: () => void) => void (win.onDocument[type] = fn),
+  })
+  vi.stubGlobal('addEventListener', (type: string, fn: (e: Event) => void) => void (win.onWindow[type] = fn))
+  return win
+}
+
 /** Activa la sincronización en `dev` (crea la cuenta) y devuelve la clave. */
 async function activate(dev: Device): Promise<string> {
   return on(dev, async () => {
@@ -435,6 +458,126 @@ describe('motor de sincronización', () => {
       current = null
     }
   })
+
+  it('mira los cambios de los otros: al volver a la ventana, cada minuto con foco y cada 5 sin él', async () => {
+    const movil = await device('movil')
+    const b = await movil.repo.addBook({ title: 'Dune', authors: ['Frank Herbert'], source: 'manual' }, 'reading', TODAY)
+    const key = await activate(movil)
+    const portatil = await device('portatil')
+    await linkWithKey(portatil, key)
+    let calls = 0
+    portatil.beforeSend = async (path) => void (path === '/api/sync' && calls++)
+    const rating = async () => (await portatil.db.books.get(b.id))!.rating
+    const change = async (r: number) => {
+      await movil.repo.updateBook(b.id, { rating: r })
+      await sync(movil)
+      current = portatil
+    }
+
+    const win = desktopWindow()
+    const { onDocument, onWindow } = win
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    const idle = () => vi.waitFor(() => expect(portatil.state.getSyncStatus().phase).toBe('idle'))
+    try {
+      current = portatil
+      await portatil.engine.initSync()
+      await vi.waitFor(() => expect(calls).toBe(1))
+      await idle()
+
+      // Sin foco (se usa el móvil, el portátil solo se ve): cada 5 minutos.
+      await change(7)
+      await vi.advanceTimersByTimeAsync(4 * 60_000)
+      expect(calls).toBe(1)
+      await vi.advanceTimersByTimeAsync(60_000)
+      await vi.waitFor(async () => expect(await rating()).toBe(7))
+      await idle()
+
+      // Al volver a la ventana (el foco), enseguida.
+      await change(8)
+      await vi.advanceTimersByTimeAsync(3_000)
+      win.focused = true
+      onWindow.focus!(new Event('focus'))
+      await vi.waitFor(async () => expect(await rating()).toBe(8))
+      await idle()
+      // «Visible» justo después del foco (llegan juntos): no se repite.
+      const before = calls
+      onDocument.visibilitychange!()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(calls).toBe(before)
+
+      // Con foco: cada minuto (se comprueba cada 15 s, así que entre 60 y 75 s).
+      await change(9)
+      await vi.advanceTimersByTimeAsync(45_000)
+      expect(await rating()).toBe(8)
+      await vi.advanceTimersByTimeAsync(30_000)
+      await vi.waitFor(async () => expect(await rating()).toBe(9))
+      await idle()
+
+      // Pestaña oculta: no mira; al volver a verla, sí.
+      await change(10)
+      win.visibilityState = 'hidden'
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(await rating()).toBe(9)
+      win.visibilityState = 'visible'
+      onDocument.visibilitychange!()
+      await vi.waitFor(async () => expect(await rating()).toBe(10))
+    } finally {
+      vi.useRealTimers()
+      current = null
+    }
+  })
+
+  it('tras un límite del servidor no reintenta solo (ni el intervalo, ni al volver, ni con un cambio); a mano, sí', async () => {
+    const movil = await device('movil')
+    const b = await movil.repo.addBook({ title: 'Dune', authors: ['Frank Herbert'], source: 'manual' }, 'reading', TODAY)
+    await activate(movil)
+    // El servidor responde con un límite (lo que devuelve el Worker cuando D1 se queda sin cuota o sin espacio).
+    let answer: { status: number; error: string } | null = null
+    let calls = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/sync') return fakeFetch(input, init)
+      calls++
+      return answer ? new Response(JSON.stringify({ error: answer.error }), { status: answer.status }) : fakeFetch(input, init)
+    })
+    const win = desktopWindow()
+    win.focused = true
+    // Solo el intervalo y el reloj: IndexedDB (simulado) necesita los temporizadores de verdad.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    const realWait = (ms: number) => new Promise((r) => globalThis.setTimeout(r, ms))
+    const status = () => movil.state.getSyncStatus()
+    try {
+      current = movil
+      await movil.engine.initSync()
+      await vi.waitFor(() => expect(calls).toBe(1))
+      await vi.waitFor(() => expect(status().phase).toBe('idle'))
+
+      for (const limit of [{ status: 503, error: 'dailyLimit' }, { status: 507, error: 'serverFull' }]) {
+        answer = limit
+        await movil.engine.syncNow({ force: true })
+        expect(status(), limit.error).toMatchObject({ phase: 'error', error: limit.error })
+        const before = calls
+        // Diez minutos con la ventana en uso, volver a ella y un cambio local: ninguna petición.
+        for (let i = 0; i < 40; i++) {
+          await vi.advanceTimersByTimeAsync(15_000)
+          await realWait(5)
+        }
+        win.onWindow.focus!(new Event('focus'))
+        win.onDocument.visibilitychange!()
+        await movil.repo.updateBook(b.id, { rating: limit.status })
+        await realWait(2_300) // la subida tras un cambio sale a los 2 s
+        expect(calls, limit.error).toBe(before)
+        expect(status(), limit.error).toMatchObject({ phase: 'error', error: limit.error })
+        // «Sincronizar ahora» sí lo intenta (y, si el servidor ya responde, se recupera).
+        answer = null
+        await movil.engine.syncNow({ force: true })
+        expect(calls, limit.error).toBe(before + 1)
+        expect(status().phase, limit.error).toBe('idle')
+      }
+    } finally {
+      vi.useRealTimers()
+      current = null
+    }
+  }, 20_000)
 
   it('sin vincular no hace ninguna petición', async () => {
     const movil = await device('movil')

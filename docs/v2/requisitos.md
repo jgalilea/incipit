@@ -137,6 +137,9 @@ Además:
   fallo de límite de sincro».
 - ¿Qué estadísticas avanzadas tiene StoryGraph? ¿Hay datos de géneros? «Podríamos hacer un wrapped de los géneros o añadir
   ese dato a los que ya existen. Estas dos cosas, en su fase correspondiente o, si no hay, créala» → **fase 5**.
+- Probó la sincronización con dos dispositivos: «ha ido bien, ha unido ambas bibliotecas. Lo único es que me ha parecido
+  que hay que actualizar para ver los cambios». Y en escritorio, un ajuste visual (captura: el enlace de privacidad, al
+  lado del botón de borrar).
 
 ## Ronda 9 — Cierre de la sesión
 

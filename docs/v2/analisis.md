@@ -298,8 +298,8 @@ petición en el Worker; en D1, 5 millones de filas leídas y 100.000 escritas al
 total (10 bases). Al pasar un límite diario, D1 da error a todos hasta las 00:00 UTC.
 
 **Supuestos:** 0,65 lecturas por libro (como en la biblioteca real) y una lectura media de 0,5 KB; ~25 % más en D1 por
-índices y páginas. Un usuario activo hace ~20 peticiones al día (abrir la app, volver a ella, cada cambio y cada 5 minutos
-a la vista) y escribe ~15 filas (2–3 avances de progreso, a veces un libro nuevo o terminado, y la sesión renovada).
+índices y páginas. Un usuario activo hace ~40 peticiones al día (abrir la app, volver a ella, cada cambio, cada minuto
+mientras la usa y cada 5 minutos si solo está a la vista) y escribe ~15 filas (2–3 avances de progreso, a veces un libro nuevo o terminado, y la sesión renovada).
 
 | Biblioteca | Registros | Ocupa en D1 | Cuentas que caben (500 MB) | Activar cuesta | Altas al día (solo eso) |
 |---|---|---|---|---|---|
@@ -309,7 +309,7 @@ a la vista) y escribe ~15 filas (2–3 avances de progreso, a veces un libro nue
 | 3.000 libros | ~4.950 | ~6,5 MB | ~75 | ~20.000 filas | ~5 |
 
 Uso diario, que no depende tanto del tamaño:
-- **Peticiones:** 100.000 / 20 ≈ **5.000 usuarios activos al día** (2.000 si usan mucho la app).
+- **Peticiones:** 100.000 / 40 ≈ **2.500 usuarios activos al día** (1.000 si usan mucho la app).
 - **Filas escritas:** 100.000 / 15 ≈ **6.600 activos al día**.
 - **Filas leídas:** ~10 por sincronización más, de vez en cuando, contar la biblioteca entera (al abrir «Sincronizar» o
   añadir un libro nuevo): ~9.000 activos al día con 300 libros, ~1.000 con 3.000. Lo que más lee es el QR a la vista:

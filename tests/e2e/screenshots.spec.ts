@@ -99,6 +99,12 @@ for (const [device, viewport] of [
       await page.getByRole('button', { name: 'Mostrar QR' }).click()
       await expect(page.getByTestId('link-code')).toBeVisible()
       await s('sync-5-panel-qr')
+      // En escritorio, el enlace a la privacidad se colaba a la derecha del botón de borrar (captura del usuario, 23-12-2026).
+      const del = (await page.getByRole('button', { name: 'Borrar mis datos del servidor' }).boundingBox())!
+      const privacy = (await page.getByRole('button', { name: 'Política de privacidad →' }).boundingBox())!
+      expect(privacy.y, 'el enlace de privacidad va debajo del botón').toBeGreaterThanOrEqual(del.y + del.height)
+      await page.getByRole('button', { name: 'Desvincular este dispositivo' }).scrollIntoViewIfNeeded()
+      await page.screenshot({ path: `${DIR}/${device}-sync-5b-panel-final-${scheme}.png` })
       await page.getByRole('button', { name: 'Ver', exact: true }).click()
       await page.getByRole('button', { name: 'Desvincular este dispositivo' }).click()
       await page.getByRole('button', { name: 'Borrar mis datos del servidor' }).click()
