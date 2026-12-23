@@ -222,17 +222,73 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
 - [ ] Cómics y manga, si algún día interesan.
 - [ ] Email con enlace mágico, si algún día hay dominio propio.
 - [ ] Rendimiento con bibliotecas grandes (listas virtualizadas).
-- [ ] **Descubrir libros por temáticas** (pedido el 23-12-2026): explorar por temas (fantasía, novela negra, historia…)
-  y buscar por temática, además de por título, autor o ISBN. Fuentes posibles: las materias de Open Library
-  (`/subjects`) y los géneros de Wikidata. Diseñarlo con un boceto.
+- ~~Descubrir libros por temáticas~~: pasa a la fase 5, porque necesita los mismos datos de géneros.
 - [ ] **Ediciones de otros países de habla hispana** en Ajustes (México, Argentina…; hoy solo España). Pedido el
   22-12-2026 y aplazado aquí.
+
+---
+
+## Fase 5 — Géneros y estadísticas avanzadas
+
+Pedido por el usuario el 23-12-2026 (al cerrar la fase 3). No hace falta esperar a la fase 4, que es «cuando apetezca»:
+el orden lo decide el usuario. Los géneros van primero porque las estadísticas, el resumen y las temáticas los necesitan.
+
+**Terminada cuando:** cada libro tiene sus géneros en español (automáticos y corregibles a mano), el resumen y las
+estadísticas los usan, y el usuario ve sus estadísticas nuevas en el móvil.
+
+### 5.1 Datos de géneros
+Hoy no hay géneros: el libro no tiene ese campo. De Open Library se guardan los temas de la obra (`works.subjects`, hasta
+20), pero no se usan. **Medido con la biblioteca real (23-12-2026):** 206 de 275 obras emparejadas traen temas (75 %),
+unos 12 por obra y 2.029 distintos, muy sucios (inglés, francés y español mezclados; «new york times bestseller»,
+«large type books», «reading level-grade 11»). Solos no sirven; traducidos a una lista cerrada, quizá sí.
+- [ ] Medir con la biblioteca real qué da cada fuente y con qué calidad: Open Library (temas), **Wikidata** (propiedad
+  «género», con nombre en español; ya se consulta para la saga y el país), BNE (materias) y Google Books (categorías;
+  pendiente de clave). Con el mismo método que las otras fuentes (`analisis.md` §9).
+- [ ] Decidir con el usuario, con un boceto: una **lista cerrada de géneros en español** (unos 15: fantasía, ciencia
+  ficción, policiaca, thriller, terror, romántica, histórica, literaria y clásicos, juvenil, infantil, cómic y manga,
+  ensayo, biografía y memorias, poesía, humor…), cuántos por libro (¿uno principal y otros secundarios?) y ficción o no
+  ficción.
+- [ ] Reglas para pasar los temas de cada fuente a esa lista (en varios idiomas), con pruebas.
+- [ ] Guardar los géneros en el libro (se sincronizan) y poder cambiarlos a mano en la ficha; lo escrito a mano no lo
+  cambia nadie, como la saga.
+- [ ] Completar en segundo plano los libros que ya hay (como con Wikidata y la BNE).
+
+### 5.2 Géneros en la app
+- [ ] Mostrarlos en la ficha y filtrar los estantes por género.
+- [ ] En el **resumen**: los géneros más leídos del periodo; decidir con un boceto si también van en la imagen (dentro
+  de las plantillas que hay o en una nueva de géneros).
+- [ ] **Descubrir libros por temáticas** (pedido el 23-12-2026, antes en la fase 4): explorar por temas (fantasía, novela
+  negra, historia…) y buscar por temática, además de por título, autor o ISBN. Fuentes posibles: las materias de Open
+  Library (`/subjects`) y los géneros de Wikidata. Diseñarlo con un boceto.
+
+### 5.3 Estadísticas avanzadas
+Referencia (búsqueda del 23-12-2026): **StoryGraph** enseña gratis gráficos por estado de ánimo, ritmo, número de
+páginas (menos de 300, de 300 a 499, más de 500) y género, y estadísticas de los pendientes; tocar un trozo de un gráfico
+lista sus libros. Su suscripción *Plus* añade **filtros** (un periodo libre, ficción o no ficción, una etiqueta, un
+estado de ánimo o un género), **comparar dos segmentos** (un año con otro, pendientes con leídos…), **gráficos propios** y
+gráficos de año contra año de libros y géneros. El estado de ánimo y el ritmo salen de lo que contesta su comunidad al
+reseñar; aquí, sin red social, solo podría marcarlos cada uno en sus libros (a decidir).
+- [ ] Boceto de una pantalla de estadísticas (o de cómo ampliar el Resumen) y decidir con el usuario qué entra. Ideas,
+  además de lo que ya tiene el Resumen (libros, páginas, nota media, páginas por mes, países, relecturas, favorito):
+  - géneros, y ficción frente a no ficción;
+  - longitud de los libros (menos de 300, 300–499, 500 o más páginas);
+  - ritmo: días por libro y páginas al día;
+  - reparto de notas;
+  - autores más leídos;
+  - idioma (en español o en el original);
+  - décadas de publicación;
+  - abandonados;
+  - pendientes: cuántos hay y desde cuándo esperan;
+  - tocar un gráfico para ver sus libros;
+  - comparar dos periodos (año contra año).
+- [ ] Construirlo con pruebas (la lógica, en `src/lib/stats.ts`, como la del resumen).
 
 ---
 
 ## Pendiente de decidir o de recibir del usuario
 
 - Escáner de ISBN (fase 4).
+- Fase 5: qué fuentes de géneros, la lista de géneros y qué estadísticas entran (con bocetos).
 - Subir y desplegar: siempre preguntando antes (un push a `main` es producción; Workers Builds sigue sin conectar,
   así que se despliega a mano con `npm run deploy`).
 - Cierre de la fase 1: que el usuario confirme que usa a diario la app instalada con su biblioteca real.

@@ -73,8 +73,11 @@ local, el secreto de Turnstile sale de `.dev.vars` (copia `.dev.vars.example`) y
    está terminada. Lo que salga de ese uso, se corrige.
 2. ~~Investigar otras fuentes de datos~~: hecho; Wikidata y BNE ya completan los libros. Google Books, pendiente de clave.
 3. ~~Fase 2~~: **terminada el 23-12-2026** y en producción (el usuario compartió su resumen desde el móvil).
-4. **Fase 3** (cuentas y sincronización): **construida en la rama `fase-3`**. Siguiente: desplegarla (ver abajo) y que el
-   usuario vincule su móvil con otro dispositivo.
+4. **Fase 3** (cuentas y sincronización): **construida, probada y desplegada desde la rama `fase-3`**. Falta que el
+   usuario vincule su móvil con otro dispositivo y, después, unir la rama con `main` (cambiando antes el comando de
+   Workers Builds).
+5. **Fase 5** (géneros y estadísticas avanzadas), creada el 23-12-2026: ver [plan.md](plan.md). La fase 4 sigue siendo
+   «cuando apetezca».
 
 Para desplegar: push a `main` (Workers Builds construye y publica). A mano, `npm run deploy` (`npm run build && cf deploy
 --prebuilt`) con la sesión de `npx cf auth login`. En ambos casos, pregunta antes al usuario.

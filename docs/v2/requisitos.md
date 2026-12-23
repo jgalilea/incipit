@@ -127,6 +127,17 @@ Además:
 | Si el dispositivo que se vincula ya tiene libros | Se juntan con los de la cuenta |
 | «Gana el último cambio de cada registro» pierde uno de dos cambios hechos a la vez | Por campo: gana el último cambio de cada dato |
 
+## Ronda 11 — Tras probar la fase 3 en el móvil (23-12-2026)
+
+- Botón para borrar los datos del dispositivo, aparte de la sincronización: **«Sí, hazlo así»** (en Ajustes → Tus datos;
+  si sincroniza, desvincula antes).
+- Capacidad del plan gratuito: «Por ahora sirve más que de sobra». Repartir las cuentas en varias bases: se analiza;
+  todavía no merece la pena.
+- «Toda petición de más de 10 ms habría que partirla en lotes (debería estar testeado)» y «añade mensajes de error por
+  fallo de límite de sincro».
+- ¿Qué estadísticas avanzadas tiene StoryGraph? ¿Hay datos de géneros? «Podríamos hacer un wrapped de los géneros o añadir
+  ese dato a los que ya existen. Estas dos cosas, en su fase correspondiente o, si no hay, créala» → **fase 5**.
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |
