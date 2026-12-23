@@ -140,7 +140,7 @@ en inglés. Hay que medir, con la biblioteca real y el mismo método que la prue
 
 ---
 
-## Fase 2 — Resumen anual y exportaciones
+## Fase 2 — Resumen anual y exportaciones ✅
 
 **Terminada cuando:** el usuario genera y comparte su resumen de 2026 en 9:16, 4:5 y 1:1 desde el móvil, y se ve nítido al
 hacer zoom.
@@ -177,8 +177,8 @@ hacer zoom.
   enlazados también en los resultados; «×» para cerrar el detalle y las ediciones; estantes con orden por nota, vista
   de cuadrícula y filas iguales; **países: uno por autor, donde nació** (antes todas las nacionalidades); tipográfica
   sin hueco y favorito completo; «págs.» en el calendario; muro con todos los libros; selector de periodo de altura fija.
-- [ ] **Cierre de la fase:** ~~unir `fuentes` a `main` y desplegar~~ (hecho el 23-12-2026) y que el usuario genere y
-  comparta su resumen desde el móvil en producción (el botón «Compartir» solo existe en HTTPS).
+- [x] **Cierre de la fase (23-12-2026):** desplegada en producción; el usuario generó su resumen desde el móvil y lo
+  compartió con el botón «Compartir» (menú del sistema) sin problemas.
 - [x] Más plantillas llamativas: **las tres del boceto F** (tipográfica, muro de portadas y calendario), elegidas el
   22-12-2026.
 

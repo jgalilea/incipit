@@ -60,9 +60,8 @@ npm run dev                     # para probarla en el navegador
 1. Que el usuario instale la app en el móvil, importe su CSV real, revise los dudosos y la use a diario. Con eso, la fase 1
    está terminada. Lo que salga de ese uso, se corrige.
 2. ~~Investigar otras fuentes de datos~~: hecho; Wikidata y BNE ya completan los libros. Google Books, pendiente de clave.
-3. **Fase 2 desplegada el 23-12-2026** (`main` = `6e12c02`, versión de Cloudflare `10cc98e1`), comprobada en
-   producción (service worker, imagen a 2160 px, sin errores). Para cerrarla falta que el usuario genere y comparta su
-   resumen desde el móvil (el botón «Compartir» solo existe en HTTPS). Después, la fase 3 (cuentas y sincronización).
+3. ~~Fase 2~~: **terminada el 23-12-2026** y en producción (el usuario compartió su resumen desde el móvil).
+4. **Siguiente: fase 3** (cuentas y sincronización entre dispositivos), ver [plan.md](plan.md).
 
 Para desplegar: push a `main` (Workers Builds construye y publica). A mano, `npm run deploy` con la sesión de
 `npx cf auth login`. En ambos casos, pregunta antes al usuario.
