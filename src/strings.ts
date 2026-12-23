@@ -73,6 +73,8 @@ export const t = {
     filterPlaceholder: 'Título, autor o saga',
     sort: 'Ordenar',
     sorts: { added: 'Fecha', title: 'Título', author: 'Autor', series: 'Saga', rating: 'Nota' } as const,
+    showGrid: 'Ver en cuadrícula',
+    showList: 'Ver en lista',
     empty: 'No hay libros en este estante.',
     noMatches: 'Ningún libro coincide con el filtro.',
     count: (x: number) => plural(x, 'libro', 'libros'),

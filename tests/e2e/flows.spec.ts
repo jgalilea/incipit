@@ -487,7 +487,17 @@ test('estante: ordenar por nota, de mayor a menor y al revés', async ({ page })
   await sort.getByRole('button', { name: /Nota/ }).click()
   await expect(sort.getByRole('button', { name: 'Nota, de menor a mayor nota' })).toBeVisible()
   await expect(page.locator('.book-item b')).toHaveText(['Siete', 'Nueve', 'Sin nota'])
-  // Caben los cinco órdenes sin ensanchar la página, también en un móvil estrecho.
+  // Cuadrícula: solo portadas, con la nota en una esquina; se recuerda al volver.
+  await page.getByRole('button', { name: 'Ver en cuadrícula' }).click()
+  await expect(page.locator('.book-item')).toHaveCount(0)
+  await expect(page.locator('.shelf-grid li')).toHaveCount(3)
+  await expect(page.locator('.shelf-grid .cover-rating')).toHaveText(['7', '9'])
+  await expect(page.getByRole('link', { name: 'Nueve, 9 de 10' })).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.shelf-grid li')).toHaveCount(3)
+  await page.getByRole('button', { name: 'Ver en lista' }).click()
+  await expect(page.locator('.book-item')).toHaveCount(3)
+  // Caben los cinco órdenes y el botón de vista sin ensanchar la página, también en un móvil estrecho.
   await page.setViewportSize({ width: 320, height: 700 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

@@ -6,6 +6,7 @@ import type { Book, Reading, Status } from '../../lib/model'
 import { back } from '../../router'
 import { STATUS_PLURAL, t } from '../../strings'
 import { Cover } from '../../ui/Cover'
+import { Icon } from '../../ui/Icon'
 import { ratingText } from '../../lib/rating'
 import { SortControl, type SortOption } from '../../ui/SortControl'
 import { Link } from '../../ui/TabBar'
@@ -83,12 +84,28 @@ function ShelfMeta({ book: b }: { book: Book }) {
   )
 }
 
+type ShelfView = 'list' | 'grid'
+const VIEW_KEY = 'incipit.shelfView'
+
+/** Vista de los estantes (lista o cuadrícula), recordada en este dispositivo. */
+function useShelfView(): [ShelfView, (v: ShelfView) => void] {
+  const [view, setView] = useState<ShelfView>(() => (localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list'))
+  return [
+    view,
+    (v) => {
+      localStorage.setItem(VIEW_KEY, v)
+      setView(v)
+    },
+  ]
+}
+
 export function Shelf({ status }: { status: Status }) {
   const books = useBooks()
   const readings = useReadingsByBook()
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState<Sort>('added')
   const [reversed, setReversed] = useState(false)
+  const [view, setView] = useShelfView()
 
   const list = useMemo(() => {
     if (!books || !readings) return []
@@ -117,34 +134,63 @@ export function Shelf({ status }: { status: Status }) {
           placeholder={t.shelf.filterPlaceholder}
           aria-label={t.shelf.filter}
         />
-        <SortControl
-          label={t.shelf.sort}
-          value={sort}
-          reversed={reversed}
-          onChange={(v, r) => (setSort(v), setReversed(r))}
-          options={SHELF_SORTS}
-        />
+        <div className="shelf-sortbar">
+          <SortControl
+            label={t.shelf.sort}
+            value={sort}
+            reversed={reversed}
+            onChange={(v, r) => (setSort(v), setReversed(r))}
+            options={SHELF_SORTS}
+          />
+          {/* Lista o cuadrícula (solo portadas, con la nota en una esquina). */}
+          <button
+            type="button"
+            className="view-toggle"
+            aria-label={view === 'list' ? t.shelf.showGrid : t.shelf.showList}
+            title={view === 'list' ? t.shelf.showGrid : t.shelf.showList}
+            onClick={() => setView(view === 'list' ? 'grid' : 'list')}
+          >
+            <Icon name={view === 'list' ? 'grid' : 'list'} size={18} />
+          </button>
+        </div>
       </div>
       {books && list.length === 0 && <p className="empty">{total ? t.shelf.noMatches : t.shelf.empty}</p>}
-      <ul className="book-list">
-        {list.map((b) => (
-          <li key={b.id}>
-            <Link to={{ name: 'book', id: b.id }} className="book-item">
-              <Cover book={b} className="book-item-cover" />
-              <span className="book-item-text">
-                <b>{b.title}</b>
-                <small>{b.authors.join(', ')}</small>
-                <ShelfMeta book={b} />
-              </span>
-              {b.rating > 0 && (
-                <span className="book-item-rating num" aria-label={ratingText(b.rating)}>
-                  {b.rating}
+      {view === 'grid' ? (
+        <ul className="cover-grid shelf-grid">
+          {list.map((b) => (
+            <li key={b.id}>
+              <Link to={{ name: 'book', id: b.id }} aria-label={b.rating > 0 ? `${b.title}, ${ratingText(b.rating)}` : b.title}>
+                <Cover book={b} />
+                {b.rating > 0 && (
+                  <span className="cover-rating num" aria-hidden="true">
+                    {b.rating}
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="book-list">
+          {list.map((b) => (
+            <li key={b.id}>
+              <Link to={{ name: 'book', id: b.id }} className="book-item">
+                <Cover book={b} className="book-item-cover" />
+                <span className="book-item-text">
+                  <b>{b.title}</b>
+                  <small>{b.authors.join(', ')}</small>
+                  <ShelfMeta book={b} />
                 </span>
-              )}
-            </Link>
-          </li>
-        ))}
-      </ul>
+                {b.rating > 0 && (
+                  <span className="book-item-rating num" aria-label={ratingText(b.rating)}>
+                    {b.rating}
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </main>
   )
 }

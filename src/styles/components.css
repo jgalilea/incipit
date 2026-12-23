@@ -2088,3 +2088,64 @@
   margin-bottom: 6px;
   color: var(--ink-3);
 }
+
+/* Estantes: órdenes y, a la derecha, lista o cuadrícula */
+.shelf-sortbar {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Los órdenes se reparten el ancho que deja el botón de vista (también en 320 px). */
+.shelf-sortbar .sort-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.shelf-sortbar .sort-control button {
+  flex: 1 1 auto;
+  padding: 0 6px;
+}
+
+@media (max-width: 360px) {
+  .shelf-sortbar .sort-control button {
+    padding: 0 3px;
+    font-size: 10px;
+  }
+}
+
+.view-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  min-height: 36px;
+  border: 1.5px solid var(--rule);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* Cuadrícula: solo portadas, con la nota en una esquina */
+.shelf-grid a {
+  position: relative;
+}
+
+.cover-rating {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 26px;
+  padding: 4px 5px 3px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 800 14px/1 var(--sans);
+  letter-spacing: -0.04em;
+  text-align: center;
+}
+
+/* Detalle de Buscar: sin raya encima de «Autor» (ya hay una sobre todo el detalle). */
+.hit-preview .book-data {
+  border-top: 0;
+}
