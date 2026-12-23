@@ -117,6 +117,12 @@ export function BookDetail({ id }: { id: string }) {
     )
   }
 
+  const remove = async () => {
+    const c = await deleteBook(book.id)
+    toast({ message: c.message, undo: () => restore(c.undo) })
+    navigate({ name: 'library' }, { replace: true })
+  }
+
   const changeStatus = async (s: Book['status']) => {
     const c = await setStatus(book.id, s, today())
     if (c) toast({ message: c.message, undo: () => restore(c.undo) })
@@ -219,6 +225,13 @@ export function BookDetail({ id }: { id: string }) {
               <SeriesBooks books={siblings} />
             </>
           )}
+
+          {/* Quitarlo sin entrar a editar: al momento, con «Deshacer» en el aviso. */}
+          <div className="book-remove">
+            <button type="button" className="btn-small danger" onClick={remove}>
+              {t.book.remove}
+            </button>
+          </div>
         </div>
       </div>
     </main>

@@ -119,6 +119,7 @@ export const t = {
     pinned: 'Edición elegida por ti',
     notFound: 'Este libro no está en la biblioteca.',
     deleteBook: 'Eliminar libro',
+    remove: 'Quitar de la biblioteca',
     days: (d: number) => `${d} d`,
   },
 

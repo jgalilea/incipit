@@ -94,6 +94,8 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   al añadir, se guarda fijada (como al cambiarla en la ficha).
 - **Autor y saga enlazados también en el detalle de los resultados de Buscar** (23-12-2026). Buscar guarda lo que se
   escribe en la dirección, así que «atrás» vuelve a la búsqueda anterior (también al volver de una ficha).
+- **Quitar un libro sin entrar a editarlo** (23-12-2026): botón «Quitar de la biblioteca» al final de la ficha; se
+  quita al momento, con «Deshacer» en el aviso (sin pregunta de confirmación).
 - **Vista de cuadrícula en los estantes** (23-12-2026): botón a la derecha de los órdenes para pasar de lista a
   cuadrícula (solo portadas, con la nota en una esquina si la tiene). Se recuerda en el dispositivo.
 - **Orden por nota en los estantes** (23-12-2026): de mayor a menor por defecto, reversible; sin nota, al final.

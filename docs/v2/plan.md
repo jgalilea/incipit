@@ -201,6 +201,9 @@ hacer zoom.
 - [ ] Cómics y manga, si algún día interesan.
 - [ ] Email con enlace mágico, si algún día hay dominio propio.
 - [ ] Rendimiento con bibliotecas grandes (listas virtualizadas).
+- [ ] **Descubrir libros por temáticas** (pedido el 23-12-2026): explorar por temas (fantasía, novela negra, historia…)
+  y buscar por temática, además de por título, autor o ISBN. Fuentes posibles: las materias de Open Library
+  (`/subjects`) y los géneros de Wikidata. Diseñarlo con un boceto.
 - [ ] **Ediciones de otros países de habla hispana** en Ajustes (México, Argentina…; hoy solo España). Pedido el
   22-12-2026 y aplazado aquí.
 

@@ -513,3 +513,20 @@ test('buscar: la «×» cierra el detalle de un resultado', async ({ page }) => 
   await expect(page.locator('.hit-preview')).toHaveCount(0)
   await expect(hit).toHaveAttribute('aria-expanded', 'false')
 })
+
+test('ficha: quitar de la biblioteca sin entrar a editar, y deshacer', async ({ page }) => {
+  await setup(page)
+  await page.goto('/')
+  await addFromSearch(page, 'dune herbert', 'Dune', 'Leído')
+  await page.locator('.hit-preview').getByRole('button', { name: 'Abrir ficha' }).click()
+  await page.getByRole('button', { name: 'Quitar de la biblioteca' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Incipit' })).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('«Dune» eliminado')
+  await expect(page.getByText('Tu biblioteca está vacía')).toBeVisible()
+  await page.getByRole('button', { name: 'Deshacer' }).click()
+  await page
+    .getByRole('link', { name: /Leídos/ })
+    .first()
+    .click()
+  await expect(page.getByRole('link', { name: /Dune/ })).toBeVisible()
+})
