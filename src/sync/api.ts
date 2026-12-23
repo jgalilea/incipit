@@ -67,7 +67,9 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
     const code = (data as { error?: ApiErrorCode } | null)?.error
     // Un 429 sin JSON no es nuestro límite (que responde `tooMany`): es Cloudflare, que corta el
     // Worker al pasar de 100.000 peticiones al día (error 1027) hasta las 00:00 UTC.
-    throw new SyncApiError(code ?? (res.status === 429 ? 'dailyLimit' : res.status >= 500 ? 'server' : 'badRequest'), res.status)
+    // Sin JSON, no es nuestro servidor (un proxy, una página de error): `server`, con espera. `badRequest` solo si lo dice
+    // él, porque el motor aparta registros por eso (un 4xx cualquiera apartaba la biblioteca entera de uno en uno).
+    throw new SyncApiError(code ?? (res.status === 429 ? 'dailyLimit' : 'server'), res.status)
   }
   return data as T
 }

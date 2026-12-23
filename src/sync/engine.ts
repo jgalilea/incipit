@@ -16,7 +16,7 @@ import { today } from '../lib/dates'
 import { DEFAULT_SETTINGS, type Reading, type Settings } from '../lib/model'
 import { api, SyncApiError } from './api'
 import { FROM_SYNC, setLocalChangeListener } from './clocks'
-import { clocksOf, mergeRecords, META_FIELDS, sameRecord, stableJson, type Clocks, type SyncRecord } from './merge'
+import { clocksOf, mergeRecords, sameRecord, type Clocks, type SyncRecord } from './merge'
 import { normalizeBooks } from './normalize'
 import { LIMITS, type RecordKind, type WireRecord } from './protocol'
 import { syncLog } from './log'
@@ -54,6 +54,8 @@ const PUSH_BYTES = 64_000
 const MIN_BATCH = 10
 /** Vueltas como mucho en una sincronización (500 registros por bajada: 50.000 registros). */
 const MAX_ROUNDS = 100
+/** Vueltas seguidas sin avanzar antes de parar y esperar. */
+const STUCK_ROUNDS = 3
 /** Esperas tras un fallo (red o servidor), cada vez más largas. */
 const BACKOFF = [15_000, 30_000, 60_000, 120_000, 300_000]
 /**
@@ -87,20 +89,16 @@ export function sanitizeIncoming(w: WireRecord): Row | null {
   if (!w || typeof w !== 'object' || !w.data || typeof w.data !== 'object') return null
   const data = w.data as unknown as Record<string, unknown>
   let clean: Row | null = null
-  if (w.kind === 'book') clean = sanitizeBook(data, today()) as unknown as Row | null
-  else if (w.kind === 'reading') clean = sanitizeReading(data) as unknown as Row | null
+  // Modo sincronización: comprueba sin cambiar nada que la app pueda escribir (src/backup/sanitize.ts).
+  if (w.kind === 'book') clean = sanitizeBook(data, today(), { sync: true }) as unknown as Row | null
+  else if (w.kind === 'reading') clean = sanitizeReading(data, { sync: true }) as unknown as Row | null
   else if (w.kind === 'settings' && data.id === DEFAULT_SETTINGS.id) clean = sanitizeSettings(data, DEFAULT_SETTINGS) as unknown as Row | null
   if (!clean || clean.id !== w.id || clean.id !== data.id) return null
   if (w.kind === 'settings') (clean as unknown as Settings).deleted = 0
+  // Con los relojes del servidor tal cual. (El 23-12-2026 se quitaba el reloj a lo que la limpieza cambiaba:
+  // ganaba siempre el valor viejo de aquí y la sincronización no acababa nunca. Ahora la limpieza no cambia
+  // nada que la app pueda escribir, y lo que cambie, si llega algo inválido, se queda con el reloj del servidor.)
   clean.clocks = cleanClocks(data.clocks)
-  // Lo que la limpieza cambia (recortes, valores por defecto, campos que esta versión no conoce) se
-  // guarda sin reloj: vale aquí, pero nunca gana a lo del servidor. Si no, en cuanto este dispositivo
-  // subiera el registro por otro cambio, el recorte llegaría a todos (revisión independiente, 23-12-2026).
-  const raw = data as Record<string, unknown>
-  const out = clean as unknown as Record<string, unknown>
-  for (const k of new Set([...Object.keys(raw), ...Object.keys(out)])) {
-    if (!META_FIELDS.has(k) && raw[k] !== out[k] && stableJson(raw[k]) !== stableJson(out[k])) delete clean.clocks[k]
-  }
   return clean
 }
 
@@ -121,6 +119,13 @@ async function collectDirty(maxRecords: number, maxBytes: number, skip: Set<stri
     }
   }
   return out
+}
+
+/** Cuántos de los registros subidos siguen pendientes. */
+async function stillDirty(sent: WireRecord[]): Promise<number> {
+  let n = 0
+  for (const s of sent) if ((await TABLES[s.kind]().get(s.id))?.dirty) n++
+  return n
 }
 
 async function countDirty(): Promise<number> {
@@ -295,6 +300,8 @@ async function run(force: boolean): Promise<void> {
     let maxBytes = PUSH_BYTES
     const skip = new Set<string>()
     let finished = false
+    // Vueltas seguidas en las que todo lo subido sigue pendiente después (no avanza).
+    let stuck = 0
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const sent = await local(collectDirty(maxRecords, maxBytes, skip), 'preparar la subida')
       let res
@@ -336,9 +343,17 @@ async function run(force: boolean): Promise<void> {
       received += res.changes.length
       if (stale()) return
       setSyncStatus({ phase: 'syncing', lastSync: state.lastSync, progress: progress() })
-      if (!res.more && (await local(countDirty(), 'contar los cambios')) - skip.size <= 0) {
+      const left = await local(countDirty(), 'contar los cambios')
+      if (!res.more && left - skip.size <= 0) {
         finished = true
         break
+      }
+      // Freno: si lo subido vuelve igual de pendiente vuelta tras vuelta (algo que nunca coincide entre
+      // aquí y el servidor), se para y se espera, en vez de pedir sin fin (pasó el 24-12-2026).
+      stuck = sent.length && !res.more && (await local(stillDirty(sent), 'contar los cambios')) === sent.length ? stuck + 1 : 0
+      if (stuck >= STUCK_ROUNDS) {
+        syncLog(`sincronización: no avanza (${sent.length} registros vuelven igual de pendientes); se espera`)
+        throw new SyncApiError('server')
       }
     }
     if (stale()) return

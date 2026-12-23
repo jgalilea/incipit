@@ -4,32 +4,124 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { Book } from '../lib/model'
-import type { SyncRequest, SyncResponse } from './protocol'
+import type { SyncRequest, SyncResponse, WireRecord } from './protocol'
 import { activate, browserWindow, device, dirtyCount, fakeFetch, linkWithKey, live, runs, setCurrent, setupDevices, sync, TODAY, type Device } from './testing'
 
 setupDevices()
 
 const book = (title: string, extra: Partial<Book> = {}) => ({ title, authors: ['Autora'], source: 'manual' as const, ...extra })
 
-describe('lo que la limpieza recorta al recibir no se extiende', () => {
-  it('un libro con 12 autores: el otro dispositivo lo ve con 10, pero al cambiar la nota no se los quita a nadie', async () => {
+describe('lo que llega de otro dispositivo llega tal cual (segunda revisión, 24-12-2026)', () => {
+  /** Dos dispositivos con el mismo libro ya sincronizado; cuenta las peticiones de la tableta. */
+  async function both(extra: Partial<Book> = {}) {
     const movil = await device('movil')
-    const authors = Array.from({ length: 12 }, (_, i) => `Autor ${i + 1}`)
-    const b = await movil.repo.addBook({ title: 'Antología', authors, source: 'goodreads' }, 'toRead', TODAY)
+    const b = await movil.repo.addBook(book('Nada', extra), 'reading', TODAY)
     const key = await activate(movil)
     const tableta = await device('tableta')
     await linkWithKey(tableta, key)
-    expect((await tableta.db.books.get(b.id))!.authors).toHaveLength(10)
-    await tableta.repo.updateBook(b.id, { rating: 8 })
+    let requests = 0
+    tableta.beforeSend = async (path) => void (path === '/api/sync' && requests++)
+    return { movil, tableta, b, requests: () => requests }
+  }
+
+  it('una nota con un salto de línea al final llega entera, sin dar vueltas (antes la tableta no la recibía nunca y pedía sin fin)', async () => {
+    const { movil, tableta, b, requests } = await both()
+    await movil.repo.updateBook(b.id, { notes: 'Andrea llega a Barcelona.\n' })
+    await sync(movil)
+    await sync(tableta)
+    expect((await tableta.db.books.get(b.id))!.notes).toBe('Andrea llega a Barcelona.\n')
+    expect(requests()).toBe(1)
+    expect(await dirtyCount(tableta)).toBe(0)
+    // Y lo que escriba después la tableta no pisa la nota del móvil.
+    await tableta.repo.updateBook(b.id, { rating: 7 })
     await sync(tableta)
     await sync(movil)
-    const there = (await movil.db.books.get(b.id))!
-    expect(there.rating).toBe(8)
-    expect(there.authors).toEqual(authors)
-    // Y no se queda dando vueltas: nada pendiente en ninguno.
+    expect((await movil.db.books.get(b.id))!).toMatchObject({ notes: 'Andrea llega a Barcelona.\n', rating: 7 })
+  })
+
+  it('igual con un ISBN con guiones, una revisión en «no», doce autores o una editorial con espacios', async () => {
+    const { movil, tableta, b, requests } = await both()
+    const authors = Array.from({ length: 12 }, (_, i) => `Autor ${i + 1}`)
+    await movil.repo.updateBook(b.id, { isbn: '978-84-233-4251-8', match: { state: 'matched', reviewed: false }, authors, publisher: 'Destino ' })
+    await sync(movil)
     await sync(tableta)
+    expect((await tableta.db.books.get(b.id))!).toMatchObject({ isbn: '978-84-233-4251-8', match: { state: 'matched', reviewed: false }, authors, publisher: 'Destino ' })
+    expect(requests()).toBe(1)
     expect(await dirtyCount(tableta)).toBe(0)
-    expect(await dirtyCount(movil)).toBe(0)
+  })
+
+  it('lo que escribe la app sale igual de la limpieza de la sincronización (libros y lecturas de todo tipo)', async () => {
+    const movil = await device('movil')
+    const b = await movil.repo.addBook(
+      book('  Título con espacios  ', {
+        authors: Array.from({ length: 15 }, (_, i) => ` Autor ${i} `),
+        series: 'Saga ',
+        seriesIndex: '1.5',
+        isbn: '978 84 233 4251 8',
+        publisher: '',
+        pages: 1200,
+        notes: '\n  línea con sangría\n\n',
+        imported: { review: ' reseña ', privateNotes: '' },
+        goodreadsIds: ['1', '2'],
+        countries: Array.from({ length: 12 }, (_, i) => `País ${i}`),
+        match: { state: 'matched', reviewed: false, attempts: 2, sourceTitle: ' Nada (Goodreads) ' },
+        isComic: false,
+        dataReviewed: false,
+        seriesSource: 'manual',
+        editionPinned: true,
+        language: 'original',
+      }),
+      'read',
+      TODAY,
+    )
+    await movil.repo.updateBook(b.id, { notes: 'otra nota ', rating: 9 })
+    await movil.db.readings.put({ id: 'r-rara', bookId: b.id, start: '2026-12-20', end: '2026-12-01', result: 'finished', progress: [{ date: '2026-12-02', fraction: 0.5 }], deleted: 0, updatedAt: Date.now() })
+    const rows = [
+      ...(await movil.db.books.toArray()).map((r) => ['book', r] as const),
+      ...(await movil.db.readings.toArray()).map((r) => ['reading', r] as const),
+    ]
+    for (const [kind, row] of rows) {
+      const { dirty: _d, ...data } = row as unknown as Record<string, unknown>
+      const clean = movil.engine.sanitizeIncoming({ kind, id: data.id as string, data } as unknown as WireRecord)
+      expect(clean, `${kind} ${String(data.id)}`).toEqual(data)
+    }
+  })
+
+  it('freno: si lo subido vuelve igual de pendiente vuelta tras vuelta, para y espera (no pide sin fin)', async () => {
+    const { movil, b } = await both()
+    await movil.repo.updateBook(b.id, { rating: 8 })
+    const mine = (await movil.db.books.get(b.id))!
+    // Un servidor que siempre devuelve el libro con algo distinto y más viejo: aquí gana lo local y sigue pendiente.
+    let calls = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/sync') return fakeFetch(input, init)
+      calls++
+      const old = { ...mine, dirty: undefined, rating: 1, clocks: { ...mine.clocks, rating: 1 }, updatedAt: 1 }
+      return Response.json({ cursor: 1000 + calls, changes: [{ kind: 'book', id: b.id, data: old }], more: false })
+    })
+    await sync(movil)
+    expect(calls).toBe(3)
+    expect(movil.state.getSyncStatus()).toMatchObject({ phase: 'error', error: 'server' })
+    expect(movil.log.getSyncLog().some((l) => l.includes('no avanza'))).toBe(true)
+    expect((await movil.db.books.get(b.id))!.rating).toBe(8)
+  })
+
+  it('un 4xx sin JSON (un proxy, un cortafuegos) no aparta registros de uno en uno: espera', async () => {
+    const movil = await device('movil')
+    for (let i = 0; i < 31; i++) await movil.repo.addBook(book(`Libro ${i}`), 'toRead', TODAY)
+    await activate(movil)
+    for (let i = 0; i < 31; i++) await movil.repo.addBook(book(`Otro ${i}`), 'toRead', TODAY)
+    let calls = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/sync') return fakeFetch(input, init)
+      calls++
+      return new Response('<html>403 Forbidden</html>', { status: 403 })
+    })
+    await sync(movil)
+    // Se parte por si fuera la CPU (hasta 10 registros) y se rinde: un puñado de peticiones, no una por registro.
+    expect(calls).toBeLessThanOrEqual(4)
+    expect(movil.state.getSyncStatus()).toMatchObject({ phase: 'error', error: 'server' })
+    expect(await dirtyCount(movil)).toBe(31)
   })
 })
 

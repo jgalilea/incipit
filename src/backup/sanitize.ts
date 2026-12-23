@@ -4,6 +4,17 @@
  * rompan la app (un `authors` que no es lista, un estado inventado, fechas
  * imposibles…) ni ids raros que acaben en URLs o consultas a Wikidata.
  * Lo que no se puede arreglar se descarta (y se cuenta).
+ *
+ * Dos modos:
+ * - **Copias** (por defecto): además, se normaliza (espacios, ISBN con guiones,
+ *   topes de listas…).
+ * - **Sincronización** (`{ sync: true }`): lo que llega de otro dispositivo lo
+ *   escribió esta misma app, así que solo se comprueba que sea seguro (tipos, ids,
+ *   tamaños con margen) y **no se cambia nada que la app pueda escribir**. Si se
+ *   recortara (los espacios del final de una nota, el autor 11.º…), lo de aquí y lo
+ *   del servidor no coincidirían nunca: la nota no llegaba y la sincronización daba
+ *   vueltas sin fin (revisión independiente, 24-12-2026). Hay una prueba que pasa
+ *   por aquí registros de todo tipo escritos por la app y exige que salgan iguales.
  */
 import { isIsoDate } from '../lib/dates'
 import type { AccentId, Book, IsoDate, MatchInfo, ProgressMark, Reading, ReadingResult, Settings, Status, Theme } from '../lib/model'
@@ -31,6 +42,20 @@ const int = (v: unknown, min: number, max: number): number | undefined =>
 
 const pattern = (v: unknown, re: RegExp): string | undefined => (typeof v === 'string' && re.test(v) ? v : undefined)
 
+export interface SanitizeMode {
+  /** Lo que llega de la sincronización: comprobar sin cambiar (ver arriba). */
+  sync?: boolean
+}
+
+/** Topes del modo sincronización: holgados (un registro no pasa de 64 KB en el servidor). */
+const SYNC_TEXT = 70_000
+
+/** Texto de la sincronización: tal cual (sin recortar espacios), con un tope holgado. */
+const keep = (v: unknown, max = SYNC_TEXT): string | undefined => (typeof v === 'string' ? v.slice(0, max) : undefined)
+
+/** Un sí o no: en copias, solo cuenta el sí; en la sincronización, tal cual. */
+const flag = (v: unknown, m: SanitizeMode): boolean | undefined => (m.sync ? (typeof v === 'boolean' ? v : undefined) : v === true || undefined)
+
 /** Fecha válida y razonable (de 1900 a 2100): fuera de eso, el resumen recorrería años de días en cada cálculo. */
 export function date(v: unknown): IsoDate | undefined {
   return isIsoDate(v) && v >= '1900-01-01' && v <= '2100-12-31' ? v : undefined
@@ -40,38 +65,44 @@ export const WORK_ID = /^OL\d+W$/
 export const EDITION_ID = /^OL\d+M$/
 export const ISBN = /^(\d{9}[\dX]|\d{13})$/
 
-const strings = (v: unknown, maxItems: number, max = 200): string[] =>
+const strings = (v: unknown, maxItems: number, max = 200, m: SanitizeMode = {}): string[] =>
   Array.isArray(v)
-    ? v
-        .map((x) => text(x, max))
-        .filter((x): x is string => !!x)
-        .slice(0, maxItems)
+    ? m.sync
+      ? v.filter((x): x is string => typeof x === 'string').slice(0, maxItems * 10)
+      : v
+          .map((x) => text(x, max))
+          .filter((x): x is string => !!x)
+          .slice(0, maxItems)
     : []
 
-function match(v: unknown): MatchInfo | undefined {
+function match(v: unknown, m: SanitizeMode): MatchInfo | undefined {
   if (!isObj(v)) return undefined
   const state = oneOf(v.state, MATCH_STATES)
   if (!state) return undefined
-  return {
+  const out: MatchInfo = {
     state,
     confidence: oneOf(v.confidence, ['high', 'medium', 'low'] as const),
     via: oneOf(v.via, ['isbn', 'search', 'known'] as const),
-    reviewed: v.reviewed === true || undefined,
+    reviewed: flag(v.reviewed, m),
     attempts: int(v.attempts, 0, 100),
-    sourceTitle: text(v.sourceTitle),
-    sourceAuthor: text(v.sourceAuthor),
+    sourceTitle: m.sync ? keep(v.sourceTitle) : text(v.sourceTitle),
+    sourceAuthor: m.sync ? keep(v.sourceAuthor) : text(v.sourceAuthor),
   }
+  for (const k of Object.keys(out) as (keyof MatchInfo)[]) if (out[k] === undefined) delete out[k]
+  return out
 }
 
-/** Un libro de una copia, limpio; null si no tiene lo mínimo (id y título). */
-export function sanitizeBook(v: unknown, today: IsoDate): Book | null {
+/** Un libro de una copia (o de la sincronización), limpio; null si no tiene lo mínimo (id y título). */
+export function sanitizeBook(v: unknown, today: IsoDate, m: SanitizeMode = {}): Book | null {
   if (!isObj(v)) return null
+  const t = (x: unknown, max?: number) => (m.sync ? keep(x) : text(x, max))
   const id = text(v.id, 100)
-  const title = text(v.title)
-  if (!id || !title) return null
+  if (m.sync && id !== v.id) return null
+  const title = t(v.title)
+  if (!id || !title?.trim()) return null
   const isbn = typeof v.isbn === 'string' ? v.isbn.replace(/[-\s]/g, '').toUpperCase() : undefined
   const imported = isObj(v.imported)
-    ? { review: text(v.imported.review, 20_000), privateNotes: text(v.imported.privateNotes, 20_000) }
+    ? { review: t(v.imported.review, 20_000), privateNotes: t(v.imported.privateNotes, 20_000) }
     : undefined
   const book: Book = {
     id,
@@ -82,46 +113,49 @@ export function sanitizeBook(v: unknown, today: IsoDate): Book | null {
     editionPinned: v.editionPinned === true,
     language: v.language === 'original' ? 'original' : 'es',
     title,
-    authors: strings(v.authors, 10),
-    series: text(v.series),
-    seriesIndex: text(v.seriesIndex, 20),
+    authors: strings(v.authors, 10, 200, m),
+    series: t(v.series),
+    seriesIndex: t(v.seriesIndex, 20),
     pages: int(v.pages, 1, 50_000),
     coverId: int(v.coverId, 1, Number.MAX_SAFE_INTEGER),
-    isbn: isbn && ISBN.test(isbn) ? isbn : undefined,
-    publisher: text(v.publisher),
+    // En la sincronización, el ISBN tal cual lo guardó la app (con guiones si los traía), si es válido.
+    isbn: isbn && ISBN.test(isbn) ? (m.sync && /^[\dXx\s-]+$/.test(v.isbn as string) ? (v.isbn as string) : isbn) : undefined,
+    publisher: t(v.publisher),
     year: int(v.year, 1, 2100),
     originalYear: int(v.originalYear, -3000, 2100),
     status: oneOf(v.status, STATUSES) ?? 'toRead',
     rating: clampRating(typeof v.rating === 'number' ? v.rating : 0),
-    notes: text(v.notes, 50_000) ?? '',
+    notes: t(v.notes, 50_000) ?? '',
     imported: imported && (imported.review || imported.privateNotes) ? imported : undefined,
     progressUnit: oneOf(v.progressUnit, ['percent', 'pages'] as const) ?? null,
     addedAt: date(v.addedAt) ?? today,
     source: oneOf(v.source, SOURCES) ?? 'manual',
-    goodreadsIds: Array.isArray(v.goodreadsIds) ? strings(v.goodreadsIds, 20, 30) : undefined,
-    goodreadsFormat: text(v.goodreadsFormat, 60),
-    match: match(v.match),
-    isComic: v.isComic === true || undefined,
+    goodreadsIds: Array.isArray(v.goodreadsIds) ? strings(v.goodreadsIds, 20, 30, m) : undefined,
+    goodreadsFormat: t(v.goodreadsFormat, 60),
+    match: match(v.match, m),
+    isComic: flag(v.isComic, m),
     seriesSource: oneOf(v.seriesSource, ['goodreads', 'wikidata', 'manual'] as const),
-    countries: Array.isArray(v.countries) ? strings(v.countries, 10, 80) : undefined,
+    countries: Array.isArray(v.countries) ? strings(v.countries, 10, 80, m) : undefined,
     enrichedAt: int(v.enrichedAt, 0, Number.MAX_SAFE_INTEGER),
-    dataReviewed: v.dataReviewed === true || undefined,
+    dataReviewed: flag(v.dataReviewed, m),
   }
   // Sin claves con undefined (IndexedDB las guardaría igual, pero así las copias quedan limpias).
   for (const k of Object.keys(book) as (keyof Book)[]) if (book[k] === undefined) delete book[k]
   return book
 }
 
-/** Una lectura de una copia, limpia; null si no se puede arreglar. */
-export function sanitizeReading(v: unknown): Reading | null {
+/** Una lectura de una copia (o de la sincronización), limpia; null si no se puede arreglar. */
+export function sanitizeReading(v: unknown, m: SanitizeMode = {}): Reading | null {
   if (!isObj(v)) return null
   const id = text(v.id, 100)
   const bookId = text(v.bookId, 100)
   const result = oneOf(v.result, RESULTS)
   if (!id || !bookId || !result) return null
+  if (m.sync && (id !== v.id || bookId !== v.bookId)) return null
   let start = date(v.start) ?? null
   let end = result === 'ongoing' ? null : (date(v.end) ?? null)
-  if (start && end && start > end) [start, end] = [end, start]
+  // En copias se arreglan unas fechas al revés; en la sincronización, tal cual (no rompen nada).
+  if (!m.sync && start && end && start > end) [start, end] = [end, start]
   const progress: ProgressMark[] = Array.isArray(v.progress)
     ? v.progress
         .filter(isObj)
