@@ -41,7 +41,7 @@ export function headersFile(html: string): string {
   return `/*
   Content-Security-Policy: ${contentSecurityPolicy(html)}
   X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
+  Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
   Cross-Origin-Opener-Policy: same-origin
 

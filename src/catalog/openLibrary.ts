@@ -97,16 +97,25 @@ export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Pro
     const hit = await db.http.get(url)
     if (hit && Date.now() - hit.fetchedAt < maxAge) return hit.body as T | null
   }
-  // Sin señal propia se puede compartir con otra petición igual que ya está en marcha.
-  const key = `${opts.text ? 't' : 'j'}|${url}`
-  if (!opts.signal) {
-    const shared = inFlight.get(key)
-    if (shared) return shared as Promise<T | null>
-    const p = request<T>(url, opts).finally(() => inFlight.delete(key))
-    inFlight.set(key, p)
-    return p
+  // Las peticiones iguales que ya están en marcha se comparten; quien la cancela con su señal deja
+  // de esperarla (la petición de fondo sigue para los demás).
+  const key = `${opts.text ? 't' : 'j'}|${opts.persist ? 'p' : ''}|${url}`
+  let shared = inFlight.get(key) as Promise<T | null> | undefined
+  if (!shared) {
+    shared = request<T>(url, { ...opts, signal: undefined }).finally(() => inFlight.delete(key))
+    inFlight.set(key, shared)
   }
-  return request<T>(url, opts)
+  return opts.signal ? untilAborted(shared, opts.signal) : shared
+}
+
+/** La promesa, o un error «Cancelado» en cuanto se cancele la señal. */
+function untilAborted<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(new CatalogError('Cancelado', 'aborted'))
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new CatalogError('Cancelado', 'aborted'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    p.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
 }
 
 async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {

@@ -97,4 +97,3 @@ export function editionLanguage(e: EditionLike): LangCode | undefined {
   return guess === 'es' ? 'spa' : guess === 'en' ? 'eng' : undefined
 }
 
-export const isSpanishEdition = (e: EditionLike) => editionLanguage(e) === 'spa'

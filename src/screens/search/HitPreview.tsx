@@ -59,23 +59,28 @@ export function HitPreview({
 
   useEffect(() => {
     let alive = true
-    getWork(hit.workId, { persist: true })
+    // Al cerrar el detalle se deja de esperar (y se dejan de pedir páginas de ediciones).
+    const ctrl = new AbortController()
+    const signal = ctrl.signal
+    getWork(hit.workId, { persist: true, signal })
       .then((w) => alive && setWork(w))
       .catch(() => alive && setWork(null))
-    resolveWork(hit.workId)
+    resolveWork(hit.workId, 'es', { signal })
       .then((m) => alive && setResolved(m))
       .catch(() => alive && setResolved(null))
     // Si Wikidata tarda más de 4 s, se sigue sin ella (y si llega luego, se añade).
     const giveUp = setTimeout(() => alive && setWd((v) => v ?? { info: null, summary: null }), 4000)
-    wikidataForWork(hit.workId, [hit.title])
+    wikidataForWork(hit.workId, [hit.title], { signal })
       .then(async (info) => {
-        const summary = info?.wikipediaEs ? await wikipediaSummary(info.wikipediaEs).catch(() => null) : null
+        const summary = info?.wikipediaEs ? await wikipediaSummary(info.wikipediaEs, { signal }).catch(() => null) : null
         if (alive) setWd({ info, summary })
       })
       .catch(() => alive && setWd((v) => v ?? { info: null, summary: null }))
       .finally(() => clearTimeout(giveUp))
     return () => {
       alive = false
+      ctrl.abort()
+      clearTimeout(giveUp)
     }
   }, [hit.workId])
 

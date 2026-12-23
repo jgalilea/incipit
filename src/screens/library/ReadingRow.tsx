@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useFlushOnHide } from '../../ui/useFlushOnHide'
+import { clearPending, writePending } from '../../db/journal'
 import { finishBook, restore, setProgress, updateBook } from '../../db/repo'
 import { formatDayMonth, today } from '../../lib/dates'
 import type { Book, ProgressUnit, Reading } from '../../lib/model'
@@ -62,17 +64,18 @@ export function ReadingRow({
     commit(c, delay)
   }
 
-  // Al desmontar (cambiar de pantalla), se guarda lo pendiente sin esperar.
-  useEffect(
-    () => () => {
-      if (pending.current) {
-        clearTimeout(pending.current)
-        pending.current = undefined
-        void setProgress(book.id, latest.current, today())
-      }
-    },
-    [book.id],
-  )
+  // Al desmontar (cambiar de pantalla) y al ocultarse la app, se guarda lo pendiente sin esperar.
+  const flush = (hiding = false) => {
+    if (!pending.current) return
+    clearTimeout(pending.current)
+    pending.current = undefined
+    const date = today()
+    // Al ocultarse la app, apunte síncrono por si la escritura en IndexedDB no llega a terminar.
+    if (hiding) writePending({ kind: 'progress', bookId: book.id, value: latest.current, date })
+    void setProgress(book.id, latest.current, date).then(() => clearPending('progress', book.id))
+  }
+  useEffect(() => () => flush(), [book.id])
+  useFlushOnHide(() => flush(true))
 
   const finish = async () => {
     clearTimeout(pending.current)

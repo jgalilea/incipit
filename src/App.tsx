@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { ErrorBoundary } from './ui/ErrorBoundary'
+import { applyPending } from './db/journal'
 import { LibraryProvider, useBooks, useSettings } from './db/hooks'
 import { coverPriority, prefetchCovers } from './catalog/prefetch'
 import { applyAppearance } from './lib/appearance'
@@ -134,7 +135,8 @@ function Shell() {
   }, [route.name])
 
   useEffect(() => {
-    // La importación sigue donde se quedó si se cerró la app a medias.
+    // Lo que quedó a medio guardar al cerrarse la app (notas, progreso), y la importación donde se quedó.
+    void applyPending().catch(() => undefined)
     void resumeMatching()
     preloadScreens()
     const onOnline = () => void resumeMatching()

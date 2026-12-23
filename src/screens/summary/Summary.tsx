@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBooks, useReadingsByBook, useSettings } from '../../db/hooks'
 import { formatDateDots, MONTHS, today as todayOf, yearOf } from '../../lib/dates'
 import type { IsoDate } from '../../lib/model'
@@ -7,6 +7,7 @@ import { t } from '../../strings'
 import { Cover } from '../../ui/Cover'
 import { Section } from '../../ui/Section'
 import { Segmented } from '../../ui/Segmented'
+import { useToast } from '../../ui/Toast'
 import { Link } from '../../ui/TabBar'
 import { buckets, exportData, exportPeriodLabel } from '../../export/data'
 import { FORMATS, renderSummary, TEMPLATES, type ExportFormat, type Template } from '../../export/render'
@@ -36,6 +37,7 @@ export function Summary() {
   const books = useBooks()
   const readings = useReadingsByBook()
   const settings = useSettings()
+  const toast = useToast()
   const today = todayOf()
   const [kind, setKind] = useState<Kind>('year')
   const [year, setYear] = useState(defaultYear(today))
@@ -71,6 +73,8 @@ export function Summary() {
   // Solo si cambia lo que sale en la imagen se descarta la ya creada: las
   // escrituras en segundo plano (completar libros, portadas) no la borran.
   const fingerprint = JSON.stringify([data, format, template, settings.accent])
+  const fingerprintRef = useRef(fingerprint)
+  fingerprintRef.current = fingerprint
   useEffect(() => setImage(null), [fingerprint])
   useEffect(
     () => () => {
@@ -104,6 +108,8 @@ export function Summary() {
 
   const make = async () => {
     setBusy('Preparando la imagen…')
+    // Si mientras se dibuja cambia el periodo, la plantilla o el formato, el resultado ya no vale.
+    const started = fingerprint
     try {
       const canvas = await renderSummary(
         data,
@@ -114,7 +120,10 @@ export function Summary() {
         template,
       )
       const blob = await new Promise<Blob>((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error('Sin imagen'))), 'image/png'))
-      setImage({ url: URL.createObjectURL(blob), blob })
+      if (started === fingerprintRef.current) setImage({ url: URL.createObjectURL(blob), blob })
+    } catch (e) {
+      console.error(e)
+      toast({ message: 'No se ha podido crear la imagen. Inténtalo de nuevo.' })
     } finally {
       setBusy(null)
     }

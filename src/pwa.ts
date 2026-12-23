@@ -25,7 +25,7 @@ export function registerServiceWorker(): void {
         sw?.addEventListener('statechange', () => sw.state === 'installed' && announce(sw))
       })
       // Al volver a la app tras un rato, se comprueba si hay versión nueva.
-      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reg.update())
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reg.update().catch(() => undefined))
     } catch {
       // Sin service worker la app funciona igual (solo pierde el modo sin conexión).
     }

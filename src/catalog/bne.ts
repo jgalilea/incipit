@@ -16,20 +16,21 @@ export interface BneRecord {
   year?: number
 }
 
-const unescape = (s: string) =>
-  s
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;|&#39;/g, "'")
+/** Entidades XML, en una sola pasada (antes «&amp;lt;» acababa en «<») y también las numéricas («&#233;» → «é»). */
+export const unescape = (s: string) =>
+  s.replace(/&(amp|lt|gt|quot|apos|#(\d+)|#x([\da-f]+));/gi, (all, name: string, dec?: string, hex?: string) => {
+    if (dec) return String.fromCodePoint(Number(dec))
+    if (hex) return String.fromCodePoint(parseInt(hex, 16))
+    return ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" } as Record<string, string>)[name.toLowerCase()] ?? all
+  })
 
 /** Primer registro MARC de la respuesta SRU (sin DOMParser: funciona también en las pruebas). */
 export function parseMarc(xml: string): BneRecord | null {
-  const rec = xml.split(/<record xmlns="http:\/\/www\.loc\.gov\/MARC21\/slim">/)[1]
+  // El registro MARC, con o sin prefijo («marc:record») y con los atributos en cualquier orden.
+  const rec = xml.split(/<(?:\w+:)?record\b[^>]*xmlns(?::\w+)?="http:\/\/www\.loc\.gov\/MARC21\/slim"[^>]*>/)[1]
   if (!rec) return null
   const field = (tag: string) => {
-    const m = rec.match(new RegExp(`<datafield[^>]*tag="${tag}"[^>]*>([\\s\\S]*?)</datafield>`))
+    const m = rec.match(new RegExp(`<(?:\\w+:)?datafield[^>]*tag="${tag}"[^>]*>([\\s\\S]*?)</(?:\\w+:)?datafield>`))
     if (!m) return null
     return Object.fromEntries([...m[1]!.matchAll(/code="(.)"[^>]*>([^<]*)</g)].map((s) => [s[1]!, unescape(s[2]!.trim())]))
   }

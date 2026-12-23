@@ -104,8 +104,9 @@ export function Search({ initial }: { initial?: string }) {
             }))
           }
         }
-        setSeriesLoading(false)
       })()
+        // Siempre se apaga (también si se cancela o falla), y solo si sigue siendo la búsqueda actual.
+        .finally(() => abort.current === ctrl && setSeriesLoading(false))
     } catch (e) {
       if (e instanceof CatalogError && e.kind === 'aborted') return
       setState({ kind: 'error', offline: e instanceof CatalogError && e.kind === 'offline' })
@@ -149,8 +150,13 @@ export function Search({ initial }: { initial?: string }) {
   const undo = async (workId: string) => {
     const a = added[workId]
     if (!a) return
-    await deleteBook(a.id)
-    setAdded(({ [workId]: _, ...rest }) => rest)
+    try {
+      await deleteBook(a.id)
+      setAdded(({ [workId]: _, ...rest }) => rest)
+    } catch (e) {
+      console.error(e)
+      toast({ message: 'No se ha podido deshacer. Quítalo desde su ficha.' })
+    }
   }
 
   return (

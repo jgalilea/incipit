@@ -23,7 +23,6 @@ const MAX_ATTEMPTS = 3
 
 let running: Promise<void> | null = null
 
-export const isQueueRunning = () => running !== null
 
 /** Arranca la cola si hay libros pendientes (no hace nada si ya está en marcha). */
 export function startMatchQueue(): Promise<void> {

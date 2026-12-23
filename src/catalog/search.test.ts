@@ -1,0 +1,20 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../db/db'
+
+vi.mock('./enrich', () => ({ enrichBook: vi.fn(async () => false) }))
+vi.mock('./openLibrary', async (orig) => ({ ...(await orig<typeof import('./openLibrary')>()), getWork: vi.fn(async () => null) }))
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+})
+
+describe('añadir desde Buscar', () => {
+  it('un doble toque no crea dos libros', async () => {
+    const { addFromSearch } = await import('./search')
+    const hit = { workId: 'OL1W', title: 'Dune', authors: ['Frank Herbert'], editions: 1 }
+    const [a, b] = await Promise.all([addFromSearch(hit, 'read', '2026-12-23'), addFromSearch(hit, 'read', '2026-12-23')])
+    expect(a.id).toBe(b.id)
+    expect((await db.books.toArray()).filter((x) => !x.deleted)).toHaveLength(1)
+  })
+})

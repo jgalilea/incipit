@@ -1,5 +1,4 @@
 /** Iconos de trazo recto (esquinas en inglete), los del boceto E. */
-import type { Status } from '../lib/model'
 
 const PATHS = {
   search: (
@@ -54,4 +53,3 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   )
 }
 
-export const statusIcon = (s: Status): IconName => s

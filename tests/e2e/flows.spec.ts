@@ -567,3 +567,14 @@ test('si una pantalla falla, se explica y se puede salir (no queda en blanco)', 
   await expect(page.getByRole('heading', { level: 1, name: 'Incipit' })).toBeVisible()
   // (La dirección mal codificada, «/libro/%E0», la cubre la prueba del router: el servidor de pruebas la rechaza antes.)
 })
+
+test('las notas escritas justo antes de cerrar la app no se pierden', async ({ page }) => {
+  await setup(page)
+  await page.goto('/')
+  await addFromSearch(page, 'dune herbert', 'Dune', 'Leído')
+  await page.locator('.hit-preview').getByRole('button', { name: 'Abrir ficha' }).click()
+  await page.getByRole('textbox', { name: 'Notas' }).fill('Releer el apéndice de ecología')
+  // Recargar enseguida (antes del guardado diferido de 600 ms): al ocultarse la página se guarda.
+  await page.reload()
+  await expect(page.getByRole('textbox', { name: 'Notas' })).toHaveValue('Releer el apéndice de ecología')
+})

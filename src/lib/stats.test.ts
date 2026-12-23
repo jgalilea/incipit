@@ -163,3 +163,16 @@ describe('estaciones', () => {
     expect(stepSeason({ year: 2026, season: 2 }, 1)).toEqual({ year: 2026, season: 3 })
   })
 })
+
+describe('fechas absurdas', () => {
+  it('una lectura empezada hace siglos no recorre siglos de días', () => {
+    const t0 = performance.now()
+    const m = pagesByDay(
+      { id: 'r', bookId: 'b', start: '1000-01-01', end: '2026-01-10', result: 'finished', progress: [], updatedAt: 0, deleted: 0 },
+      300,
+    )
+    expect(performance.now() - t0).toBeLessThan(500)
+    expect([...m.values()].reduce((a, b) => a + b, 0)).toBeCloseTo(300)
+    expect([...m.keys()].sort()[0]! >= '2016-01-01').toBe(true)
+  })
+})

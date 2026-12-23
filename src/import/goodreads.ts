@@ -118,7 +118,8 @@ export function htmlToText(html: string): string {
 const COMIC_PUBLISHERS =
   /\b(planeta c[oó]mic|planet manga|norma editorial|elex media|titan comics|humanoids|gutsoon|gustoon|zenda|ivrea|ecc ediciones|panini|viz media|shueisha|kodansha|shogakukan|glenat|gl[eé]nat|dargaud|dupuis|casterman|marvel|dc comics|image comics|dark horse|idw|boom! studios|milky way|arechi|tomodomo|ediciones la c[uú]pula|astiberri|salamandra graphic|reservoir gräfica|reservoir grafica|yen press|seven seas|tokyopop|square enix|hakusensha|akita shoten|kana|pika [eé]dition|delcourt|soleil|les humano[iï]des|fandogamia|ponent mon|dibbuks|nuevo nueve|diábolo|diabolo ediciones|editorial sapristi|la cúpula|ediciones babylon)\b/i
 const COMIC_FORMATS = /comic|c[oó]mic|graphic novel|novela gr[aá]fica|manga|album|álbum|tank[oō]bon/i
-const COMIC_SHELVES = /\b(comics?|c[oó]mics?|manga|manhwa|manhua|graphic-novels?|novela-grafica|novelas-graficas|bd|tebeos?|historietas?)\b/i
+const COMIC_SHELVES =
+  /\b(comics?|c[oó]mics?|manga|manhwa|manhua|graphic-novels?|novela-grafica|novelas-graficas|bd|tebeos?|historietas?)\b/i
 const COMIC_TITLE = /\b(vol\.|volume|tome|band|tomo|n[ºo°]\.?)\s*\d+|#\d+:|\b(manga|c[oó]mic|graphic novel|novela gr[aá]fica)\b/i
 // Sagas de novela con «Vol. n» en el título: no son cómics.
 const NOVEL_SERIES = /(saga|ciclo|cr[oó]nica|archivo|chronicle|cantos|diaries|files)/i
@@ -140,6 +141,12 @@ export function comicHints(r: { rawTitle: string; publisher?: string; binding?: 
 export const isComic = (hints: string[]) => hints.length >= 2
 
 /* ------------------------------------------------------------- lectura */
+
+/** Número entero dentro de un margen; si no lo es (o es 0), undefined. */
+function bounded(v: string | undefined, min: number, max: number): number | undefined {
+  const n = Math.trunc(Number(v))
+  return Number.isFinite(n) && n !== 0 && n >= min && n <= max ? n : undefined
+}
 
 export function parseGoodreadsCsv(text: string): GoodreadsRow[] {
   const rows = parseCsv(text)
@@ -177,9 +184,7 @@ export function parseGoodreadsCsv(text: string): GoodreadsRow[] {
     const rawTitle = at(row, idx.title)
     if (!rawTitle) continue
     const { title, series, seriesIndex } = splitTitle(rawTitle)
-    const authors = [at(row, idx.author), ...at(row, idx.extra).split(',')]
-      .map((a) => a.replace(/\s+/g, ' ').trim())
-      .filter(Boolean)
+    const authors = [at(row, idx.author), ...at(row, idx.extra).split(',')].map((a) => a.replace(/\s+/g, ' ').trim()).filter(Boolean)
     const shelves = at(row, idx.shelves)
       .split(',')
       .map((s) => s.trim())
@@ -197,9 +202,9 @@ export function parseGoodreadsCsv(text: string): GoodreadsRow[] {
       rating: fromGoodreads(Number(at(row, idx.rating)) || 0),
       publisher: at(row, idx.publisher) || undefined,
       binding: at(row, idx.binding) || undefined,
-      pages: Number(at(row, idx.pages)) || undefined,
-      year: Number(at(row, idx.year)) || undefined,
-      originalYear: Number(at(row, idx.original)) || undefined,
+      pages: bounded(at(row, idx.pages), 1, 50_000),
+      year: bounded(at(row, idx.year), 1, 2100),
+      originalYear: bounded(at(row, idx.original), -3000, 2100),
       dateRead: cleanDate(at(row, idx.dateRead)),
       dateAdded: cleanDate(at(row, idx.dateAdded)),
       shelves,
@@ -207,7 +212,8 @@ export function parseGoodreadsCsv(text: string): GoodreadsRow[] {
       status,
       review: htmlToText(at(row, idx.review)) || undefined,
       privateNotes: at(row, idx.notes) || undefined,
-      readCount: Number(at(row, idx.readCount)) || 0,
+      // Acotado: un «1e9» en un CSV dañado colgaba la pestaña al crear las lecturas.
+      readCount: bounded(at(row, idx.readCount), 0, 50) ?? 0,
     }
     out.push({ ...parsed, comicHints: comicHints(parsed) })
   }

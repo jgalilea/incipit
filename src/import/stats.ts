@@ -1,5 +1,5 @@
-import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db/db'
+import { useMemo } from 'react'
+import { useBooks } from '../db/hooks'
 import type { Book } from '../lib/model'
 
 export interface ImportStats {
@@ -51,6 +51,8 @@ export function importStats(books: Book[]): ImportStats {
   return s
 }
 
+/** Con los libros que ya tiene cargados la app (antes abría su propia consulta y leía la tabla entera en cada escritura). */
 export function useImportStats(): ImportStats | undefined {
-  return useLiveQuery(async () => importStats(await db.books.where('deleted').equals(0).toArray()), [])
+  const books = useBooks()
+  return useMemo(() => (books ? importStats(books) : undefined), [books])
 }

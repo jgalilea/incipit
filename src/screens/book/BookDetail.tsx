@@ -16,6 +16,8 @@ import { BookForm } from './BookForm'
 import { EditionPicker } from './EditionPicker'
 import { Readings } from './Readings'
 import { Synopsis } from './Synopsis'
+import { useFlushOnHide } from '../../ui/useFlushOnHide'
+import { clearPending, writePending } from '../../db/journal'
 import { SeriesBooks, useSeriesBooks } from './SeriesBooks'
 
 /** Aviso de la ficha si el libro es dudoso (de la importación) o le faltan datos, con cómo arreglarlo. */
@@ -259,15 +261,27 @@ function Notes({ book }: { book: Book }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const latest = useRef(text)
 
-  useEffect(
-    () => () => {
-      if (timer.current) {
-        clearTimeout(timer.current)
-        void updateBook(book.id, { notes: latest.current })
-      }
-    },
-    [book.id],
-  )
+  const save = (value: string) => {
+    void updateBook(book.id, { notes: value }).then(() => clearPending('notes', book.id))
+  }
+  const flush = (hiding = false) => {
+    if (!timer.current) return
+    clearTimeout(timer.current)
+    timer.current = undefined
+    // Al ocultarse la app, apunte síncrono por si la escritura en IndexedDB no llega a terminar.
+    if (hiding) writePending({ kind: 'notes', bookId: book.id, value: latest.current })
+    save(latest.current)
+  }
+  // Al salir de la ficha y también al ocultarse la app (cerrarla en el móvil no desmonta nada).
+  useEffect(() => () => flush(), [book.id])
+  useFlushOnHide(() => flush(true))
+  // Si las notas cambian fuera (deshacer, una copia importada) y no hay nada pendiente, se recogen.
+  useEffect(() => {
+    if (!timer.current && book.notes !== latest.current) {
+      latest.current = book.notes
+      setText(book.notes)
+    }
+  }, [book.notes])
 
   return (
     <div className="notes">
@@ -282,7 +296,7 @@ function Notes({ book }: { book: Book }) {
           clearTimeout(timer.current)
           timer.current = setTimeout(() => {
             timer.current = undefined
-            void updateBook(book.id, { notes: latest.current })
+            save(latest.current)
           }, 600)
         }}
       />

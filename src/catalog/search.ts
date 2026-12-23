@@ -82,21 +82,26 @@ export async function addFromSearch(
   /** La edición la eligió el usuario en la ficha previa: queda fijada, como al cambiarla en la ficha. */
   opts: { pinned?: boolean } = {},
 ): Promise<Book> {
-  const existing = (await db.books.where('workId').equals(hit.workId).toArray()).find((b) => !b.deleted)
-  if (existing) return existing
-  const book = await addBook(
-    {
-      title: hit.title,
-      authors: hit.authors,
-      coverId: hit.coverId,
-      isbn: hit.isbn,
-      originalYear: hit.year,
-      workId: hit.workId,
-      source: 'search',
-    },
-    status,
-    today,
-  )
+  // Comprobar y dar de alta en la misma transacción: un doble toque no crea dos libros.
+  const { book, existed } = await db.transaction('rw', db.books, db.readings, async () => {
+    const existing = (await db.books.where('workId').equals(hit.workId).toArray()).find((b) => !b.deleted)
+    if (existing) return { book: existing, existed: true }
+    const added = await addBook(
+      {
+        title: hit.title,
+        authors: hit.authors,
+        coverId: hit.coverId,
+        isbn: hit.isbn,
+        originalYear: hit.year,
+        workId: hit.workId,
+        source: 'search',
+      },
+      status,
+      today,
+    )
+    return { book: added, existed: false }
+  })
+  if (existed) return book
   const complete = (id: string) => void enrichBook(id).catch(() => undefined)
   if (resolved) {
     const id = await applyMatch(book.id, resolved, { reviewed: true })

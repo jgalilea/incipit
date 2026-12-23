@@ -9,7 +9,7 @@
  * - El mejor mes sale de esa línea.
  * - Favorito: el de nota más alta; si empatan, se devuelven todos y elige el usuario.
  */
-import { addDays, daysBetween, MONTHS, today as todayOf, yearOf } from './dates'
+import { addDays, daysBetween, today as todayOf, yearOf } from './dates'
 import type { Book, IsoDate, Reading } from './model'
 
 /* ------------------------------------------------------------ periodos */
@@ -72,21 +72,6 @@ export function periodRange(p: Period, firstDate: IsoDate = '1900-01-01', today:
   }
 }
 
-export function periodLabel(p: Period): string {
-  switch (p.kind) {
-    case 'year':
-      return String(p.year)
-    case 'month':
-      return `${MONTHS[p.month - 1]} de ${p.year}`
-    case 'season':
-      return seasonName(p)
-    case 'range':
-      return `${p.from} — ${p.to}`
-    case 'all':
-      return 'Desde siempre'
-  }
-}
-
 /* ----------------------------------------------------- páginas por día */
 
 /**
@@ -102,9 +87,14 @@ export function pagesByDay(r: Reading, pages: number): Map<IsoDate, number> {
     add(r.end, pages)
     return out
   }
+  // Tope de tramo: una lectura de más de 10 años (una fecha de inicio equivocada) se reparte solo en
+  // sus últimos 10 años; si no, recorrería decenas de miles de días en cada cálculo del resumen.
+  const MAX_DAYS = 3653
+  const start = daysBetween(r.start, r.end) > MAX_DAYS ? addDays(r.end, -(MAX_DAYS - 1)) : r.start
+  const end = r.end
   // Puntos del ritmo: inicio (0), anotaciones dentro de la lectura y fin (100 %).
-  const marks = r.progress.filter((m) => m.date >= r.start! && m.date <= r.end!).sort((a, b) => a.date.localeCompare(b.date))
-  const points: { date: IsoDate; fraction: number }[] = [{ date: r.start, fraction: 0 }, ...marks, { date: r.end, fraction: 1 }]
+  const marks = r.progress.filter((m) => m.date >= start && m.date <= end).sort((a, b) => a.date.localeCompare(b.date))
+  const points: { date: IsoDate; fraction: number }[] = [{ date: start, fraction: 0 }, ...marks, { date: end, fraction: 1 }]
   let covered = 0
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!

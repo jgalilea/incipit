@@ -108,3 +108,13 @@ describe('países de los autores', () => {
     ).toEqual(['España'])
   })
 })
+
+describe('BNE: XML más variado', () => {
+  it('registro con prefijo y entidades numéricas, sin desescapar dos veces', async () => {
+    const { parseMarc, unescape } = await import('./bne')
+    const xml = `<r><marc:record xmlns:marc="http://www.loc.gov/MARC21/slim"><marc:datafield tag="245" ind1="1" ind2="0"><marc:subfield code="a">Cr&#243;nica de una muerte &amp;lt;anunciada&amp;gt; /</marc:subfield></marc:datafield><marc:datafield tag="300" ind1=" " ind2=" "><marc:subfield code="a">137 p&#xE1;ginas</marc:subfield></marc:datafield></marc:record></r>`
+    expect(parseMarc(xml)).toMatchObject({ title: 'Crónica de una muerte &lt;anunciada&gt;', pages: 137 })
+    expect(unescape('&amp;lt;')).toBe('&lt;')
+    expect(unescape('&#233;&#x00F1;&amp;')).toBe('éñ&')
+  })
+})

@@ -39,12 +39,23 @@ export function Import() {
   const run = async () => {
     if (!plan) return
     setBusy(true)
-    const rows: GoodreadsRow[] = [...plan.books, ...plan.comics.filter((c) => comics.has(c.goodreadsId))]
-    const n = await importRows(rows, today())
-    setImported(n)
-    setPlan(null)
-    setBusy(false)
-    void startMatchQueue()
+    try {
+      const rows: GoodreadsRow[] = [...plan.books, ...plan.comics.filter((c) => comics.has(c.goodreadsId))]
+      const n = await importRows(rows, today())
+      setImported(n)
+      setPlan(null)
+      void startMatchQueue()
+    } catch (e) {
+      // Sin espacio en el dispositivo u otro fallo al guardar: se dice (antes se quedaba «importando» para siempre).
+      console.error(e)
+      setError(
+        (e as Error)?.name === 'QuotaExceededError'
+          ? 'No queda espacio en el dispositivo para guardar la biblioteca.'
+          : 'No se ha podido guardar la importación. Inténtalo de nuevo.',
+      )
+    } finally {
+      setBusy(false)
+    }
   }
 
   const running = !!stats?.pending
@@ -61,10 +72,25 @@ export function Import() {
 
       {showProgress && stats && stats.total > 0 && (
         <>
-          <Section n={1} title={running ? 'Buscando en el catálogo' : 'Importación'} aside={`${num(stats.total - stats.pending)} / ${num(stats.total)}`} />
-          {imported !== null && <p className="lead">Ya tienes {num(imported)} libros más en tu biblioteca. Mientras se buscan en el catálogo puedes seguir usando la app.</p>}
+          <Section
+            n={1}
+            title={running ? 'Buscando en el catálogo' : 'Importación'}
+            aside={`${num(stats.total - stats.pending)} / ${num(stats.total)}`}
+          />
+          {imported !== null && (
+            <p className="lead">
+              Ya tienes {num(imported)} libros más en tu biblioteca. Mientras se buscan en el catálogo puedes seguir usando la app.
+            </p>
+          )}
           {running && (
-            <div className="import-progress-bar big" role="progressbar" aria-label="Progreso de la búsqueda en el catálogo" aria-valuemin={0} aria-valuemax={stats.total} aria-valuenow={stats.total - stats.pending}>
+            <div
+              className="import-progress-bar big"
+              role="progressbar"
+              aria-label="Progreso de la búsqueda en el catálogo"
+              aria-valuemin={0}
+              aria-valuemax={stats.total}
+              aria-valuenow={stats.total - stats.pending}
+            >
               <i style={{ width: `${Math.round(((stats.total - stats.pending) / stats.total) * 100)}%` }} />
             </div>
           )}
@@ -83,7 +109,9 @@ export function Import() {
             </div>
           </dl>
           {running ? (
-            <p className="note">Open Library es lenta: unos cientos de libros pueden tardar varios minutos. Si cierras la app, sigue al volver.</p>
+            <p className="note">
+              Open Library es lenta: unos cientos de libros pueden tardar varios minutos. Si cierras la app, sigue al volver.
+            </p>
           ) : (
             <p className="note">Los libros sin encontrar se quedan con los datos de Goodreads y una portada tipográfica.</p>
           )}
