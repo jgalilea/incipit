@@ -137,6 +137,14 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
   solos. No se pierde nada.
 - **Gana el último cambio de cada campo** (antes, «de cada registro»): si en el móvil cambias la nota y en el ordenador
   las notas del mismo libro, se conservan los dos cambios.
+- **Boceto G** (`bocetos/g-sincronizar.html`), revisado por el usuario el 23-12-2026:
+  - **La interfaz no habla de «cuenta»** (pedido por el usuario: «crear cuenta» suena a usuario, email y contraseña). Se
+    dice «Activar la sincronización», «Ya sincronizo otro dispositivo», «Clave», «Dejar de sincronizar» y «Borrar mis
+    datos del servidor». Por dentro sigue habiendo una cuenta anónima.
+  - **Estado en la Biblioteca, siempre y discreto:** bajo la fecha, un cuadrado y una palabra («Sincronizado»,
+    «Sincronizando», «Sin conexión», «Desvinculado»). Solo si la sincronización está activada o se acaba de perder.
+  - **Desvincular este dispositivo** ofrece dos salidas: dejar los libros en él o borrarlos de él.
+  - Confirmaciones en el sitio (sin ventanas emergentes), como en Buscar.
 
 ## Catálogo y ediciones
 

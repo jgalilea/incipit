@@ -14,15 +14,14 @@ export function initialScripts(html: string): string[] {
   return [...new Set([...scripts, ...preloads])]
 }
 
+/** Solo mide el entorno del navegador (`client`): el código del Worker no cuenta. */
 export function bundleBudget(limitKb: number): Plugin {
-  let outDir = 'dist'
   return {
     name: 'incipit:bundle-budget',
     apply: 'build',
-    configResolved(c) {
-      outDir = c.build.outDir
-    },
+    applyToEnvironment: (env) => env.name === 'client',
     closeBundle() {
+      const outDir = this.environment.config.build.outDir
       const html = readFileSync(join(outDir, 'index.html'), 'utf8')
       const files = initialScripts(html)
       const kb = files.reduce((sum, f) => sum + gzipSync(readFileSync(join(outDir, f.replace(/^\//, '')))).length, 0) / 1024

@@ -11,7 +11,9 @@ import type { Book, IsoDate, Reading, Status } from '../lib/model'
 import { changeStatus, deleteReading, editReading, openReading, type EditError, type ReadingsChange } from '../lib/readings'
 import { withProgress } from '../lib/progress'
 import { clampRating } from '../lib/rating'
+import { stamp } from './stamp'
 
+export { stamp }
 /**
  * Identificador UUID v4. `crypto.randomUUID` solo existe en páginas seguras
  * (HTTPS o localhost): abierta desde la IP de la red, se genera a mano con
@@ -26,13 +28,6 @@ export function newId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
 }
 
-let lastStamp = 0
-/** Marca de tiempo estrictamente creciente (dos escrituras seguidas nunca empatan). */
-export function stamp(): number {
-  const now = Date.now()
-  lastStamp = now > lastStamp ? now : lastStamp + 1
-  return lastStamp
-}
 
 export interface Snapshot {
   book: Book

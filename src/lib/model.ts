@@ -25,6 +25,13 @@ export interface Syncable {
   updatedAt: number
   /** 1 = borrado (número y no booleano para poder indexarlo en IndexedDB). */
   deleted: 0 | 1
+  /**
+   * Fase 3: cuándo cambió cada campo por última vez (gana el último cambio de
+   * cada campo al sincronizar). Lo pone src/sync/clocks.ts en cada escritura.
+   */
+  clocks?: Record<string, number>
+  /** 1 = pendiente de subir al servidor. Es solo de este dispositivo: no viaja. */
+  dirty?: 0 | 1
 }
 
 export type BookSource = 'search' | 'manual' | 'goodreads' | 'v1'

@@ -38,6 +38,11 @@ export const LIMITS = {
   recordBytes: 64_000,
   /** Registros por cuenta. */
   recordsPerUser: 20_000,
+  /**
+   * Lo que pueden ocupar los registros de una cuenta (su JSON, en caracteres).
+   * Es un límite técnico: una biblioteca de 1.000 libros ocupa menos de 1 MB.
+   */
+  bytesPerUser: 20_000_000,
   /** Longitud máxima de un id. */
   idLength: 64,
 } as const

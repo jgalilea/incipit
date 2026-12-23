@@ -1,0 +1,7 @@
+# Secretos del Worker en local (npm run dev, vite preview y las pruebas e2e).
+# Copia este archivo a .dev.vars (que git ignora).
+#
+# `local-bypass` se salta Turnstile, y solo en localhost o 127.0.0.1: en
+# cualquier otro host el Worker lo verifica de verdad (y fallaría). En
+# producción el secreto real se pone con el CLI de Cloudflare, nunca aquí.
+TURNSTILE_SECRET=local-bypass

@@ -37,7 +37,7 @@ const ok = (cond, texto) => {
   // 2. Crear cuenta
   await A.getByRole('button', { name: /Sincronizar dispositivos/ }).click()
   await foto(A, '02-sin-cuenta')
-  await toca(A, 'Crear cuenta')
+  await toca(A, 'Activar la sincronización')
   await page.waitForTimeout(900)
   await foto(A, '03-creando')
   await A.getByText('Tu clave').waitFor({ timeout: 6000 })
@@ -85,12 +85,18 @@ const ok = (cond, texto) => {
   ok((await texto(B)).includes('229'), 'la tableta tiene la biblioteca junta (229)')
   await foto(B, '12-tableta-recibe')
 
+  ok((await A.locator('.sync-mark').innerText()).trim() === 'SINCRONIZADO', 'la Biblioteca enseña «Sincronizado» bajo la fecha')
+  await foto(A, '12b-biblioteca-marca')
+
   // 5. Sin conexión: los cambios esperan
   await page.locator('[data-sin-conexion="B"]').click()
   await toca(B, '+5')
   await toca(B, 'Ajustes')
   ok((await texto(B)).includes('Sin conexión · 1'), 'sin conexión, se cuentan los cambios por subir')
   await foto(B, '13-sin-conexion')
+  await toca(B, '← Biblioteca')
+  ok((await B.locator('.sync-mark').innerText()).trim() === 'SIN CONEXIÓN', 'la marca dice «Sin conexión»')
+  await toca(B, 'Ajustes')
   await page.locator('[data-sin-conexion="B"]').click()
   await page.waitForTimeout(900)
   await toca(A, 'Ajustes')
@@ -123,13 +129,13 @@ const ok = (cond, texto) => {
   ok(!(await texto(B)).includes('no conoce la clave'), 'entrando con la clave, la tableta sí la conoce')
 
   // 7. Borrar la cuenta desde el móvil
-  await toca(A, 'Borrar la cuenta')
+  await toca(A, 'Borrar mis datos del servidor')
   await foto(A, '16-borrar')
-  await A.locator('.confirm').getByRole('button', { name: 'Borrar la cuenta' }).click()
-  ok((await texto(A)).includes('Cuenta borrada'), 'la cuenta se borra')
+  await A.locator('.confirm').getByRole('button', { name: 'Borrar mis datos del servidor' }).click()
+  ok((await texto(A)).includes('Datos del servidor borrados'), 'los datos del servidor se borran')
   await toca(B, '← Ajustes')
   await page.waitForTimeout(300)
-  ok((await texto(B)).includes('Sin cuenta'), 'la tableta se entera de que la cuenta no existe')
+  ok((await texto(B)).includes('Borrada'), 'la tableta se entera de que se borró la sincronización')
 
   // 8. Privacidad y tema oscuro
   await toca(A, '← Ajustes')
@@ -139,7 +145,7 @@ const ok = (cond, texto) => {
   await toca(A, '← Volver')
   await A.getByRole('button', { name: /Sincronizar dispositivos/ }).click()
   await foto(A, '18-oscuro-sin-cuenta')
-  await toca(A, 'Crear cuenta')
+  await toca(A, 'Activar la sincronización')
   await A.getByText('Tu clave').waitFor({ timeout: 6000 })
   await toca(A, 'Ya la he guardado')
   await toca(A, 'Ahora no')
@@ -148,6 +154,8 @@ const ok = (cond, texto) => {
   const fondoQr = await A.locator('.qr').evaluate((e) => getComputedStyle(e).backgroundColor)
   ok(fondoQr === 'rgb(255, 255, 255)', 'el QR sigue siendo negro sobre blanco en oscuro')
 
+  const todo = await page.locator('.pantalla').allInnerTexts()
+  ok(!/crear cuenta|tu cuenta|ya tengo cuenta/i.test(todo.join(' ')), 'la interfaz no habla de «crear cuenta»')
   ok(errores.length === 0, `sin errores de JavaScript${errores.length ? ': ' + errores.join(' | ') : ''}`)
   console.log(`\nCapturas en ${dir}`)
   await browser.close()

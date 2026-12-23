@@ -1,0 +1,73 @@
+/**
+ * Estado local de la sincronización (tabla `meta`, que no se sincroniza) y
+ * estado en vivo para la interfaz.
+ */
+import { db } from '../db/db'
+
+export interface SyncState {
+  /** Este dispositivo está vinculado (tiene sesión en el servidor). */
+  linked: boolean
+  /** Cursor del servidor: hasta dónde se ha bajado. */
+  cursor: number
+  /** La clave, si este dispositivo la conoce (la creó o entró con ella). */
+  key?: string
+  /** Huella de esa clave, para saber si otro dispositivo creó una nueva. */
+  keyId?: string
+  /** Cuándo se vinculó. */
+  linkedAt?: number
+  /** Última sincronización correcta. */
+  lastSync?: number
+  /** Se perdió la vinculación desde fuera (desvinculado en otro dispositivo o datos borrados). */
+  lost?: boolean
+}
+
+const KEY = 'sync'
+const EMPTY: SyncState = { linked: false, cursor: 0 }
+
+export async function loadSyncState(): Promise<SyncState> {
+  const row = await db.meta.get(KEY)
+  return { ...EMPTY, ...(row?.value as Partial<SyncState> | undefined) }
+}
+
+export async function saveSyncState(patch: Partial<SyncState>): Promise<SyncState> {
+  return db.transaction('rw', db.meta, async () => {
+    const next = { ...(await loadSyncState()), ...patch }
+    for (const k of Object.keys(next) as (keyof SyncState)[]) if (next[k] === undefined) delete next[k]
+    await db.meta.put({ key: KEY, value: next })
+    return next
+  })
+}
+
+export async function resetSyncState(patch: Partial<SyncState> = {}): Promise<SyncState> {
+  await db.meta.put({ key: KEY, value: { ...EMPTY, ...patch } })
+  return { ...EMPTY, ...patch }
+}
+
+/* ------------------------------------------------------- estado en vivo */
+
+export type SyncPhase = 'off' | 'idle' | 'syncing' | 'offline' | 'error' | 'lost'
+
+export interface SyncStatus {
+  phase: SyncPhase
+  lastSync?: number
+  /** Código del último error (`network`, `server`, `quota`…). */
+  error?: string
+}
+
+let status: SyncStatus = { phase: 'off' }
+const listeners = new Set<() => void>()
+
+export function getSyncStatus(): SyncStatus {
+  return status
+}
+
+export function setSyncStatus(next: SyncStatus): void {
+  if (next.phase === status.phase && next.lastSync === status.lastSync && next.error === status.error) return
+  status = next
+  for (const fn of listeners) fn()
+}
+
+export function subscribeSyncStatus(fn: () => void): () => void {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}

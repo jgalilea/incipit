@@ -5,7 +5,9 @@ import { join } from 'node:path'
 
 /**
  * Pruebas de extremo a extremo contra la build de producción (vite preview),
- * que es la que lleva el service worker.
+ * que es la que lleva el service worker. Con el plugin de Cloudflare, `vite
+ * preview` la sirve con workerd como en producción: el Worker de /api/* (con
+ * una D1 local vacía en cada ejecución) y los recursos estáticos con su _headers.
  *
  * Usa el Chromium ya instalado en ~/.cache/ms-playwright (o CHROMIUM=/ruta).
  * Open Library no se toca: las pruebas responden con datos fijos (tests/e2e/fixtures).
@@ -49,5 +51,8 @@ export default defineConfig({
     command: `npx vite preview --port ${PORT} --strictPort`,
     port: PORT,
     reuseExistingServer: false,
+    // D1 en memoria: cada ejecución empieza sin cuentas (vite.config.ts). El
+    // secreto de Turnstile sale de .dev.vars si existe; si no, de aquí.
+    env: { INCIPIT_E2E: '1', TURNSTILE_SECRET: 'local-bypass' },
   },
 })

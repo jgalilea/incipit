@@ -3,8 +3,15 @@
  * los recursos estáticos). Se generan en cada build porque la CSP lleva el
  * hash del script en línea de index.html (el que pone el tema sin parpadeo).
  *
- * Ningún script de terceros. Las imágenes y los datos del catálogo vienen de
- * Open Library; sus portadas redirigen a archive.org.
+ * El único script de terceros es Turnstile (challenges.cloudflare.com, script
+ * y su iframe), que solo se carga al activar la sincronización. Las imágenes y
+ * los datos del catálogo vienen de Open Library; sus portadas redirigen a
+ * archive.org. La cámara se permite a la propia app (lector de QR para vincular).
+ *
+ * Con el plugin de Cloudflare para Vite, la salida de la app (y este archivo)
+ * está en .cloudflare/output/v1/workers/default/assets, que es lo que sube
+ * `cf deploy`. Solo cubre los recursos estáticos: las respuestas de /api/*
+ * llevan las cabeceras que pone el Worker.
  */
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -19,9 +26,12 @@ export function inlineScriptHashes(html: string): string[] {
 
 export function contentSecurityPolicy(html: string): string {
   const covers = 'https://covers.openlibrary.org https://archive.org https://*.archive.org'
+  const turnstile = 'https://challenges.cloudflare.com'
   return [
     "default-src 'self'",
-    `script-src 'self' ${inlineScriptHashes(html).join(' ')}`,
+    `script-src 'self' ${inlineScriptHashes(html).join(' ')} ${turnstile}`,
+    // El widget de Turnstile es un iframe.
+    `frame-src ${turnstile}`,
     // React pone estilos en línea (anchos de barras, colores de los acentos).
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${covers}`,
@@ -42,7 +52,7 @@ export function headersFile(html: string): string {
   Content-Security-Policy: ${contentSecurityPolicy(html)}
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), interest-cohort=()
   Cross-Origin-Opener-Policy: same-origin
 
 /assets/*
@@ -53,16 +63,18 @@ export function headersFile(html: string): string {
 `
 }
 
-/** Escribe dist/_headers al terminar el build. */
+/**
+ * Escribe `_headers` junto a index.html al terminar el build. Solo en el
+ * entorno del navegador (`client`): el del Worker no tiene index.html, y los
+ * recursos estáticos van a la carpeta de salida de `client`.
+ */
 export function securityHeaders(): Plugin {
-  let outDir = 'dist'
   return {
     name: 'incipit:security-headers',
     apply: 'build',
-    configResolved(c) {
-      outDir = c.build.outDir
-    },
+    applyToEnvironment: (env) => env.name === 'client',
     closeBundle() {
+      const outDir = this.environment.config.build.outDir
       const html = readFileSync(join(outDir, 'index.html'), 'utf8')
       writeFileSync(join(outDir, '_headers'), headersFile(html))
     },

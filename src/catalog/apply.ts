@@ -88,12 +88,19 @@ export async function applyMatch(
 /**
  * Si ya hay otro libro de la misma obra, se funden en uno (el más antiguo en
  * la biblioteca) con todas las lecturas. Devuelve el id del que queda.
+ *
+ * La sincronización (src/sync/normalize.ts) pasa sus propios gemelos (también
+ * los que comparten id de Goodreads) y pide un orden estable: los dos
+ * dispositivos tienen que elegir el mismo libro aunque sus `updatedAt` aún no
+ * coincidan, así que el empate se deshace por id.
  */
-export async function mergeDuplicates(book: Book): Promise<string> {
-  if (!book.workId) return book.id
-  const twins = (await db.books.where('workId').equals(book.workId).toArray()).filter((b) => !b.deleted && b.id !== book.id)
+export async function mergeDuplicates(book: Book, opts: { twins?: Book[]; stableOrder?: boolean } = {}): Promise<string> {
+  if (!book.workId && !opts.twins) return book.id
+  const twins = opts.twins ?? (await db.books.where('workId').equals(book.workId!).toArray()).filter((b) => !b.deleted && b.id !== book.id)
   if (!twins.length) return book.id
-  const all = [book, ...twins].sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.updatedAt - b.updatedAt)
+  const all = [book, ...twins].sort(
+    (a, b) => a.addedAt.localeCompare(b.addedAt) || (opts.stableOrder ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.updatedAt - b.updatedAt),
+  )
   const target = all[0]!
   const others = all.slice(1)
 
@@ -125,18 +132,11 @@ export async function mergeDuplicates(book: Book): Promise<string> {
       : statuses.includes('abandoned')
         ? 'abandoned'
         : 'toRead'
-  const notes = all
-    .map((b) => b.notes)
-    .filter(Boolean)
-    .join('\n\n')
-  const review = all
-    .map((b) => b.imported?.review)
-    .filter(Boolean)
-    .join('\n\n')
-  const privateNotes = all
-    .map((b) => b.imported?.privateNotes)
-    .filter(Boolean)
-    .join('\n\n')
+  // Los textos iguales (el mismo libro importado en dos dispositivos) no se repiten.
+  const joined = (texts: (string | undefined)[]) => [...new Set(texts.filter(Boolean))].join('\n\n')
+  const notes = joined(all.map((b) => b.notes))
+  const review = joined(all.map((b) => b.imported?.review))
+  const privateNotes = joined(all.map((b) => b.imported?.privateNotes))
   await db.books.put({
     ...target,
     status: deduceStatus(current, readings),

@@ -37,14 +37,23 @@ export function clocksOf(rec: SyncRecord): Clocks {
   return c
 }
 
-/** JSON estable (claves ordenadas): dos valores iguales dan el mismo texto. */
+/** Copia con las claves de los objetos ordenadas (las listas conservan su orden). */
+function sortDeep(v: unknown): unknown {
+  if (!v || typeof v !== 'object') return v
+  if (Array.isArray(v)) return v.map(sortDeep)
+  const out: Record<string, unknown> = {}
+  for (const k of Object.keys(v).sort()) out[k] = sortDeep((v as Record<string, unknown>)[k])
+  return out
+}
+
+/**
+ * JSON estable (claves ordenadas): dos valores iguales dan el mismo texto.
+ * Ordenar antes y serializar después es más del doble de rápido que hacerlo
+ * con un `replacer`, y el Worker tiene 10 ms de CPU por petición.
+ */
 export function stableJson(value: unknown): string {
   if (value === undefined) return ''
-  return JSON.stringify(value, (_k, v: unknown) =>
-    v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : v,
-  )
+  return JSON.stringify(sortDeep(value))
 }
 
 /**
@@ -65,7 +74,8 @@ export function mergeRecords<T extends SyncRecord>(a: T, b: T): T {
     const tb = cb[f] ?? 0
     let fromA: boolean
     if (ta !== tb) fromA = ta > tb
-    else fromA = stableJson(a[f]) >= stableJson(b[f])
+    // Atajo: valores idénticos (lo normal en los campos que no cambiaron) no hace falta compararlos en JSON.
+    else fromA = a[f] === b[f] || stableJson(a[f]) >= stableJson(b[f])
     const v = fromA ? a[f] : b[f]
     if (v !== undefined) out[f] = v
     const t = Math.max(ta, tb)
@@ -99,7 +109,7 @@ export function touchClocks(before: SyncRecord | undefined, after: Record<string
   for (const f of fields) {
     if (META_FIELDS.has(f)) continue
     const was = before ? before[f] : undefined
-    if (!before || stableJson(was) !== stableJson(after[f])) {
+    if (!before || (was !== after[f] && stableJson(was) !== stableJson(after[f]))) {
       if (before || after[f] !== undefined) clocks[f] = at
     }
   }
