@@ -31,7 +31,7 @@ Material de apoyo:
 - La 2.0 se escribió de cero en `src/` y se portó lo útil de la v1.
 - **Fase 2 (resumen anual): terminada** y en producción.
 - **Fase 3 (cuentas y sincronización): construida, probada y desplegada a mano desde la rama `fase-3`** el 23-12-2026
-  (versión `a09dfb41`), con permiso del usuario: widget de Turnstile, su secreto y la base D1 `incipit` (jurisdicción UE)
+  (versión `a09dfb41`; con los arreglos de la primera prueba en el móvil, `ab9cb669`), con permiso del usuario: widget de Turnstile, su secreto y la base D1 `incipit` (jurisdicción UE)
   creados. **`main` todavía no la tiene:** no subas nada a `main` hasta unir la rama (Workers Builds desplegaría la versión
   anterior). Falta que el usuario vincule su móvil con otro dispositivo, unir la rama con `main` y cambiar el comando de
   Workers Builds. Diseño en [sincronizacion.md](sincronizacion.md).
@@ -86,8 +86,8 @@ Para desplegar: push a `main` (Workers Builds construye y publica). A mano, `npm
 2. ~~Base D1 `incipit`~~: creada con jurisdicción UE; su id está en `cloudflare.config.ts`. El Worker crea las tablas solo
    (comprobado: 7 tablas, sus índices y 3 triggers).
 3. **Pendiente:** en Workers Builds, cambiar el comando de despliegue a `npx cf deploy --prebuilt` (el de ahora, `cf
-   deploy ./dist`, falla con un Worker que tiene código). Tras el primer despliegue desde `main`, comprobar que crear la
-   cuenta sigue funcionando (que el secreto se conserva).
+   deploy ./dist`, falla con un Worker que tiene código). El secreto de Turnstile se conserva entre despliegues
+   (comprobado al redesplegar sin subirlo: sigue en el Worker y un token falso da 403, no 500).
 4. **Pendiente:** unir `fase-3` con `main` y subir, cuando el usuario lo haya probado en el móvil.
 
 Comprobado en producción tras desplegar: CSP con Turnstile, `Permissions-Policy: camera=(self)`, la API responde (401 sin
