@@ -15,7 +15,7 @@ import type { Book } from '../lib/model'
 import { toWork } from './apply'
 import { bneByIsbn, bneTitleFits } from './bne'
 import { isSpanishIsbn } from './language'
-import { getAuthor, getEditions, getWork, type FetchOptions } from './openLibrary'
+import { CatalogError, getAuthor, getEditions, getWork, type FetchOptions } from './openLibrary'
 import { sameSeries, seriesFromEditions } from './olSeries'
 import { splitTitle } from './text'
 import { findWikidata, type WikidataInfo } from './wikidata'
@@ -23,26 +23,38 @@ import { latinAuthorsOfWork, romanizeWith } from './authors'
 import { isLatinName } from '../lib/names'
 import { AUTHORS_FIX, ENRICH_FIX } from './enrichState'
 
-/** Los ids de Wikidata de los autores de una obra (vienen en sus fichas de Open Library) y su título. */
-export async function authorQidsOf(workId: string, opts: FetchOptions = {}): Promise<{ qids: string[]; title?: string }> {
+/**
+ * Los ids de Wikidata de los autores de una obra (vienen en sus fichas de Open Library) y su título. Si
+ * falla la obra, lanza el error; si falla algún autor, `complete` es false (no es lo mismo que no tener id).
+ */
+export async function authorQidsOf(workId: string, opts: FetchOptions = {}): Promise<{ qids: string[]; title?: string; complete: boolean }> {
   const o = { persist: true, ...opts }
   const work = await getWork(workId, o)
   const keys = (work?.authors ?? [])
     .map((a) => a.author?.key)
     .filter((k): k is string => !!k)
     .slice(0, 3)
-  const authors = await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null)))
-  return { qids: authors.map((a) => a?.remote_ids?.wikidata).filter((q): q is string => !!q), title: work?.title }
+  let complete = true
+  const authors = await Promise.all(
+    keys.map((k) =>
+      getAuthor(k, o).catch(() => {
+        complete = false
+        return null
+      }),
+    ),
+  )
+  return { qids: authors.map((a) => a?.remote_ids?.wikidata).filter((q): q is string => !!q), title: work?.title, complete }
 }
 
 /** La obra en Wikidata a partir de la de Open Library (con sus autores). */
 export async function wikidataForWork(workId: string, titles: string[], opts: FetchOptions = {}, notLinked = false): Promise<WikidataInfo | null> {
   const o = { persist: true, ...opts }
-  const { qids, title } = await authorQidsOf(workId, o)
-  const work = { title }
+  const { qids, title, complete } = await authorQidsOf(workId, o)
   // Sin enlace directo y sin ids de sus autores, no hay forma de encontrarla: ni se pregunta.
-  if (notLinked && !qids.length) return null
-  return findWikidata(workId, qids, [...titles, work?.title ?? ''], o, notLinked)
+  const found = notLinked && !qids.length ? null : await findWikidata(workId, qids, [...titles, title ?? ''], o, notLinked)
+  // Si no salió y faltó algún autor (Open Library falló), no es «no está»: se reintentará otro día.
+  if (!found && !complete) throw new CatalogError('No se pudo leer algún autor en Open Library', 'server')
+  return found
 }
 
 /** Los cambios que aportan las fuentes a un libro (sin escribir nada). */
@@ -99,8 +111,11 @@ export async function enrichment(
     // español; si solo está en inglés, se queda la de Goodreads si la había (la de
     // Open Library no: es el respaldo).
     if (wd.series && book.seriesSource !== 'manual' && (wd.series.spanish || !book.series || book.seriesSource === 'openlibrary')) {
+      // El número que había vale si Wikidata no trae otro, salvo que fuera de otra saga de Open Library
+      // («Mistborn · 1» no es «Cosmere · 1»).
+      const keepIndex = book.seriesSource !== 'openlibrary' || sameSeries(book.series ?? '', wd.series.labels ?? [wd.series.name])
       patch.series = wd.series.name
-      patch.seriesIndex = wd.series.index ?? book.seriesIndex
+      patch.seriesIndex = wd.series.index ?? (keepIndex ? book.seriesIndex : undefined)
       patch.seriesSource = 'wikidata'
     }
     // Sin edición en el catálogo, el título en español de la obra es mejor que el de Goodreads.
@@ -111,7 +126,7 @@ export async function enrichment(
   const series = patch.series ?? book.series
   const fromWikidata = patch.seriesSource === 'wikidata' || (!patch.seriesSource && book.seriesSource === 'wikidata')
   const noSeries = !series && book.seriesSource !== 'manual'
-  const noIndex = !!wd?.series && fromWikidata && !(patch.seriesIndex ?? book.seriesIndex)
+  const noIndex = !!wd?.series && fromWikidata && !('seriesIndex' in patch ? patch.seriesIndex : book.seriesIndex)
   if (book.workId && !failed && (noSeries || noIndex)) {
     // Las ediciones ya se guardaron al emparejar el libro: casi nunca hace falta pedirlas.
     const editions = await getEditions(book.workId, { persist: true, ...opts, max: 200 }).catch(() => [])

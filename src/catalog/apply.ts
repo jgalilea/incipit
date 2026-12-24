@@ -61,11 +61,16 @@ export async function applyMatch(
     const book = await db.books.get(bookId)
     if (!book || book.deleted) return bookId
     const pinned = book.editionPinned && book.workId === m.workId
+    // Otra obra: la saga que pusieron las fuentes era de la anterior; la renueva el enriquecimiento. La de
+    // Goodreads (del título del usuario) y la escrita a mano se quedan.
+    const otherWork = !!book.workId && book.workId !== m.workId
+    const staleSeries = otherWork && (book.seriesSource === 'wikidata' || book.seriesSource === 'openlibrary')
     // Lo que el catálogo no tiene se conserva (las páginas de Goodreads, por ejemplo).
     const fields: Partial<Book> = pinned ? {} : m.main ? editionFields(m.main, m.workId) : { title: work.title || book.title }
     const next: Book = {
       ...book,
       ...fields,
+      ...(staleSeries ? { series: undefined, seriesIndex: undefined, seriesSource: undefined } : {}),
       workId: m.workId,
       authors: catalogAuthors(book.authors, m.authors),
       originalYear: book.originalYear ?? work.firstPublishYear,

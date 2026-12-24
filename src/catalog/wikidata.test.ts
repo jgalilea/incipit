@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/db'
-import { authorCountries, findWikidata, pickSeries, resetWikidataRoute, seriesByTitle, seriesForWorks, seriesMembers, wikidataByAuthors, wikidataForWorks, wikipediaSummary } from './wikidata'
-import { resetSlots } from './openLibrary'
+import { authorCountries, findWikidata, pickSeries, resetWikidataRoute, seriesByTitle, seriesForWorks, seriesMembers, wikidataByAuthors, wikidataForWorks, wikidataRejected, wikipediaSummary } from './wikidata'
+import { resetSlots, setLeaving } from './openLibrary'
 
 type Row = Record<string, { value: string } | undefined>
 const v = (value: string) => ({ value })
@@ -340,6 +340,38 @@ describe('plan B: si Wikidata rechaza al navegador, a través del servidor de In
     expect(viaServer).toHaveLength(1)
   })
 
+  it('lo de fondo, sin CORS: un solo intento, y el rechazo se recuerda al primero (antes, 4 en 3 minutos)', async () => {
+    const { direct, viaServer } = blocked()
+    // Sin `retries`: como lo llama la cola de verdad.
+    await expect(findWikidata('OL1W', [], ['Dune'], { background: true })).rejects.toBeTruthy()
+    expect(direct).toHaveLength(1)
+    expect(wikidataRejected()).toBe(true)
+    expect(viaServer).toHaveLength(0)
+  })
+
+  it('sin respuesta a tiempo es que va lenta, no un rechazo: ni por el servidor ni se recuerda', async () => {
+    const direct: string[] = []
+    const viaServer: unknown[] = []
+    vi.stubGlobal('fetch', async (input: string) => {
+      if (input === '/api/wikidata') return viaServer.push(input), bindings([])
+      direct.push(input)
+      throw new DOMException('The operation timed out.', 'TimeoutError')
+    })
+    await expect(seriesForWorks(['OL1W'])).rejects.toMatchObject({ status: 504 })
+    expect(viaServer).toHaveLength(0)
+    expect(wikidataRejected()).toBe(false)
+  })
+
+  it('si la página se va (recarga), lo que el navegador corta no es un rechazo: ni se recuerda ni va por el servidor', async () => {
+    const { direct, viaServer } = blocked()
+    setLeaving(true)
+    await expect(seriesForWorks(['OL1W'])).rejects.toMatchObject({ kind: 'aborted' })
+    await expect(findWikidata('OL1W', [], ['Dune'], { background: true })).rejects.toMatchObject({ kind: 'aborted' })
+    expect(direct).toHaveLength(2)
+    expect(viaServer).toHaveLength(0)
+    expect(wikidataRejected()).toBe(false)
+  })
+
   it('si el servidor tampoco puede, error (Buscar lo dice)', async () => {
     blocked(() => Response.json({ error: 'busy' }, { status: 503 }))
     await expect(seriesForWorks(['OL1W'])).rejects.toMatchObject({ kind: 'server', status: 503 })
@@ -417,5 +449,33 @@ describe('obras sin enlace, de varias a la vez (por autor y título)', () => {
     expect(queries.filter((x) => x.includes('rdfs:label ?l'))).toHaveLength(2)
     expect(queries.filter((x) => x.includes('VALUES ?w { wd:'))).toHaveLength(1)
     expect(queries).toHaveLength(3)
+  })
+
+  it('si Wikidata corta la lista (LIMIT), se pide autor por autor; un autor que solo ya llega al tope no da «no está»', async () => {
+    const many = (a: string, n: number) => Array.from({ length: n }, (_, i) => ({ a: q(a), w: q(`Q${a.slice(1)}0${i}`), l: v(`Obra ${i}`) }))
+    const { queries } = serve((query) => {
+      const authors = [...query.matchAll(/wd:(Q\d+)/g)].map((m) => m[1]!)
+      if (!query.includes('rdfs:label ?l')) return [{ w: q('Q200'), es: v('Nada') }]
+      // Juntos pasan del tope: la respuesta llega cortada, sin las filas de Q2.
+      if (authors.length > 1) return many('Q1', 4000)
+      if (authors[0] === 'Q1') return many('Q1', 4000)
+      return [{ a: q('Q2'), w: q('Q200'), l: v('Nada') }]
+    })
+    const cache = new Map()
+    const map = await wikidataByAuthors(
+      [
+        { workId: 'OL1W', authorQids: ['Q1'], titles: ['No está en la lista cortada'] },
+        { workId: 'OL2W', authorQids: ['Q2'], titles: ['Nada'] },
+      ],
+      {},
+      cache,
+    )
+    // Q2, pedido solo, sí sale; la obra de Q1 (lista incompleta) no se da por «no está»: va por su cuenta.
+    expect(map.get('OL2W')).toMatchObject({ item: 'Q200' })
+    expect(map.has('OL1W')).toBe(false)
+    expect(queries.filter((x) => x.includes('rdfs:label ?l'))).toHaveLength(3)
+    // Lo traído queda para el resto de la pasada: la siguiente tanda no vuelve a pedir esos autores.
+    await wikidataByAuthors([{ workId: 'OL3W', authorQids: ['Q2'], titles: ['Otra'] }], {}, cache)
+    expect(queries.filter((x) => x.includes('rdfs:label ?l'))).toHaveLength(3)
   })
 })

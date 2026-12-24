@@ -52,6 +52,9 @@ describe('Wikidata a través del servidor', () => {
       { kind: 'seriesByTitle', pairs: [{ title: 'x'.repeat(301), author: 'a' }] },
       { kind: 'seriesByTitle', pairs: [{ title: 'Dune' }] },
       { kind: 'authorNames', authors: ['OL1W'] },
+      // Las de completar la biblioteca: lo de fondo nunca viene por aquí (decidido con el usuario).
+      { kind: 'detailsForWorks', works: ['OL1W'] },
+      { kind: 'detailsForItems', items: ['Q1'] },
       'texto',
     ]
     for (const body of bad) expect((await ask(d, body)).status, JSON.stringify(body).slice(0, 60)).toBe(400)
@@ -126,6 +129,12 @@ describe('Wikidata a través del servidor: topes y caché (segunda revisión)', 
   it('las consultas que podrían devolver miles de filas llevan LIMIT', () => {
     expect(buildSparql({ kind: 'seriesMembers', item: 'Q1' })).toMatch(/LIMIT 1000$/)
     expect(buildSparql({ kind: 'worksOfAuthors', authors: ['Q1'] })).toMatch(/LIMIT 4000$/)
+  })
+
+  it('los datos de varios elementos (los arma la app al completar): ids comprobados y como mucho 25', () => {
+    const items = (n: number) => Array.from({ length: n }, (_, i) => `Q${i + 1}`)
+    expect(buildSparql({ kind: 'detailsForItems', items: items(25) })).toContain('VALUES ?w { wd:Q1 wd:Q2')
+    for (const bad of [[], items(26), ['Q1 } ?x {'], ['OL1W'], 'Q1']) expect(buildSparql({ kind: 'detailsForItems', items: bad })).toBeNull()
   })
 
   it('una consulta repetida sale de la caché de Cloudflare sin llegar a Wikidata', async () => {

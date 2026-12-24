@@ -141,6 +141,26 @@ describe('guardar un emparejamiento', () => {
     })
   })
 
+  it('otra obra: la saga de las fuentes (Wikidata, Open Library) se quita; la de Goodreads y la del usuario se quedan', async () => {
+    for (const seriesSource of ['wikidata', 'openlibrary'] as const) {
+      await db.books.put(book({ id: 'x', workId: 'OL9W', series: 'Otra saga', seriesIndex: '3', seriesSource }))
+      await applyMatch('x', result())
+      const saved = (await db.books.get('x'))!
+      expect([saved.series, saved.seriesIndex, saved.seriesSource], seriesSource).toEqual([undefined, undefined, undefined])
+    }
+    for (const seriesSource of ['goodreads', 'manual'] as const) {
+      await db.books.put(book({ id: 'y', workId: 'OL9W', series: 'Mi saga', seriesIndex: '1', seriesSource }))
+      await applyMatch('y', result())
+      expect((await db.books.get('y'))!, seriesSource).toMatchObject({ series: 'Mi saga', seriesIndex: '1', seriesSource })
+    }
+    // La misma obra (o la primera vez, sin obra: al añadir desde Buscar con la saga de Wikidata), se queda.
+    await db.books.put(book({ id: 'z', workId: undefined, series: 'Nacidos de la bruma', seriesIndex: '1', seriesSource: 'wikidata' }))
+    await applyMatch('z', result())
+    expect((await db.books.get('z'))!.series).toBe('Nacidos de la bruma')
+    await applyMatch('z', result())
+    expect((await db.books.get('z'))!.series).toBe('Nacidos de la bruma')
+  })
+
   it('con la edición fijada a mano en la misma obra, no cambia sus datos', async () => {
     const b = book({ workId: 'OL1W', editionId: 'OL99M', editionPinned: true, title: 'Mi edición', pages: 700, coverId: 9 })
     await db.books.put(b)

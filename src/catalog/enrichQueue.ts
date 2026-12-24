@@ -63,6 +63,8 @@ async function run(): Promise<void> {
   const triedAt = await loadTried()
   // Cada libro se intenta una vez por pasada (y, si falla, como mucho una vez al día).
   const tried = new Set<string>()
+  // Las obras de cada autor, para toda la pasada: un autor con libros en varias tandas se pide una vez.
+  const authorRows: Parameters<typeof wikidataByAuthors>[2] = new Map()
   const next = async () => (await pending(triedAt)).filter((b) => !tried.has(b.id))
   let queue = await next()
   while (queue.length && online()) {
@@ -79,12 +81,16 @@ async function run(): Promise<void> {
         if (unlinked.length) {
           const byAuthor = await Promise.all(
             unlinked.map(async (b) => {
-              const { qids, title } = await authorQidsOf(b.workId!, { background: true }).catch(() => ({ qids: [] as string[], title: undefined }))
-              const titles = [b.title, b.match?.sourceTitle ? splitTitle(b.match.sourceTitle).title : '', title ?? ''].filter(Boolean)
-              return { workId: b.workId!, authorQids: qids, titles }
+              // Si Open Library falla con la obra o algún autor, este libro no entra: va por su cuenta al
+              // completarlo y, si vuelve a fallar, queda pendiente para otro día (no como «no está»).
+              const found = await authorQidsOf(b.workId!, { background: true }).catch(() => null)
+              if (!found?.complete) return null
+              const titles = [b.title, b.match?.sourceTitle ? splitTitle(b.match.sourceTitle).title : '', found.title ?? ''].filter(Boolean)
+              return { workId: b.workId!, authorQids: found.qids, titles }
             }),
           )
-          for (const [w, info] of await wikidataByAuthors(byAuthor, { background: true })) known.set(w, info)
+          const ready = byAuthor.filter((w) => w !== null)
+          if (ready.length) for (const [w, info] of await wikidataByAuthors(ready, { background: true }, authorRows)) known.set(w, info)
         }
       } catch {
         // Wikidata no responde (o rechaza): se deja para otra pasada, sin insistir con estos ni con los demás.

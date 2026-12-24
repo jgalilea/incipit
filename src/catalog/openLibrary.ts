@@ -80,6 +80,27 @@ const cooldown = new Map<string, number>()
 /** Cuándo salió la última petición de fondo a cada sitio (para el hueco mínimo entre ellas). */
 const lastBackground = new Map<string, number>()
 
+/**
+ * La página se va (recarga, otra dirección): el navegador corta lo que esté en marcha y fetch falla igual
+ * que con un rechazo sin CORS. No es un rechazo, es cancelar: si no, Wikidata quedaba una hora como «rechaza
+ * a este navegador» (tercera revisión independiente, 24-12-2026).
+ */
+let leaving = false
+let leavingTimer: ReturnType<typeof setTimeout> | undefined
+export function setLeaving(v: boolean): void {
+  leaving = v
+  clearTimeout(leavingTimer)
+  // Si al final la página no se va (se canceló la navegación), vuelve a la normalidad.
+  if (v) leavingTimer = setTimeout(() => (leaving = false), 30_000)
+}
+if (typeof window !== 'undefined') {
+  // beforeunload llega antes de que el navegador corte nada (con pagehide ya llegaba tarde); no impide la
+  // caché de ida y vuelta (bfcache), al contrario que unload.
+  window.addEventListener('beforeunload', () => setLeaving(true))
+  window.addEventListener('pagehide', () => setLeaving(true))
+  window.addEventListener('pageshow', () => setLeaving(false))
+}
+
 const limitFor = (host: string, background: boolean) => {
   const max = HOSTS[host]?.max ?? 2
   return background ? Math.max(1, max - 1) : max
@@ -138,6 +159,7 @@ export function resetSlots(): void {
   cooldown.clear()
   lastBackground.clear()
   inFlight.clear()
+  setLeaving(false)
 }
 
 /** Dirección completa y comprobada: solo https y solo los sitios de la lista (nada armado con datos externos raros). */
@@ -228,11 +250,15 @@ async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {
       })
     } catch (err) {
       release()
-      if (opts.signal?.aborted) throw new CatalogError('Cancelado', 'aborted')
+      if (opts.signal?.aborted || leaving) throw new CatalogError('Cancelado', 'aborted')
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new CatalogError('Sin conexión', 'offline')
       }
-      lastError = new CatalogError(`No se pudo contactar con ${site} (${(err as Error).name})`, 'server', 0)
+      // Sin respuesta a tiempo es que va lenta (como un 504), no un rechazo: no manda lo del usuario al servidor.
+      lastError =
+        (err as Error).name === 'TimeoutError'
+          ? new CatalogError(`${site} no respondió a tiempo`, 'server', 504)
+          : new CatalogError(`No se pudo contactar con ${site} (${(err as Error).name})`, 'server', 0)
       // Con conexión, un «no se pudo contactar» suele ser un rechazo del sitio sin cabeceras de CORS
       // (así llegan los 403 y 429 de Wikimedia: el navegador no deja ver ni el código). Insistir lo
       // alarga: lo de fondo para un rato con ese sitio, y lo del usuario lo intenta una vez más como mucho.

@@ -270,6 +270,8 @@ Tras el bloqueo de Wikimedia al Brave del usuario («tráfico SPARQL automático
     of the Vampire», «Earthsea Cycle») y 1 colección, «Ave fénix», que se añadió a la lista de colecciones. De las 20
     con saga de Wikidata sin número, completa el número de 5, solo si Open Library nombra la misma saga en alguna de
     sus etiquetas («Tales of the Otori» = «Leyendas de los Otori»); con otra saga (Cosmere frente a Mistborn), no.
+    Medido otra vez tras la tercera revisión (empates, comparación por igualdad, más colecciones): 6 bien, ninguna
+    inventada y 5 números completados.
 - **Goodreads:** la exportación ya trae la saga en el título (`seriesSource: goodreads`), pero solo al importar.
 - **BNE (campos 490/830 del MARC):** sin medir. Suele traer la colección de la editorial más que la saga.
 - **Google Books:** pendiente de clave (ver arriba). **ISFDB:** solo ciencia ficción y fantasía.

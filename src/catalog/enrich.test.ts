@@ -75,10 +75,24 @@ describe('la obra en Wikidata', () => {
     )
   })
 
-  it('un autor que falla no impide buscar la obra', async () => {
+  it('un autor que falla no impide buscar la obra; si no sale, es un fallo (se reintentará), no «no está»', async () => {
     author.mockRejectedValue(new Error('500'))
-    await wikidataForWork('OL1W', [])
+    wd.mockResolvedValue(info())
+    expect(await wikidataForWork('OL1W', [])).toEqual(info())
     expect(wd).toHaveBeenCalledWith('OL1W', [], ['The Final Empire'], expect.anything(), false)
+    wd.mockResolvedValue(null)
+    await expect(wikidataForWork('OL1W', [])).rejects.toThrow(/autor/)
+    // Sin enlace directo y sin ningún id de autor por el fallo: tampoco es «no está».
+    await expect(wikidataForWork('OL1W', [], {}, true)).rejects.toThrow(/autor/)
+    const { failed } = await enrichment(book())
+    expect(failed).toBe(true)
+  })
+
+  it('si Open Library falla con la obra, el libro queda pendiente (no completado sin Wikidata)', async () => {
+    work.mockRejectedValue(new Error('503'))
+    const { failed } = await enrichment(book(), {}, new Map())
+    expect(failed).toBe(true)
+    expect(wd).not.toHaveBeenCalled()
   })
 })
 
@@ -353,5 +367,18 @@ describe('la saga de Open Library, de respaldo (decidido con el usuario el 24-12
     const { patch, failed } = await enrichment(book())
     expect(failed).toBe(false)
     expect(patch.series).toBeUndefined()
+  })
+
+  it('el número de una saga de Open Library no pasa a otra saga de Wikidata («Mistborn · 1» no es «Cosmere · 1»)', async () => {
+    wd.mockResolvedValue(info({ series: { item: 'Q2', name: 'Cosmere', spanish: true, labels: ['Cosmere'] } }))
+    const { patch } = await enrichment(book({ series: 'Mistborn', seriesIndex: '1', seriesSource: 'openlibrary' }))
+    expect(patch).toMatchObject({ series: 'Cosmere', seriesSource: 'wikidata' })
+    expect('seriesIndex' in patch && patch.seriesIndex === undefined).toBe(true)
+    // Si es la misma saga con otro nombre, el número se queda.
+    wd.mockResolvedValue(info({ series: { item: 'Q3', name: 'Crepúsculo', spanish: true, labels: ['Crepúsculo', 'The Twilight Saga'] } }))
+    expect((await enrichment(book({ series: 'Twilight', seriesIndex: '2', seriesSource: 'openlibrary' }))).patch).toMatchObject({
+      series: 'Crepúsculo',
+      seriesIndex: '2',
+    })
   })
 })

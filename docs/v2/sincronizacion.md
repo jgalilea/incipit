@@ -287,6 +287,38 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
     registros (con 20.000, 20.000 filas leídas de D1 cada 4 s).
   - **Sin hacer:** probar de extremo a extremo el manejador real de `/api/wikidata` (en local no sale a internet; las
     pruebas de extremo a extremo simulan la ruta y el manejador tiene sus pruebas unitarias).
+- **Tercera revisión independiente (24-12-2026, pedida por el usuario).** Otro revisor sin contexto, sobre lo cambiado
+  desde la segunda (Wikidata agrupada al completar y saga de Open Library de respaldo). Comprobado y arreglado, cada
+  uno con su prueba (comprobadas quitando el arreglo):
+  - **Alto (lo metió agrupar):** si Open Library fallaba al leer la obra o un autor, el libro se daba por «no está en
+    Wikidata» y quedaba completado para siempre sin saga, país ni Wikipedia → ese libro va por su cuenta y, si vuelve a
+    fallar, queda pendiente para otro día.
+  - **Alto (lo metió agrupar):** las obras de 5 autores van en una consulta con `LIMIT 4000`, y tres autores
+    prolíficos (Christie, King, Asimov: más de 1.500 filas cada uno) la cortaban sin avisar: los libros de los otros
+    autores del grupo quedaban como «no está» → si llega al tope, se pide autor por autor, y un autor que solo ya llega
+    no da «no está». Además, lo traído de cada autor vale para toda la pasada (un autor en varias tandas, una consulta).
+  - **Medio:** la saga de las ediciones se leía con expresiones que, con un texto preparado de 6 KB (Open Library la
+    edita cualquiera), tardaban 28 s → tope de 120 caracteres y lectura sin retroceso exponencial (6 KB, menos de 1 ms).
+  - **Medio:** los nombres acabados en «-ón», «-ín» perdían la última letra («Trilogía de la Fundació»: `\b` no
+    entiende de tildes) y «t.» y «v.» (habituales en las bibliotecas españolas) quedaban en el nombre → arreglado, con
+    pruebas con tildes («Benoît», «Kōno»).
+  - **Medio:** sin CORS (como el bloqueo real del Brave del usuario) lo de fondo preguntaba 4 veces en 3 minutos y el
+    rechazo no se recordaba hasta el final; la prueba de extremo a extremo simulaba un 403 legible → lo de fondo hace un
+    solo intento contra Wikidata y recuerda el rechazo al primero; la prueba cubre también el rechazo sin CORS.
+  - **Encontrado al arreglar lo anterior:** al recargar la página con una consulta en marcha, el navegador la corta y
+    eso contaba como rechazo (una hora con lo del usuario por el servidor y lo de fondo parado; con lo del usuario ya
+    pasaba antes) → si la página se está yendo, es cancelar. Y un tiempo agotado es «va lenta», no un rechazo: no manda
+    lo del usuario al servidor.
+  - **Bajo:** `sameSeries` comparaba por subcadena («Era» = «Federation», «Discworld: Rincewind» = «Discworld») → por
+    igualdad, sin palabras genéricas (saga, cycle, the…); el número de una saga de Open Library pasaba a otra de
+    Wikidata («Cosmere · 1») → solo si es la misma saga; lecturas graduadas, sellos («Tor», «Plaza & Janés»), «007»,
+    corchetes y punto final de los registros MARC; dos sagas empatadas en ediciones → ninguna; al emparejar con otra
+    obra se conservaba la saga de las fuentes de la anterior → se quita (la de Goodreads y la del usuario, no).
+  - **Mejora:** el servidor rechaza las consultas que solo hace lo de fondo (`detailsForWorks`, `detailsForItems`),
+    que nunca pasa por él (decisión del usuario).
+  - **Comprobado sin problemas:** precedencia de sagas, fallos a mitad de `wikidataByAuthors`, ritmo de fondo,
+    compatibilidad de `seriesSource: openlibrary` con dispositivos de la versión anterior (sin bucles), validación de
+    `detailsForItems`, `getEditions` sale de la caché del emparejado, presupuesto de JS (lo nuevo va en el trozo diferido).
 
 ## 9. Pruebas
 

@@ -42,6 +42,8 @@ export type SparqlRequest =
 
 /** Topes por consulta (los de la app, con margen). */
 export const SPARQL_LIMITS = { ids: 60, pairs: 30, text: 300, details: 25 }
+/** Filas como mucho de las obras de unos autores: si llegan todas, la lista está cortada. */
+export const WORKS_OF_AUTHORS_LIMIT = 4000
 
 const isQid = (v: unknown): v is string => typeof v === 'string' && /^Q\d{1,12}$/.test(v)
 const isOlWork = (v: unknown): v is string => typeof v === 'string' && /^OL\d{1,12}W$/.test(v)
@@ -103,7 +105,7 @@ export function buildSparql(req: unknown): string | null {
       const authors = list(r.authors, isQid, 10)
       return authors
         ? `SELECT ?a ?w ?l WHERE { VALUES ?a { ${authors.map((q) => `wd:${q}`).join(' ')} } ?w wdt:P50 ?a . ?w rdfs:label ?l
-       FILTER(lang(?l) IN ("es","en","fr","de","it","pt","ja","ru")) } LIMIT 4000`
+       FILTER(lang(?l) IN ("es","en","fr","de","it","pt","ja","ru")) } LIMIT ${WORKS_OF_AUTHORS_LIMIT}`
         : null
     }
     case 'details':

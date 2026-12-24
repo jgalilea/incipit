@@ -16,7 +16,7 @@
  */
 import { db } from '../db/db'
 import { catalogFetch, CatalogError, type FetchOptions } from './openLibrary'
-import { buildSparql, sparqlUrl, WIKIDATA_AGENT, type SparqlRequest } from './sparql'
+import { buildSparql, sparqlUrl, WIKIDATA_AGENT, WORKS_OF_AUTHORS_LIMIT, type SparqlRequest } from './sparql'
 import { normalize } from './text'
 import { isLatinName } from '../lib/names'
 
@@ -127,8 +127,10 @@ async function ask(req: SparqlRequest, opts: FetchOptions): Promise<Binding[]> {
   try {
     const res = await catalogFetch<SparqlResponse>(url, {
       ...opts,
-      // Lo del usuario no reintenta directo: el reintento es el servidor.
-      ...(opts.background ? {} : { retries: 0 }),
+      // Directo, un solo intento: el reintento de lo del usuario es el servidor, y lo de fondo, si Wikidata no
+      // responde o rechaza, se para ahí (y recuerda el rechazo al primero: antes lo intentaba cuatro veces en
+      // tres minutos sin CORS, tercera revisión independiente del 24-12-2026).
+      retries: 0,
       headers: { Accept: 'application/sparql-results+json', 'Api-User-Agent': WIKIDATA_AGENT },
     })
     return res?.results?.bindings ?? []
@@ -277,26 +279,46 @@ export async function wikidataForWorks(workIds: string[], opts: FetchOptions = {
 }
 
 /**
+ * Las obras de cada autor en Wikidata (con sus títulos), de 5 en 5 autores. Lo ya traído en la misma pasada
+ * no se vuelve a pedir (`cache`). Si Wikidata corta la lista (llega al LIMIT: Agatha Christie, Stephen King
+ * o Isaac Asimov pasan de 1.500 filas cada uno), se pide autor por autor; un autor que solo ya llega al
+ * tope queda en null (lista incompleta). Tercera revisión independiente, 24-12-2026.
+ */
+async function worksOfAuthors(qids: string[], opts: FetchOptions, cache: Map<string, Binding[] | null>): Promise<void> {
+  const missing = qids.filter((q) => !cache.has(q))
+  for (let i = 0; i < missing.length; i += 5) {
+    const group = missing.slice(i, i + 5)
+    const rows = await ask({ kind: 'worksOfAuthors', authors: group }, opts)
+    if (rows.length < WORKS_OF_AUTHORS_LIMIT) for (const a of group) cache.set(a, rows.filter((r) => qid(r.a?.value) === a))
+    else if (group.length === 1) cache.set(group[0]!, null)
+    // Cortada: autor por autor, en orden (lo de fondo va de una consulta en una).
+    else for (const a of group) await worksOfAuthors([a], opts, cache)
+  }
+}
+
+/**
  * Las obras sin enlace directo, de varias a la vez (completar la biblioteca): una consulta para las obras
  * de todos sus autores (de 5 en 5 autores) y otra para los datos de las que se encuentren por título. Antes
- * eran dos consultas por libro. Devuelve, por obra de Open Library, lo encontrado o null si no está.
+ * eran dos consultas por libro. Devuelve, por obra de Open Library, lo encontrado o null si no está. Una
+ * obra que no se encuentra y tiene algún autor con la lista cortada no se devuelve: va por su cuenta.
  */
 export async function wikidataByAuthors(
   works: { workId: string; authorQids: string[]; titles: string[] }[],
   opts: FetchOptions = {},
+  cache = new Map<string, Binding[] | null>(),
 ): Promise<Map<string, WikidataInfo | null>> {
   const out = new Map<string, WikidataInfo | null>()
   const qids = [...new Set(works.flatMap((w) => w.authorQids.filter((q) => /^Q\d+$/.test(q))))]
-  const rows: Binding[] = []
-  for (let i = 0; i < qids.length; i += 5) rows.push(...(await ask({ kind: 'worksOfAuthors', authors: qids.slice(i, i + 5) }, opts)))
+  await worksOfAuthors(qids, opts, cache)
   const itemOf = new Map<string, string>()
   for (const w of works) {
     const wanted = new Set(w.titles.map(normalize).filter(Boolean))
-    const authors = new Set(w.authorQids)
-    const row = rows.find((r) => authors.has(qid(r.a?.value) ?? '') && wanted.has(normalize(r.l?.value ?? '')))
+    const lists = w.authorQids.map((a) => cache.get(a))
+    const row = lists.flatMap((l) => l ?? []).find((r) => wanted.has(normalize(r.l?.value ?? '')))
     const item = qid(row?.w?.value)
     if (item && /^Q\d+$/.test(item)) itemOf.set(w.workId, item)
-    else out.set(w.workId, null)
+    // Con la lista de algún autor cortada, que no salga no quiere decir que no esté.
+    else if (!lists.includes(null)) out.set(w.workId, null)
   }
   const items = [...new Set(itemOf.values())]
   const byItem = new Map<string, WikidataInfo>()

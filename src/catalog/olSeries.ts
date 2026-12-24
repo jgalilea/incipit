@@ -3,42 +3,69 @@
  * (decidido con el usuario el 24-12-2026: «Wikidata primero, Open Library de
  * respaldo»). El campo «series» de Open Library mezcla sagas con colecciones
  * de editorial («Booket», «Ave fénix», «Biblioteca de autor»), por eso solo
- * vale una saga con número de tomo que repitan al menos dos ediciones.
- * Medido con la biblioteca real (analisis.md §9): de 163 obras sin saga en
- * Wikidata, trae 6 bien (3 con el nombre en inglés) y 1 colección; de 20 con
- * saga sin número, completa el número de 5.
+ * vale una saga con número de tomo que repitan al menos dos ediciones (y más
+ * que cualquier otra). Medido con la biblioteca real en analisis.md §9.
+ *
+ * Open Library la puede editar cualquiera: los textos se leen con un tope de
+ * longitud y sin expresiones que se disparen con textos preparados (tercera
+ * revisión independiente, 24-12-2026: 6 KB tardaban 28 s).
  */
 import type { OLEdition } from './openLibrary'
 import { normalize } from './text'
 
-/** Colecciones de editorial y obras completas, no sagas. */
-const COLLECTION =
-  /\b(biblioteca|bibliotheque|library|coleccion|collection|coleccio|obras|obra completa|complete|bolsillo|pocket|clasicos|classics?|best ?seller|edicion|edition|serie negra|austral|booket|debolsillo|penguin|vintage|alianza|catedra|letras|narrativa|novela|ficcion|fiction|nova|minotauro|ediciones|editorial|libros|books|club|novels|works|werke|oeuvres|opere|manuscripts?|ave fenix)\b/
+/** Colecciones de editorial, obras completas y lecturas graduadas, no sagas (sobre el texto normalizado). */
+const COLLECTION = new RegExp(
+  '\\b(' +
+    [
+      'biblioteca', 'bibliotheque', 'library', 'coleccion', 'collection', 'coleccio', 'obras', 'obra completa', 'complete',
+      'bolsillo', 'pocket', 'clasicos', 'classics?', 'best ?seller', 'edicion', 'edition', 'serie negra', 'austral', 'booket',
+      'debolsillo', 'destinolibro', 'penguin', 'vintage', 'alianza', 'catedra', 'letras', 'narrativa', 'novela', 'ficcion',
+      'fiction', 'nova', 'minotauro', 'ediciones', 'editorial', 'libros', 'books', 'club', 'novels', 'works', 'werke', 'oeuvres',
+      'opere', 'manuscripts?', 'ave fenix', 'plaza y janes', 'tor', 'daw', 'bantam', 'corgi', 'gollancz', 'readers?', 'level',
+      'nivel', 'stage', 'step',
+    ].join('|') +
+    ')\\b',
+)
 
 /** Más allá suelen ser números de colección («vol. 202»). */
 const MAX_INDEX = 20
+/** Una saga no ocupa más; lo que pase de aquí no se lee. */
+const MAX_LENGTH = 120
 
-/** «Twilight -- bk. 2», «Tales of the Otori, #1», «Saga X (vol. 3)» → nombre y número. */
+/** Lo que va entre el nombre y el número: «, #», « -- bk.», « ; t.», «(vol.», «n.º»… */
+const SEPARATORS = /[\s,;:#(/.\-–—]+$/u
+// Sin \b, que en JavaScript no entiende de tildes: «Fundación» perdía la «n» final.
+const MARKER = /(?<![\p{L}\p{N}])(?:bk|book|vol|volume|volumen|libro|tomo|t|v|n\.?º|nº|n°|no|nos|nr|num|núm|número|number|part|parte|pt)$/iu
+
+/** «Twilight -- bk. 2», «Tales of the Otori, #1», «Fundación ; t. 2», «Harry Potter ; 1.» → nombre y número. */
 export function parseSeries(raw: string): { name: string; index: string } | null {
-  const s = raw.trim()
+  if (typeof raw !== 'string' || raw.length > MAX_LENGTH) return null
+  const s = raw.replace(/[[\]]/g, '').trim().replace(/\.$/, '')
   // Con más de un número («Mistborn (#7), Era 2 (#4), The Cosmere #16») no se sabe cuál es: no vale.
-  if ((s.match(/\d+(?:[.,]\d+)?/g) ?? []).length !== 1) return null
-  const m = /^(.*?)[\s,;:#(/-]*(?:n\.?[º°o]\.?\s*|nos?\.\s*|vol(?:\.|umen|ume)?\s*|libro\s*|tomo\s*|bk\.?\s*|book\s*|#)?(\d+(?:[.,]\d+)?)\s*[)/]?\s*$/i.exec(s)
-  if (!m) return null
-  // Lo que queda al final del nombre: «--», «bk.», «vol.», comas…
-  const name = m[1]!
-    .replace(/[\s,;:#(/-]*(?:\b(?:bk|book|vol|volume|volumen|libro|tomo|n|no|nº)\b\.?)?[\s,;:#(/.-]*$/i, '')
-    .trim()
-  const index = String(Number(m[2]!.replace(',', '.')))
+  const numbers = s.match(/\d+(?:[.,]\d+)?/g) ?? []
+  if (numbers.length !== 1) return null
+  const m = /(\d+(?:[.,]\d+)?)\s*\)?$/.exec(s)
+  // El número va al final; «007» no es un tomo.
+  if (!m || /^00/.test(m[1]!)) return null
+  let name = s.slice(0, m.index)
+  // Fuera separadores y abreviaturas del final, de una en una (con el tope de longitud, pocas vueltas).
+  for (let before = ''; before !== name; ) {
+    before = name
+    name = name.replace(SEPARATORS, '').replace(MARKER, '')
+  }
+  name = name.trim()
+  const index = String(Number(m[1]!.replace(',', '.')))
   return name.length >= 3 && Number(index) <= MAX_INDEX && !COLLECTION.test(normalize(name)) ? { name, index } : null
 }
 
-/** La saga en la que coinciden al menos dos ediciones (mismo nombre y número), o null. */
+/**
+ * La saga en la que coinciden al menos dos ediciones (mismo nombre y número) y más que en cualquier otra;
+ * si empatan dos (dos números, o saga y subsaga), no se sabe cuál es: null.
+ */
 export function seriesFromEditions(editions: OLEdition[]): { name: string; index: string } | null {
   const seen = new Map<string, { name: string; index: string; editions: Set<string> }>()
   for (const e of editions) {
     for (const raw of Array.isArray(e.series) ? e.series : []) {
-      if (typeof raw !== 'string') continue
       const p = parseSeries(raw)
       if (!p) continue
       // «The Earthsea Cycle» y «Earthsea Cycle» son la misma.
@@ -48,15 +75,20 @@ export function seriesFromEditions(editions: OLEdition[]): { name: string; index
       seen.set(key, entry)
     }
   }
-  const best = [...seen.values()].sort((a, b) => b.editions.size - a.editions.size)[0]
-  return best && best.editions.size >= 2 ? { name: best.name, index: best.index } : null
+  const [best, second] = [...seen.values()].sort((a, b) => b.editions.size - a.editions.size)
+  if (!best || best.editions.size < 2 || (second && second.editions.size === best.editions.size)) return null
+  return { name: best.name, index: best.index }
 }
 
-/** Si el nombre de Open Library es el de alguna etiqueta de la saga de Wikidata (en español, multilingüe o inglés). */
+/** Palabras que no distinguen una saga de otra («The Twilight Saga» = «Twilight»). */
+const GENERIC = /\b(the|saga|series|serie|cycle|ciclo|trilogy|trilogia|chronicles|cronicas|sequence)\b/g
+const core = (s: string) => normalize(s).replace(GENERIC, ' ').replace(/\s+/g, ' ').trim()
+
+/**
+ * Si el nombre de Open Library es el de alguna etiqueta de la saga de Wikidata (en español, multilingüe o
+ * inglés). Iguales, sin contar las palabras genéricas: «Discworld: Rincewind» no es «Discworld».
+ */
 export function sameSeries(name: string, labels: readonly string[]): boolean {
-  const a = normalize(name).replace(/^the /, '')
-  return labels.some((l) => {
-    const b = normalize(l).replace(/^the /, '')
-    return !!a && !!b && (a.includes(b) || b.includes(a))
-  })
+  const a = core(name)
+  return !!a && labels.some((l) => core(l) === a)
 }

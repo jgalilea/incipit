@@ -8,7 +8,8 @@
  *
  * - No es un intermediario abierto: recibe el tipo de consulta y sus datos, y la
  *   arma con las mismas funciones que la app (src/catalog/sparql.ts), que los
- *   comprueban. Lo demás, 400.
+ *   comprueban. Lo demás, 400; también las consultas de completar la biblioteca,
+ *   que nunca vienen por aquí.
  * - Se presenta a Wikidata con el contacto de la app en el User-Agent, como pide
  *   su política (https://w.wiki/4wJS).
  * - 60 consultas por minuto y por IP, y 600 por minuto en total (por centro de datos: así
@@ -25,6 +26,12 @@ import { ApiError, readJson } from './http'
 import { type Ctx, rateLimit } from './session'
 
 export const WIKIDATA_TIMEOUT = 20_000
+
+/**
+ * Consultas que solo hace lo de fondo (completar la biblioteca), que nunca pasa por aquí (decidido con el
+ * usuario el 24-12-2026: «no queremos que bloqueen el servidor»): ni se aceptan.
+ */
+const BACKGROUND_ONLY = new Set(['detailsForWorks', 'detailsForItems'])
 
 const CACHE_SECONDS = 86_400
 
@@ -51,7 +58,8 @@ export async function wikidataProxy(ctx: Ctx): Promise<Response> {
   await rateLimit(ctx.env.WIKIDATA_LIMIT, ctx.ip)
   // Un tope para todos juntos: muchas IP a la vez no pueden cargar a Wikidata en nombre de Incipit.
   await rateLimit(ctx.env.WIKIDATA_GLOBAL_LIMIT, 'todos')
-  const query = buildSparql(await readJson(ctx.request))
+  const req = await readJson(ctx.request)
+  const query = BACKGROUND_ONLY.has(String(req.kind)) ? null : buildSparql(req)
   if (!query) throw new ApiError('badRequest')
   if (ctx.url.hostname === 'localhost' || ctx.url.hostname === '127.0.0.1') throw new ApiError('busy')
   const url = sparqlUrl(query)

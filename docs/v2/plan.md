@@ -238,6 +238,10 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
   línea. Alternativas medidas en [analisis.md](analisis.md) §9.
 - [x] **Saga de Open Library de respaldo** (24-12-2026): si Wikidata no tiene la saga (o su número), la de las ediciones
   de Open Library que repitan al menos dos (`src/catalog/olSeries.ts`). Pruebas de lógica y de extremo a extremo.
+- [x] **Tercera revisión independiente** (24-12-2026): dos fallos altos de agrupar Wikidata (libros completados para
+  siempre sin datos si Open Library fallaba o si la lista de un autor prolífico llegaba al tope), tres medios (textos
+  de Open Library que bloqueaban la app, nombres con tilde recortados, rechazo sin CORS repetido) y varios bajos,
+  arreglados con sus pruebas (ver [sincronizacion.md](sincronizacion.md) §8).
 - [ ] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt`.
 - [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
 

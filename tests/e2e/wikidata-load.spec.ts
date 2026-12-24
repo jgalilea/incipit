@@ -8,7 +8,7 @@
  * - y que lo que viaja por la sincronización llegue tal cual (la nota con un salto
  *   de línea al final que daba vueltas sin fin).
  */
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page, type Route } from '@playwright/test'
 import { mockOpenLibrary } from './catalog'
 
 const book = (o: Record<string, unknown>) => ({
@@ -185,12 +185,18 @@ test('lo que viaja por la sincronización llega tal cual: una nota con un salto 
   expect(await stored(laptop, 'n1')).toMatchObject({ notes: 'Andrea llega a Barcelona.\n', dirty: 0 })
 })
 
-test('un navegador que Wikidata rechaza: lo de fondo pregunta una vez y para, también al volver a abrir la app', async ({ page }) => {
+// Dos formas de rechazo: un 403 que la página puede leer y, como al Brave del usuario, uno sin cabeceras de
+// CORS (la página solo ve «Failed to fetch»; tercera revisión independiente: el 403 simulado sí se leía, y
+// sin CORS lo de fondo preguntaba cuatro veces en tres minutos).
+for (const [label, reject] of [
+  ['403 legible', (route: Route) => route.fulfill({ status: 403, contentType: 'text/html', body: 'Automated SPARQL traffic…' })],
+  ['sin CORS', (route: Route) => route.abort('failed')],
+] as const)
+test(`un navegador que Wikidata rechaza (${label}): lo de fondo pregunta una vez y para, también al volver a abrir la app`, async ({ page }) => {
   await mockOpenLibrary(page)
   let direct = 0
   let viaServer = 0
-  // Como a tu Brave: un 403 sin cabeceras de CORS (el navegador solo ve «Failed to fetch»).
-  await page.route('https://query.wikidata.org/**', (route) => (direct++, route.fulfill({ status: 403, contentType: 'text/html', body: 'Automated SPARQL traffic…' })))
+  await page.route('https://query.wikidata.org/**', (route) => (direct++, reject(route)))
   page.on('request', (r) => r.url().endsWith('/api/wikidata') && viaServer++)
   await importBackup(
     page,
@@ -209,4 +215,23 @@ test('un navegador que Wikidata rechaza: lo de fondo pregunta una vez y para, ta
   expect(direct).toBe(1)
   expect(viaServer).toBe(0)
   expect(await enrichedCount(page)).toBe(0)
+})
+
+test('recargar con una consulta de fondo en marcha no cuenta como rechazo de Wikidata', async ({ page }) => {
+  await mockOpenLibrary(page)
+  // Wikidata lenta: la consulta de fondo sigue en marcha al recargar (el navegador la corta).
+  await page.route('https://query.wikidata.org/**', async (route) => {
+    await new Promise((r) => setTimeout(r, 5_000))
+    return route.fallback().catch(() => undefined)
+  })
+  await importBackup(
+    page,
+    Array.from({ length: 10 }, (_, i) => book({ id: `l${i}`, title: `Lenta ${i}`, authors: ['X'], workId: `OL${5000 + i}W` })),
+  )
+  await page.goto('/')
+  await expect(page.getByText(/Completando 10 libros con Wikidata/)).toBeVisible({ timeout: 10_000 })
+  await page.reload()
+  // Si contara como rechazo, durante una hora lo del usuario iría por el servidor y lo de fondo no completaría nada.
+  expect(await page.evaluate(() => localStorage.getItem('incipit.wikidataPorServidor'))).toBeNull()
+  await expect(page.getByText(/Completando 10 libros con Wikidata/)).toBeVisible({ timeout: 10_000 })
 })

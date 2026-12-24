@@ -180,7 +180,8 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
   legible), lo que pide el usuario (Buscar, la ficha previa) va por `POST /api/wikidata` y se recuerda una hora (mientras,
   no se insiste desde el navegador). Lo de fondo (completar la biblioteca) nunca va por el servidor: confirmado con el
   usuario el 24-12-2026 («no queremos que bloqueen el servidor»); un navegador rechazado deja sus libros pendientes
-  hasta que Wikidata lo vuelva a aceptar. El servidor no es un
+  hasta que Wikidata lo vuelva a aceptar, y el servidor ni acepta las consultas que solo hace lo de fondo. No cuentan
+  como rechazo un tiempo agotado (Wikidata va lenta) ni lo que el navegador corta al recargar la página. El servidor no es un
   intermediario abierto: recibe el tipo de consulta y sus datos y la arma con las mismas funciones que la app
   (`src/catalog/sparql.ts`), con 60 consultas por minuto y por IP, se presenta con el contacto de la app en el
   User-Agent y no guarda ni registra lo consultado (lo dice la página de privacidad). Además, 600 consultas por minuto
@@ -304,8 +305,9 @@ Detalles de implementación que no cambian ninguna decisión anterior. Se pueden
     Si Wikidata ya respondió y no trae saga, vale la de las ediciones de Open Library que repitan al menos dos (con
     número ≤ 20, sin colecciones), con `seriesSource: openlibrary`; si trae la saga sin número, el número de Open
     Library si es la misma saga en alguna de sus etiquetas. La de Goodreads o la del usuario no se tocan, y una de Open
-    Library la sustituye después la de Wikidata aunque esté solo en inglés. Sin consultas nuevas: las ediciones ya se
-    guardaron al emparejar (solo la primera página). Solo para los libros que se completen desde ahora; los ya
+    Library la sustituye después la de Wikidata aunque esté solo en inglés. Ninguna consulta nueva a Wikidata, y casi
+    nunca a Open Library: las ediciones suelen estar guardadas desde el emparejado (solo la primera página); si no
+    (copias importadas, libros sincronizados, caché de más de 30 días), se pide esa página. Solo para los libros que se completen desde ahora; los ya
     completados no se repasan, ni siquiera con una pasada solo de Open Library (confirmado con el usuario el 24-12-2026:
     «no hagas pasada a ninguna librería»).
   - **Sinopsis: español primero** (confirmado con el usuario el 24-12-2026): el resumen de la Wikipedia en español si
