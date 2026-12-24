@@ -242,8 +242,9 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
   siempre sin datos si Open Library fallaba o si la lista de un autor prolífico llegaba al tope), tres medios (textos
   de Open Library que bloqueaban la app, nombres con tilde recortados, rechazo sin CORS repetido) y varios bajos,
   arreglados con sus pruebas (ver [sincronizacion.md](sincronizacion.md) §8).
-- [ ] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt`.
-- [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
+- [x] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt` (24-12-2026).
+- [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»): ya lo usa con el móvil y el
+  ordenador; falta que pruebe a desvincular un dispositivo y a borrar los datos de sincronización.
 
 ---
 
@@ -322,6 +323,5 @@ reseñar; aquí, sin red social, solo podría marcarlos cada uno en sus libros (
 
 - Escáner de ISBN (fase 4).
 - Fase 5: qué fuentes de géneros, la lista de géneros y qué estadísticas entran (con bocetos).
-- Subir y desplegar: siempre preguntando antes (un push a `main` es producción; Workers Builds sigue sin conectar,
-  así que se despliega a mano con `npm run deploy`).
+- Subir y desplegar: siempre preguntando antes (un push a `main` es producción: Workers Builds lo despliega).
 - Cierre de la fase 1: que el usuario confirme que usa a diario la app instalada con su biblioteca real.

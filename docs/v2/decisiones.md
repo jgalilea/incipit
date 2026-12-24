@@ -32,9 +32,9 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   que el historial muestre el cambio completo. La v1 queda archivada en la etiqueta `v1.0.0` y en la rama `v1`; GitHub
   Pages deja de actualizarse y sigue sirviendo la última v1. Para pasar los datos de la v1: exportar el JSON e importarlo
   (decidido el 21-12-2026).
-- **Despliegue:** Workers Builds conectado al repositorio. Cada push a `main` ejecuta `npm run build` y ~~`npx cf deploy ./dist`~~
-  **`npx cf deploy --prebuilt`** (desde la fase 3 el Worker tiene código y la build va a `.cloudflare/output/`; hay que
-  cambiar el comando en Workers Builds antes de unir la rama `fase-3` con `main`).
+- **Despliegue:** Workers Builds conectado al repositorio. Cada push a `main` ejecuta `npm run build` y ~~`npx wrangler deploy`~~
+  **`npx cf deploy --prebuilt`** (cambiado el 24-12-2026, al unir la fase 3: el Worker tiene código y la build va a
+  `.cloudflare/output/`; Wrangler se configuraba solo como sitio estático).
 
 ## Diseño
 

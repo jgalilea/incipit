@@ -21,20 +21,22 @@ Material de apoyo:
 | `herramientas/importacion-goodreads/` | Prototipo del emparejador de Goodreads con Open Library | Sí |
 | `datos/` | **Datos personales:** exportación de Goodreads, resultados libro a libro, caché de consultas | **No** (ignorado) |
 
-## Estado actual (23-12-2026)
+## Estado actual (24-12-2026)
 
 - **Fase 0 (definición): terminada.**
 - **Fase 1 (base local): construida, probada y desplegada** en **https://incipit.jgalilea.workers.dev**. Falta que el usuario
   la instale en el móvil, importe su CSV real, revise los dudosos y la use a diario: esa es la condición de «terminada».
-- **`main` es la 2.0** y está en GitHub. Cada push a `main` lo despliega Workers Builds en Cloudflare.
+- **`main` es la 2.0** y está en GitHub. Cada push a `main` lo despliega Workers Builds en Cloudflare (`npm run build` y
+  `npx cf deploy --prebuilt`).
 - La v1 está archivada en la etiqueta `v1.0.0` y en la rama `v1`. GitHub Pages sigue sirviendo su última publicación.
 - La 2.0 se escribió de cero en `src/` y se portó lo útil de la v1.
 - **Fase 2 (resumen anual): terminada** y en producción.
 - **Fase 3 (cuentas y sincronización): construida, probada y desplegada a mano desde la rama `fase-3`** el 23-12-2026
   (versión `a09dfb41`; con los arreglos de la primera prueba en el móvil, `ab9cb669`; con los de varias pestañas, `2e74fdfa`; con lotes de 100 KB, `b7d35159`; con borrar los datos y los límites, `87f26aaa`; con los cambios sin recargar y el arreglo de escritorio, `13e82dcd`; con las pruebas completas y los arreglos de la revisión, `f35fbb75`; con las sagas en el ordenador y los autores romanizados, `b6d28c6b`; con Wikidata identificada y avisos, `adc8b8d7`; con el plan B de Wikidata, `c490924c`; con Wikidata lo menos posible, `e67cf7a1`; con los arreglos de la segunda revisión, `7a60131a`; con Wikidata más eficiente al completar, `21939b14`; con la saga de Open Library de respaldo, `c3b921b4`; con los arreglos de la tercera revisión, `c4035a08`), con permiso del usuario: widget de Turnstile, su secreto y la base D1 `incipit` (jurisdicción UE)
-  creados. **`main` todavía no la tiene:** no subas nada a `main` hasta unir la rama (Workers Builds desplegaría la versión
-  anterior). Falta que el usuario vincule su móvil con otro dispositivo, unir la rama con `main` y cambiar el comando de
-  Workers Builds. Diseño en [sincronizacion.md](sincronizacion.md).
+  creados. **Unida a `main` el 24-12-2026** (con permiso del usuario) y desplegada por Workers Builds; antes se cambió
+  su comando de despliegue, `npx wrangler deploy`, por `npx cf deploy --prebuilt`. Falta que el usuario pruebe a
+  desvincular un dispositivo y a borrar los datos de sincronización: con eso, terminada. Diseño en
+  [sincronizacion.md](sincronizacion.md).
 
 ### Qué hay
 
@@ -73,13 +75,13 @@ local, el secreto de Turnstile sale de `.dev.vars` (copia `.dev.vars.example`) y
    está terminada. Lo que salga de ese uso, se corrige.
 2. ~~Investigar otras fuentes de datos~~: hecho; Wikidata y BNE ya completan los libros. Google Books, pendiente de clave.
 3. ~~Fase 2~~: **terminada el 23-12-2026** y en producción (el usuario compartió su resumen desde el móvil).
-4. **Fase 3** (cuentas y sincronización): **construida, probada y desplegada desde la rama `fase-3`**. Falta que el
-   usuario vincule su móvil con otro dispositivo y, después, unir la rama con `main` (cambiando antes el comando de
-   Workers Builds).
+4. **Fase 3** (cuentas y sincronización): **unida a `main` y en producción el 24-12-2026**, tras tres revisiones
+   independientes. El usuario ya la usa con el móvil y el ordenador; falta que pruebe a desvincular un dispositivo y a
+   borrar los datos de sincronización (condición de «terminada»).
 5. **Fase 5** (géneros y estadísticas avanzadas), creada el 23-12-2026: ver [plan.md](plan.md). La fase 4 sigue siendo
    «cuando apetezca».
 
-Para desplegar: push a `main` (Workers Builds construye y publica). A mano, `npm run deploy` (`npm run build && cf deploy
+Para desplegar: push a `main` (Workers Builds construye y publica con `npx cf deploy --prebuilt`). A mano, `npm run deploy` (`npm run build && cf deploy
 --prebuilt`) con la sesión de `npx cf auth login`. En ambos casos, pregunta antes al usuario.
 
 **Primer despliegue de la fase 3** (23-12-2026, con permiso del usuario):
@@ -88,10 +90,11 @@ Para desplegar: push a `main` (Workers Builds construye y publica). A mano, `npm
    falta otro: `cf turnstile widgets rotate-secret` y `cf workers secrets update TURNSTILE_SECRET --worker incipit`.
 2. ~~Base D1 `incipit`~~: creada con jurisdicción UE; su id está en `cloudflare.config.ts`. El Worker crea las tablas solo
    (comprobado: 7 tablas, sus índices y 3 triggers).
-3. **Pendiente:** en Workers Builds, cambiar el comando de despliegue a `npx cf deploy --prebuilt` (el de ahora, `cf
-   deploy ./dist`, falla con un Worker que tiene código). El secreto de Turnstile se conserva entre despliegues
+3. ~~Comando de Workers Builds~~: cambiado el 24-12-2026 de `npx wrangler deploy` (que se configuraba solo como sitio
+   estático y no sirve con un Worker con código) a `npx cf deploy --prebuilt`. Las vistas previas de otras ramas siguen
+   con `npx wrangler preview`: no se suben otras ramas a GitHub. El secreto de Turnstile se conserva entre despliegues
    (comprobado al redesplegar sin subirlo: sigue en el Worker y un token falso da 403, no 500).
-4. **Pendiente:** unir `fase-3` con `main` y subir, cuando el usuario lo haya probado en el móvil.
+4. ~~Unir `fase-3` con `main`~~: hecho el 24-12-2026, con permiso del usuario.
 
 Comprobado en producción tras desplegar: CSP con Turnstile, `Permissions-Policy: camera=(self)`, la API responde (401 sin
 sesión, clave falsa rechazada, token de Turnstile falso rechazado por siteverify, `Origin` de otro sitio rechazado) y las
