@@ -118,6 +118,72 @@ Además:
 | Idioma (la edición de Goodreads no indica en qué idioma se leyó) | **Español si existe**. Si no, el original. Interruptor por saga en la revisión |
 | ¿Google Books para lo que falta? | «El manga y el cómic no son lo principal; para eso ya uso otras apps. **Aquí se da importancia a los libros.** El resto se puede dejar para el futuro, si me apetece» |
 
+## Ronda 10 — Fase 3: cuentas y sincronización (23-12-2026)
+
+| Pregunta | Respuesta |
+|---|---|
+| Formato de la clave anónima | Grupos de letras (26 caracteres sin letras que se confundan) |
+| Vincular otro dispositivo (en iPhone, el enlace del QR abre Safari y no la app instalada) | Lector de QR en la app, además de escribir la clave o usar passkey |
+| Si el dispositivo que se vincula ya tiene libros | Se juntan con los de la cuenta |
+| «Gana el último cambio de cada registro» pierde uno de dos cambios hechos a la vez | Por campo: gana el último cambio de cada dato |
+
+## Ronda 11 — Tras probar la fase 3 en el móvil (23-12-2026)
+
+- Botón para borrar los datos del dispositivo, aparte de la sincronización: **«Sí, hazlo así»** (en Ajustes → Tus datos;
+  si sincroniza, desvincula antes).
+- Capacidad del plan gratuito: «Por ahora sirve más que de sobra». Repartir las cuentas en varias bases: se analiza;
+  todavía no merece la pena.
+- «Toda petición de más de 10 ms habría que partirla en lotes (debería estar testeado)» y «añade mensajes de error por
+  fallo de límite de sincro».
+- ¿Qué estadísticas avanzadas tiene StoryGraph? ¿Hay datos de géneros? «Podríamos hacer un wrapped de los géneros o añadir
+  ese dato a los que ya existen. Estas dos cosas, en su fase correspondiente o, si no hay, créala» → **fase 5**.
+- Probó la sincronización con dos dispositivos: «ha ido bien, ha unido ambas bibliotecas. Lo único es que me ha parecido
+  que hay que actualizar para ver los cambios». Y en escritorio, un ajuste visual (captura: el enlace de privacidad, al
+  lado del botón de borrar).
+- «La sincro yo la he probado con dos dispositivos viendo ambos a la vez, que no es lo habitual: lo normal es hacer cambios
+  en uno y visitar el otro al rato». «Cubre toda la sincronización con tests». «Lanza un revisor independiente sin
+  contexto para comprobar que todo está ok».
+
+## Ronda 12 — Sagas y autores en el ordenador (23-12-2026)
+
+- «En desktop, al pulsar sobre la saga de un libro no se abre el buscador por sagas.»
+- «En desktop, cuando hago una búsqueda no parece que se carguen las sagas al esperar.»
+- «He agregado el libro en desktop, que no salen las sagas, y ya no se muestra; pero si hago la búsqueda en el móvil sí que
+  sale la saga en la lista de la búsqueda, pero no en el detalle.»
+- «Hay nombres de autores extranjeros que no se traducen» (captura: «Лев Толстой» en Buscar). Preguntado qué hacer:
+  **«Quiero romanizar los nombres pero no traducirlos al español; Leo Tolstoy se quedaría así.»**
+
+## Ronda 13 — Siguen sin salir las sagas en el ordenador (23-12-2026, noche)
+
+- «He vuelto a clicar en la saga de un libro guardado y sigue sin hacer la búsqueda por saga. En la búsqueda siguen sin
+  aparecer las sagas. En desktop.»
+- Identificar la app ante Wikimedia: **«Sí, con el repositorio»**. ¿Escribir a bot-traffic@wikimedia.org? **«No hace
+  falta.»**
+- «Ahora me sale el mensaje de que Wikidata no funciona.» **«Implementa el plan B.»** «Explícame mejor el motivo del
+  bloqueo, qué lo causa, si hemos implementado algo para que no pase y si es posible que vuelva a pasar.»
+
+## Ronda 14 — Limitar Wikidata (24-12-2026)
+
+- «Sí, trata de limitar esto al máximo. Si es necesario, pon un mensaje en la app mientras se usa Wikidata y va lenta.»
+- «¿Se quitará el bloqueo?»
+
+## Ronda 15 — Segunda revisión (24-12-2026)
+
+- «Vuelve a lanzar un revisor externo y corrige y mejora lo que encuentre.»
+
+## Ronda 16 — No ser bloqueados (24-12-2026)
+
+- «¿Podemos hacer más cosas para no ser bloqueados? Entiendo que bloquea por IP de cliente, así que no es tan
+  problemático para la web general como para el usuario final.»
+- «Lo más demandante para Wikidata son las importaciones y las sincronizaciones iniciales: ¿podemos mejorar su
+  eficiencia?» «¿Hay alternativas o plan C a Wikidata?» «Crea tests e2e.»
+- «En realidad deberíamos usar Open Library siempre y Wikidata como respaldo para los datos que no vengan en Open
+  Library o que sean incorrectos o incompletos.» Medido con su biblioteca, eligió: sagas de Wikidata primero con Open
+  Library de respaldo, y sinopsis en español primero.
+- ¿Completar los libros por el servidor si Wikidata bloquea al navegador? «No, no debería ir por servidor, no queremos
+  que bloqueen el servidor.»
+- ¿Repasar los libros ya completados con el respaldo de Open Library? «No hagas pasada a ninguna librería.»
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

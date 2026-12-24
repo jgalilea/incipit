@@ -13,6 +13,21 @@ import { Icon } from '../../ui/Icon'
 import { Section } from '../../ui/Section'
 import { Segmented } from '../../ui/Segmented'
 import { useToast } from '../../ui/Toast'
+import { useSyncState, useSyncStatus } from '../../sync/useSync'
+import type { SyncState, SyncStatus } from '../../sync/state'
+
+/** Estado corto de la sincronización para la fila de Ajustes. */
+function syncRow(state: SyncState | undefined, status: SyncStatus): string {
+  const s = t.sync.settingsRow
+  if (!state) return ''
+  if (!state.linked) return state.lost ? s.lost : s.off
+  if (status.phase === 'syncing') return s.syncing
+  if (status.phase === 'offline') return s.offline
+  if (status.phase === 'error')
+    return status.error === 'dailyLimit' ? s.dailyLimit : status.error === 'serverFull' ? s.serverFull : status.error === 'quota' ? s.quota : s.error
+  const last = status.lastSync ?? state.lastSync
+  return last ? s.on(t.sync.ago(Date.now() - last)) : s.onNoDate
+}
 
 const VERSION = '2.0'
 
@@ -20,6 +35,26 @@ export function Settings() {
   const settings = useSettings()
   const stats = useImportStats()
   const toast = useToast()
+  const syncState = useSyncState()
+  const syncStatus = useSyncStatus()
+  const [confirmWipe, setConfirmWipe] = useState(false)
+  const [wiping, setWiping] = useState(false)
+  const [wipeError, setWipeError] = useState('')
+
+  const wipe = async () => {
+    setWiping(true)
+    setWipeError('')
+    try {
+      const { wipeDeviceData } = await import('../../db/wipe')
+      await wipeDeviceData()
+      // La app vuelve a empezar de cero (también lo que tiene en memoria).
+      location.replace('/')
+    } catch (e) {
+      const { errorText, SyncApiError } = await import('../../sync/actions')
+      setWipeError(e instanceof SyncApiError && e.code === 'network' ? t.settings.wipeNeedsNetwork : errorText(e))
+      setWiping(false)
+    }
+  }
   const [dark, setDark] = useState(systemIsDark())
   const isDark = settings.theme === 'dark' || (settings.theme === 'auto' && dark)
 
@@ -117,6 +152,11 @@ export function Settings() {
       <p className="note">{t.settings.countryHint}</p>
 
       <Section n={3} title={t.settings.data} />
+      <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'sync' })}>
+        <span>{t.settings.sync}</span>
+        <b>{syncRow(syncState, syncStatus)}</b>
+        <Icon name="chevron" size={14} />
+      </button>
       <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'import' })}>
         <span>{t.settings.importGoodreads}</span>
         <b>{stats?.pending ? `${stats.total - stats.pending} / ${stats.total}` : ''}</b>
@@ -145,9 +185,44 @@ export function Settings() {
         <b>CSV</b>
         <Icon name="chevron" size={14} />
       </button>
-      <p className="note">{t.settings.privacy}</p>
+      {confirmWipe ? (
+        <div className="confirm danger-zone">
+          <p>
+            <strong>{t.settings.wipeAsk}</strong>
+          </p>
+          {syncState?.linked && <p className="note">{t.settings.wipeSynced}</p>}
+          <button type="button" className="link-accent caps" onClick={() => exportAs('json')}>
+            {t.settings.wipeExportFirst}
+          </button>
+          <div className="actions">
+            <button type="button" className="btn btn-solid danger" disabled={wiping} onClick={() => void wipe()}>
+              {t.settings.wipe}
+            </button>
+            <button type="button" className="btn" disabled={wiping} onClick={() => (setConfirmWipe(false), setWipeError(''))}>
+              {t.cancel}
+            </button>
+          </div>
+          {wipeError && (
+            <p className="error" role="alert">
+              {wipeError}
+            </p>
+          )}
+        </div>
+      ) : (
+        <button type="button" className="setting-row link-row danger-row" onClick={() => setConfirmWipe(true)}>
+          <span>{t.settings.wipe}</span>
+          <b />
+          <Icon name="chevron" size={14} />
+        </button>
+      )}
+      <p className="note">{syncState?.linked ? t.settings.privacySynced : t.settings.privacy}</p>
 
       <Section n={4} title={t.settings.about} />
+      <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'privacy' })}>
+        <span>{t.settings.privacyRow}</span>
+        <b />
+        <Icon name="chevron" size={14} />
+      </button>
       <a className="setting-row link-row" href="https://github.com/jgalilea/incipit/issues" target="_blank" rel="noopener noreferrer">
         <span>{t.settings.feedback}</span>
         <b>GitHub</b>

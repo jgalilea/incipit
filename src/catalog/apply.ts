@@ -1,16 +1,17 @@
 /**
  * Guardar en un libro lo que se encontró en el catálogo: la obra, la edición
- * principal y la copia de sus datos para mostrar sin red. También funde los
- * libros duplicados de una misma obra en uno con varias lecturas.
+ * principal y la copia de sus datos para mostrar sin red. Si ya había otro
+ * libro de la misma obra, se funden (src/db/duplicates.ts).
  */
 import { db } from '../db/db'
 import { stamp } from '../db/repo'
+import { mergeDuplicates } from '../db/duplicates'
 import type { Book, MatchConfidence, Work } from '../lib/model'
-import { deduceStatus, sortReadings } from '../lib/readings'
 import { toEdition, type Candidate } from './edition'
 import type { MatchResult } from './match'
 import { descriptionOf, idOf, type OLWork } from './openLibrary'
 import { cleanTitle, splitTitle, yearIn } from './text'
+import { catalogAuthors } from './authors'
 
 export function toWork(w: OLWork, authors: string[]): Work {
   return {
@@ -60,13 +61,18 @@ export async function applyMatch(
     const book = await db.books.get(bookId)
     if (!book || book.deleted) return bookId
     const pinned = book.editionPinned && book.workId === m.workId
+    // Otra obra: la saga que pusieron las fuentes era de la anterior; la renueva el enriquecimiento. La de
+    // Goodreads (del título del usuario) y la escrita a mano se quedan.
+    const otherWork = !!book.workId && book.workId !== m.workId
+    const staleSeries = otherWork && (book.seriesSource === 'wikidata' || book.seriesSource === 'openlibrary')
     // Lo que el catálogo no tiene se conserva (las páginas de Goodreads, por ejemplo).
     const fields: Partial<Book> = pinned ? {} : m.main ? editionFields(m.main, m.workId) : { title: work.title || book.title }
     const next: Book = {
       ...book,
       ...fields,
+      ...(staleSeries ? { series: undefined, seriesIndex: undefined, seriesSource: undefined } : {}),
       workId: m.workId,
-      authors: m.authors.length ? m.authors : book.authors,
+      authors: catalogAuthors(book.authors, m.authors),
       originalYear: book.originalYear ?? work.firstPublishYear,
       language: m.fellBackToOriginal ? 'original' : book.language,
       // Edición nueva: hay que volver a completarla con Wikidata y la BNE.
@@ -85,68 +91,4 @@ export async function applyMatch(
   })
 }
 
-/**
- * Si ya hay otro libro de la misma obra, se funden en uno (el más antiguo en
- * la biblioteca) con todas las lecturas. Devuelve el id del que queda.
- */
-export async function mergeDuplicates(book: Book): Promise<string> {
-  if (!book.workId) return book.id
-  const twins = (await db.books.where('workId').equals(book.workId).toArray()).filter((b) => !b.deleted && b.id !== book.id)
-  if (!twins.length) return book.id
-  const all = [book, ...twins].sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.updatedAt - b.updatedAt)
-  const target = all[0]!
-  const others = all.slice(1)
-
-  const moved = (
-    await db.readings
-      .where('bookId')
-      .anyOf(others.map((b) => b.id))
-      .toArray()
-  ).filter((r) => !r.deleted)
-  // Solo puede quedar una lectura abierta: las demás pasan a abandonadas.
-  const own = (await db.readings.where('bookId').equals(target.id).toArray()).filter((r) => !r.deleted)
-  let open = own.some((r) => r.result === 'ongoing')
-  for (const r of sortReadings(moved).reverse()) {
-    r.bookId = target.id
-    if (r.result === 'ongoing') {
-      if (open) r.result = 'abandoned'
-      open = true
-    }
-    r.updatedAt = stamp()
-  }
-  await db.readings.bulkPut(moved)
-
-  const readings = [...own, ...moved]
-  const statuses = all.map((b) => b.status)
-  const current = statuses.includes('reading')
-    ? 'reading'
-    : statuses.includes('read')
-      ? 'read'
-      : statuses.includes('abandoned')
-        ? 'abandoned'
-        : 'toRead'
-  const notes = all
-    .map((b) => b.notes)
-    .filter(Boolean)
-    .join('\n\n')
-  const review = all
-    .map((b) => b.imported?.review)
-    .filter(Boolean)
-    .join('\n\n')
-  const privateNotes = all
-    .map((b) => b.imported?.privateNotes)
-    .filter(Boolean)
-    .join('\n\n')
-  await db.books.put({
-    ...target,
-    status: deduceStatus(current, readings),
-    rating: Math.max(...all.map((b) => b.rating)),
-    notes,
-    imported: review || privateNotes ? { review: review || undefined, privateNotes: privateNotes || undefined } : undefined,
-    goodreadsIds: [...new Set(all.flatMap((b) => b.goodreadsIds ?? []))],
-    pages: target.pages ?? others.find((b) => b.pages)?.pages,
-    updatedAt: stamp(),
-  })
-  await db.books.bulkPut(others.map((b) => ({ ...b, deleted: 1 as const, updatedAt: stamp() })))
-  return target.id
-}
+export { mergeDuplicates }

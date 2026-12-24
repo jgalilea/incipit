@@ -186,10 +186,65 @@ hacer zoom.
 
 ## Fase 3 — Cuentas y sincronización
 
-- [ ] Cuenta con **clave anónima** (aleatoria y larga, con QR para vincular otro dispositivo; también sirve de recuperación) y **passkeys**. Sin email.
-- [ ] D1: esquema de sincronización con cambios incrementales (cursor del servidor) y gana el último cambio de cada registro, con marcas de borrado.
-- [ ] Sesiones en cookie `HttpOnly`, límite de peticiones, Turnstile al crear cuenta, toda consulta filtrada por usuario.
-- [ ] Ajustes → «Sincronizar dispositivos»: crear o vincular cuenta, ver la clave o el QR, cerrar sesión y **borrar la cuenta de verdad**. Política de privacidad.
+**Terminada cuando:** el usuario vincula su móvil y otro dispositivo, los cambios viajan solos entre los dos y puede
+desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincronizacion.md). Trabajo en la rama `fase-3`.
+
+- [x] Decisiones de producto (23-12-2026): clave en grupos de letras, lector de QR en la app, juntar bibliotecas al
+  vincular y fusión por campo ([decisiones.md](decisiones.md)).
+- [x] **Boceto G** (`bocetos/g-sincronizar.html`): crear cuenta, clave, QR, vincular, passkeys, dispositivos, desvincular,
+  borrar la cuenta y estado de la sincronización. Validado con el usuario el 23-12-2026 con cambios: sin hablar de
+  «cuenta» («Activar la sincronización»), marca discreta en la Biblioteca y desvincular dejando o borrando los libros.
+- [x] Cuenta con **clave anónima** (aleatoria y larga, con QR para vincular otro dispositivo; también sirve de recuperación) y **passkeys**. Sin email.
+  El QR lleva un código de un solo uso (10 minutos); la app lo lee con su propio lector (BarcodeDetector o jsQR).
+- [x] D1: esquema de sincronización con cambios incrementales (cursor del servidor) y ~~gana el último cambio de cada registro~~ **gana el último cambio de cada campo**, con marcas de borrado.
+- [x] Relojes por campo y registros pendientes en local (Dexie v2) y motor de sincronización en segundo plano.
+- [x] Sesiones en cookie `HttpOnly`, límite de peticiones, Turnstile al crear cuenta, toda consulta filtrada por usuario.
+  Además: cuotas por cuenta (20.000 registros y 20 MB), retos de passkey de un uso y borrado completo.
+- [x] Ajustes → «Sincronizar dispositivos»: crear o vincular cuenta, ver la clave o el QR, cerrar sesión y **borrar la cuenta de verdad**. Política de privacidad.
+- [x] Pruebas: fusión, motor y Worker en Node; de extremo a extremo con dos dispositivos sobre el Worker de verdad.
+  410 pruebas de lógica (78 del Worker, 13 del motor con dos dispositivos) y 43 de extremo a extremo (cuatro de
+  sincronización: QR y código, clave, passkey con el autenticador virtual, enlace /vincular y lector de QR con una
+  cámara simulada; axe en las pantallas nuevas).
+- [x] Despliegue: el Worker pasa a tener código (plugin de Cloudflare para Vite), base D1 y secreto de Turnstile.
+  Desplegado a mano desde la rama `fase-3` el 23-12-2026, con permiso del usuario (D1 en la UE). Pasos en [README.md](README.md).
+- [x] Tras probar en el móvil (23-12-2026): estado de la sincronización, varias pestañas, lotes que caben en 10 ms de CPU
+  (con prueba del peor caso), mensajes de los límites del servidor y **«Borrar los datos de este dispositivo»**.
+- [x] Probado con dos dispositivos de verdad (23-12-2026): juntó las dos bibliotecas. Arreglado después: los cambios del
+  otro llegan sin recargar (al volver a la ventana y cada minuto con foco) y, en escritorio, el enlace de privacidad que
+  se colaba junto al botón de borrar.
+- [x] Pruebas de toda la sincronización y **revisión independiente** (23-12-2026): lo encontrado y arreglado, en
+  [sincronizacion.md](sincronizacion.md) («Revisión independiente»).
+- [x] Sagas y autores, tras probar en el ordenador (23-12-2026):
+  - Al tocar la saga no salía la búsqueda por saga, las sagas de Buscar no llegaban y un libro añadido se quedó sin saga.
+    La causa: la fecha de corte para repasar libros (`ENRICH_FIX`) estaba en el futuro, así que cada apertura de la app
+    repasaba la biblioteca entera contra Wikidata (en el ordenador, recién vinculado y sin caché, cientos de consultas) y
+    ocupaba sus dos huecos. Arreglado, y lo de fondo deja siempre un hueco libre a lo que pide el usuario y espera tras
+    un 429. Además, al añadir desde Buscar se guarda la saga que decía la lista, y los libros que llegan de otro
+    dispositivo sin completar se completan aquí al cabo de un minuto.
+  - Autores en otro alfabeto, romanizados sin traducir (ver [decisiones.md](decisiones.md)): en la lista, la ficha previa,
+    al añadir y al emparejar, y una vez en los libros que ya los tenían así.
+- [x] Seguían sin salir las sagas en el ordenador (23-12-2026, noche): la causa era otra. Wikimedia bloqueaba el Brave
+  del ordenador (403 de «tráfico automático», que el navegador ve como un error de CORS). La app ahora se identifica
+  (`Api-User-Agent`), avisa en Buscar cuando Wikidata no responde, usa la saga de los libros guardados y no insiste
+  mientras el sitio rechaza (lo de fondo para un minuto; lo del usuario, un reintento).
+- [x] **Plan B de Wikidata** (23-12-2026, pedido por el usuario): si Wikidata rechaza al navegador, lo que pide el
+  usuario va a través del servidor (ver [decisiones.md](decisiones.md)).
+- [x] **Wikidata, lo menos posible** (24-12-2026, pedido por el usuario): de 20 en 20 al completar, una consulta de fondo
+  cada 3 s como mucho, sagas de Buscar al dejar de escribir y avisos cuando va lenta (ver [decisiones.md](decisiones.md)).
+- [x] **Segunda revisión independiente** (24-12-2026): un fallo crítico (lo recortado al recibir hacía que la
+  sincronización no acabara) y varios medios, arreglados con sus pruebas (ver [sincronizacion.md](sincronizacion.md)).
+- [x] **Wikidata, más eficiente** (24-12-2026): las obras sin enlace también van agrupadas al completar; pruebas de
+  extremo a extremo de lo que se pide a Wikidata (completar, vincular, navegador rechazado) y de la nota con salto de
+  línea. Alternativas medidas en [analisis.md](analisis.md) §9.
+- [x] **Saga de Open Library de respaldo** (24-12-2026): si Wikidata no tiene la saga (o su número), la de las ediciones
+  de Open Library que repitan al menos dos (`src/catalog/olSeries.ts`). Pruebas de lógica y de extremo a extremo.
+- [x] **Tercera revisión independiente** (24-12-2026): dos fallos altos de agrupar Wikidata (libros completados para
+  siempre sin datos si Open Library fallaba o si la lista de un autor prolífico llegaba al tope), tres medios (textos
+  de Open Library que bloqueaban la app, nombres con tilde recortados, rechazo sin CORS repetido) y varios bajos,
+  arreglados con sus pruebas (ver [sincronizacion.md](sincronizacion.md) §8).
+- [x] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt` (24-12-2026).
+- [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»): ya lo usa con el móvil y el
+  ordenador; falta que pruebe a desvincular un dispositivo y a borrar los datos de sincronización.
 
 ---
 
@@ -201,17 +256,72 @@ hacer zoom.
 - [ ] Cómics y manga, si algún día interesan.
 - [ ] Email con enlace mágico, si algún día hay dominio propio.
 - [ ] Rendimiento con bibliotecas grandes (listas virtualizadas).
-- [ ] **Descubrir libros por temáticas** (pedido el 23-12-2026): explorar por temas (fantasía, novela negra, historia…)
-  y buscar por temática, además de por título, autor o ISBN. Fuentes posibles: las materias de Open Library
-  (`/subjects`) y los géneros de Wikidata. Diseñarlo con un boceto.
+- ~~Descubrir libros por temáticas~~: pasa a la fase 5, porque necesita los mismos datos de géneros.
 - [ ] **Ediciones de otros países de habla hispana** en Ajustes (México, Argentina…; hoy solo España). Pedido el
   22-12-2026 y aplazado aquí.
+
+---
+
+## Fase 5 — Géneros y estadísticas avanzadas
+
+Pedido por el usuario el 23-12-2026 (al cerrar la fase 3). No hace falta esperar a la fase 4, que es «cuando apetezca»:
+el orden lo decide el usuario. Los géneros van primero porque las estadísticas, el resumen y las temáticas los necesitan.
+
+**Terminada cuando:** cada libro tiene sus géneros en español (automáticos y corregibles a mano), el resumen y las
+estadísticas los usan, y el usuario ve sus estadísticas nuevas en el móvil.
+
+### 5.1 Datos de géneros
+Hoy no hay géneros: el libro no tiene ese campo. De Open Library se guardan los temas de la obra (`works.subjects`, hasta
+20), pero no se usan. **Medido con la biblioteca real (23-12-2026):** 206 de 275 obras emparejadas traen temas (75 %),
+unos 12 por obra y 2.029 distintos, muy sucios (inglés, francés y español mezclados; «new york times bestseller»,
+«large type books», «reading level-grade 11»). Solos no sirven; traducidos a una lista cerrada, quizá sí.
+- [ ] Medir con la biblioteca real qué da cada fuente y con qué calidad: Open Library (temas), **Wikidata** (propiedad
+  «género», con nombre en español; ya se consulta para la saga y el país), BNE (materias) y Google Books (categorías;
+  pendiente de clave). Con el mismo método que las otras fuentes (`analisis.md` §9).
+- [ ] Decidir con el usuario, con un boceto: una **lista cerrada de géneros en español** (unos 15: fantasía, ciencia
+  ficción, policiaca, thriller, terror, romántica, histórica, literaria y clásicos, juvenil, infantil, cómic y manga,
+  ensayo, biografía y memorias, poesía, humor…), cuántos por libro (¿uno principal y otros secundarios?) y ficción o no
+  ficción.
+- [ ] Reglas para pasar los temas de cada fuente a esa lista (en varios idiomas), con pruebas.
+- [ ] Guardar los géneros en el libro (se sincronizan) y poder cambiarlos a mano en la ficha; lo escrito a mano no lo
+  cambia nadie, como la saga.
+- [ ] Completar en segundo plano los libros que ya hay (como con Wikidata y la BNE).
+
+### 5.2 Géneros en la app
+- [ ] Mostrarlos en la ficha y filtrar los estantes por género.
+- [ ] En el **resumen**: los géneros más leídos del periodo; decidir con un boceto si también van en la imagen (dentro
+  de las plantillas que hay o en una nueva de géneros).
+- [ ] **Descubrir libros por temáticas** (pedido el 23-12-2026, antes en la fase 4): explorar por temas (fantasía, novela
+  negra, historia…) y buscar por temática, además de por título, autor o ISBN. Fuentes posibles: las materias de Open
+  Library (`/subjects`) y los géneros de Wikidata. Diseñarlo con un boceto.
+
+### 5.3 Estadísticas avanzadas
+Referencia (búsqueda del 23-12-2026): **StoryGraph** enseña gratis gráficos por estado de ánimo, ritmo, número de
+páginas (menos de 300, de 300 a 499, más de 500) y género, y estadísticas de los pendientes; tocar un trozo de un gráfico
+lista sus libros. Su suscripción *Plus* añade **filtros** (un periodo libre, ficción o no ficción, una etiqueta, un
+estado de ánimo o un género), **comparar dos segmentos** (un año con otro, pendientes con leídos…), **gráficos propios** y
+gráficos de año contra año de libros y géneros. El estado de ánimo y el ritmo salen de lo que contesta su comunidad al
+reseñar; aquí, sin red social, solo podría marcarlos cada uno en sus libros (a decidir).
+- [ ] Boceto de una pantalla de estadísticas (o de cómo ampliar el Resumen) y decidir con el usuario qué entra. Ideas,
+  además de lo que ya tiene el Resumen (libros, páginas, nota media, páginas por mes, países, relecturas, favorito):
+  - géneros, y ficción frente a no ficción;
+  - longitud de los libros (menos de 300, 300–499, 500 o más páginas);
+  - ritmo: días por libro y páginas al día;
+  - reparto de notas;
+  - autores más leídos;
+  - idioma (en español o en el original);
+  - décadas de publicación;
+  - abandonados;
+  - pendientes: cuántos hay y desde cuándo esperan;
+  - tocar un gráfico para ver sus libros;
+  - comparar dos periodos (año contra año).
+- [ ] Construirlo con pruebas (la lógica, en `src/lib/stats.ts`, como la del resumen).
 
 ---
 
 ## Pendiente de decidir o de recibir del usuario
 
 - Escáner de ISBN (fase 4).
-- Subir y desplegar: siempre preguntando antes (un push a `main` es producción; Workers Builds sigue sin conectar,
-  así que se despliega a mano con `npm run deploy`).
+- Fase 5: qué fuentes de géneros, la lista de géneros y qué estadísticas entran (con bocetos).
+- Subir y desplegar: siempre preguntando antes (un push a `main` es producción: Workers Builds lo despliega).
 - Cierre de la fase 1: que el usuario confirme que usa a diario la app instalada con su biblioteca real.

@@ -9,6 +9,7 @@ import { useRoute, type Route } from './router'
 import { Library } from './screens/library/Library'
 import { db } from './db/db'
 import { needsEnrichment } from './catalog/enrichState'
+import { setReceivedListener } from './sync/state'
 import { t } from './strings'
 import { TabBar } from './ui/TabBar'
 import { ToastProvider } from './ui/Toast'
@@ -41,13 +42,15 @@ const Summary = screen(() => import('./screens/summary/Summary').then((m) => m.S
 const Import = screen(() => import('./screens/import/Import').then((m) => m.Import))
 const Review = screen(() => import('./screens/import/Review').then((m) => m.Review))
 const ManualAdd = screen(() => import('./screens/book/ManualAdd').then((m) => m.ManualAdd))
+const Sync = screen(() => import('./screens/sync/Sync').then((m) => m.Sync))
+const Privacy = screen(() => import('./screens/privacy/Privacy').then((m) => m.Privacy))
 
 /**
  * En cuanto la app está quieta se carga el resto de pantallas: el arranque
  * sigue siendo ligero y, al tocar, la pantalla ya está lista.
  */
 function preloadScreens() {
-  const all = [BookDetail, Shelf, Search, Summary, Settings, ManualAdd, Import, Review]
+  const all = [BookDetail, Shelf, Search, Summary, Settings, ManualAdd, Import, Review, Sync, Privacy]
   const run = () => {
     all.forEach((s) => void s.preload().catch(() => undefined))
     // Respuestas del catálogo guardadas hace más de 30 días: fuera (la caché no paraba de crecer).
@@ -62,12 +65,28 @@ async function resumeMatching() {
   if (await db.books.where('match.state').equals('pending').count()) {
     const { startMatchQueue } = await import('./import/queue')
     void startMatchQueue()
-  } else if ((await db.books.where('deleted').equals(0).filter(needsEnrichment).count()) > 0) {
-    // Libros sin completar con Wikidata y la BNE (los que ya había, si falló la red o si hay que repasarlos).
+  } else await resumeEnrichment()
+}
+
+/** Libros sin completar con Wikidata y la BNE (los que ya había, si falló la red o si hay que repasarlos). */
+async function resumeEnrichment() {
+  if ((await db.books.where('deleted').equals(0).filter(needsEnrichment).count()) > 0) {
     const { startEnrichment } = await import('./catalog/enrichQueue')
     void startEnrichment()
   }
 }
+
+/**
+ * Libros que llegan de otro dispositivo sin completar (allí falló, o se sincronizaron antes de
+ * terminar): se completan aquí, pero al cabo de un minuto, porque lo normal es que el otro
+ * lo termine y llegue en la siguiente sincronización (pasó el 23-12-2026: añadido en el
+ * ordenador sin saga, el móvil tampoco la tenía hasta reiniciar la app).
+ */
+let enrichLater: ReturnType<typeof setTimeout> | undefined
+setReceivedListener(() => {
+  clearTimeout(enrichLater)
+  enrichLater = setTimeout(() => void resumeEnrichment().catch(() => undefined), 60_000)
+})
 
 const TITLES: Partial<Record<Route['name'], string>> = {
   search: 'Buscar',
@@ -76,6 +95,8 @@ const TITLES: Partial<Record<Route['name'], string>> = {
   import: 'Importar de Goodreads',
   review: 'Revisar la importación',
   manual: 'Añadir a mano',
+  sync: 'Sincronizar dispositivos',
+  privacy: 'Privacidad',
 }
 
 function Screen({ route }: { route: Route }) {
@@ -92,6 +113,10 @@ function Screen({ route }: { route: Route }) {
       return <ManualAdd />
     case 'settings':
       return <Settings />
+    case 'sync':
+      return <Sync link={route.link} />
+    case 'privacy':
+      return <Privacy />
     case 'summary':
       return <Summary />
     case 'import':
@@ -138,6 +163,9 @@ function Shell() {
     // Lo que quedó a medio guardar al cerrarse la app (notas, progreso), y la importación donde se quedó.
     void applyPending().catch(() => undefined)
     void resumeMatching()
+    // Sincronización en segundo plano (solo hace peticiones si este dispositivo está vinculado).
+    // El motor se carga aparte: no hace falta para pintar la Biblioteca.
+    void import('./sync/engine').then((m) => m.initSync()).catch(() => undefined)
     preloadScreens()
     const onOnline = () => void resumeMatching()
     window.addEventListener('online', onOnline)

@@ -8,6 +8,13 @@
  */
 import Dexie, { type Table } from 'dexie'
 import type { Book, CoverCheck, Edition, HttpCacheEntry, Reading, Settings, Work } from '../lib/model'
+import { clocksMiddleware } from '../sync/clocks'
+
+/** Valores locales de este dispositivo que no se sincronizan (estado de la sincronización…). */
+export interface MetaEntry {
+  key: string
+  value: unknown
+}
 
 export class IncipitDB extends Dexie {
   books!: Table<Book, string>
@@ -17,6 +24,7 @@ export class IncipitDB extends Dexie {
   editions!: Table<Edition, string>
   covers!: Table<CoverCheck, number>
   http!: Table<HttpCacheEntry, string>
+  meta!: Table<MetaEntry, string>
 
   constructor(name = 'incipit') {
     super(name)
@@ -31,6 +39,19 @@ export class IncipitDB extends Dexie {
       covers: 'coverId',
       http: 'url, fetchedAt',
     })
+    // v2 (23-12-2026, fase 3): `dirty` (pendiente de subir) en lo que se sincroniza
+    // y `meta` para el estado local de la sincronización. Sin transformar datos:
+    // los relojes por campo de los registros antiguos se deducen de su
+    // `updatedAt` (src/sync/merge.ts) y, al activar la sincronización, todo se
+    // marca como pendiente.
+    this.version(2).stores({
+      books: 'id, status, workId, *goodreadsIds, updatedAt, deleted, match.state, dirty',
+      readings: 'id, bookId, end, updatedAt, deleted, dirty',
+      settings: 'id, updatedAt, dirty',
+      meta: 'key',
+    })
+    // Relojes por campo y marca de pendiente en cada escritura (src/sync/clocks.ts).
+    this.use(clocksMiddleware)
   }
 }
 

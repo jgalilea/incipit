@@ -14,6 +14,8 @@ export class CatalogError extends Error {
   constructor(
     message: string,
     readonly kind: 'offline' | 'server' | 'aborted',
+    /** Código HTTP de la respuesta; 0 si no hubo respuesta legible (sin red, o un rechazo sin CORS). */
+    readonly status?: number,
   ) {
     super(message)
   }
@@ -30,6 +32,12 @@ export interface FetchOptions {
   text?: boolean
   /** Cabeceras extra (Wikidata pide un Accept concreto). */
   headers?: Record<string, string>
+  /**
+   * Tarea de fondo (completar la biblioteca, emparejar una importación): deja siempre un
+   * hueco libre por sitio para lo que pide el usuario (Buscar, la ficha previa) y, si el
+   * sitio pide calma (429), espera lo que diga antes de volver.
+   */
+  background?: boolean
 }
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -46,10 +54,12 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   })
 
 /** Los únicos sitios a los que se pide nada (los mismos que permite la CSP). */
-const HOSTS: Record<string, { name: string; max: number }> = {
+const HOSTS: Record<string, { name: string; max: number; backgroundGap?: number }> = {
   'openlibrary.org': { name: 'Open Library', max: 4 },
   'covers.openlibrary.org': { name: 'Open Library', max: 4 },
-  'query.wikidata.org': { name: 'Wikidata', max: 2 },
+  // Lo de fondo, como mucho una consulta cada 3 s: Wikimedia llegó a bloquear el Brave del usuario
+  // por «tráfico automático» (23-12-2026) y pidió limitarlo al máximo (24-12-2026).
+  'query.wikidata.org': { name: 'Wikidata', max: 2, backgroundGap: 3000 },
   'es.wikipedia.org': { name: 'Wikipedia', max: 2 },
   'catalogo.bne.es': { name: 'la BNE', max: 2 },
 }
@@ -57,18 +67,99 @@ const HOSTS: Record<string, { name: string; max: number }> = {
 /**
  * Peticiones a la vez por sitio: con bibliotecas grandes, la cola, el
  * enriquecimiento y la precarga juntos encadenaban errores 429 de Open Library.
+ *
+ * Lo de fondo usa como mucho todos los huecos menos uno, y al quedar uno libre
+ * pasa antes lo que pide el usuario: si no, con la cola completando la biblioteca
+ * (dos a la vez contra Wikidata), las sagas de Buscar esperaban detrás (lo vio el
+ * usuario en el ordenador el 23-12-2026).
  */
 const running = new Map<string, number>()
-const waiting = new Map<string, (() => void)[]>()
-async function slot(host: string): Promise<() => void> {
+const waiting = new Map<string, { background: boolean; go: () => void }[]>()
+/** Hasta cuándo no se manda nada de fondo a un sitio (lo pidió con un 429). */
+const cooldown = new Map<string, number>()
+/** Cuándo salió la última petición de fondo a cada sitio (para el hueco mínimo entre ellas). */
+const lastBackground = new Map<string, number>()
+
+/**
+ * La página se va (recarga, otra dirección): el navegador corta lo que esté en marcha y fetch falla igual
+ * que con un rechazo sin CORS. No es un rechazo, es cancelar: si no, Wikidata quedaba una hora como «rechaza
+ * a este navegador» (tercera revisión independiente, 24-12-2026).
+ */
+let leaving = false
+let leavingTimer: ReturnType<typeof setTimeout> | undefined
+export function setLeaving(v: boolean): void {
+  leaving = v
+  clearTimeout(leavingTimer)
+  // Si al final la página no se va (se canceló la navegación), vuelve a la normalidad.
+  if (v) leavingTimer = setTimeout(() => (leaving = false), 30_000)
+}
+if (typeof window !== 'undefined') {
+  // beforeunload llega antes de que el navegador corte nada (con pagehide ya llegaba tarde); no impide la
+  // caché de ida y vuelta (bfcache), al contrario que unload.
+  window.addEventListener('beforeunload', () => setLeaving(true))
+  window.addEventListener('pagehide', () => setLeaving(true))
+  window.addEventListener('pageshow', () => setLeaving(false))
+}
+
+const limitFor = (host: string, background: boolean) => {
   const max = HOSTS[host]?.max ?? 2
-  if ((running.get(host) ?? 0) >= max) await new Promise<void>((r) => waiting.set(host, [...(waiting.get(host) ?? []), r]))
-  running.set(host, (running.get(host) ?? 0) + 1)
-  return () => {
-    running.set(host, (running.get(host) ?? 1) - 1)
-    const next = waiting.get(host)?.shift()
-    next?.()
+  return background ? Math.max(1, max - 1) : max
+}
+
+/** Espera turno en la cola del sitio; si se cancela, sale de la cola sin tomarlo. */
+function waitTurn(host: string, background: boolean, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(new CatalogError('Cancelado', 'aborted'))
+  return new Promise<void>((resolve, reject) => {
+    const turn = {
+      background,
+      go: () => {
+        signal?.removeEventListener('abort', onAbort)
+        resolve()
+      },
+    }
+    const onAbort = () => {
+      waiting.set(
+        host,
+        (waiting.get(host) ?? []).filter((w) => w !== turn),
+      )
+      reject(new CatalogError('Cancelado', 'aborted'))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+    waiting.set(host, [...(waiting.get(host) ?? []), turn])
+  })
+}
+
+async function slot(host: string, background = false, signal?: AbortSignal): Promise<() => void> {
+  for (;;) {
+    const gap = background ? (lastBackground.get(host) ?? 0) + (HOSTS[host]?.backgroundGap ?? 0) : 0
+    const pause = background ? Math.max(cooldown.get(host) ?? 0, gap) - Date.now() : 0
+    if (pause > 0) await sleep(pause, signal)
+    else if ((running.get(host) ?? 0) < limitFor(host, background)) break
+    else await waitTurn(host, background, signal)
   }
+  if (background) lastBackground.set(host, Date.now())
+  running.set(host, (running.get(host) ?? 0) + 1)
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    running.set(host, (running.get(host) ?? 1) - 1)
+    // Primero lo que espera el usuario; si no hay, lo de fondo, por orden.
+    const list = waiting.get(host) ?? []
+    const i = list.findIndex((w) => !w.background)
+    const next = i >= 0 ? list.splice(i, 1)[0] : list.shift()
+    next?.go()
+  }
+}
+
+/** Para las pruebas: vacía las colas y las esperas por sitio. */
+export function resetSlots(): void {
+  running.clear()
+  waiting.clear()
+  cooldown.clear()
+  lastBackground.clear()
+  inFlight.clear()
+  setLeaving(false)
 }
 
 /** Dirección completa y comprobada: solo https y solo los sitios de la lista (nada armado con datos externos raros). */
@@ -84,7 +175,7 @@ export function catalogUrl(pathOrUrl: string): URL {
 }
 
 /** Peticiones iguales en vuelo: se comparten (la ficha previa pedía la misma obra tres veces a la vez). */
-const inFlight = new Map<string, Promise<unknown>>()
+const inFlight = new Map<string, { promise: Promise<unknown>; ctrl: AbortController; waiting: number }>()
 
 /**
  * JSON (o texto) de un catálogo: Open Library, Wikidata, Wikipedia o la BNE.
@@ -97,22 +188,43 @@ export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Pro
     const hit = await db.http.get(url)
     if (hit && Date.now() - hit.fetchedAt < maxAge) return hit.body as T | null
   }
-  // Las peticiones iguales que ya están en marcha se comparten; quien la cancela con su señal deja
-  // de esperarla (la petición de fondo sigue para los demás).
-  const key = `${opts.text ? 't' : 'j'}|${opts.persist ? 'p' : ''}|${url}`
-  let shared = inFlight.get(key) as Promise<T | null> | undefined
+  // Las peticiones iguales que ya están en marcha se comparten, pero lo del usuario nunca se suma a una de
+  // fondo (heredaría sus esperas). Quien la cancela deja de esperarla; si ya no la espera nadie, se cancela
+  // también la petición (no sale, o deja su turno): si no, las búsquedas abandonadas seguían gastando
+  // consultas y turnos (segunda revisión independiente, 24-12-2026).
+  const key = `${opts.text ? 't' : 'j'}|${opts.persist ? 'p' : ''}|${opts.background ? 'b' : ''}|${url}`
+  let shared = inFlight.get(key)
   if (!shared) {
-    shared = request<T>(url, { ...opts, signal: undefined }).finally(() => inFlight.delete(key))
-    inFlight.set(key, shared)
+    const ctrl = new AbortController()
+    const entry = { ctrl, waiting: 0, promise: Promise.resolve() as Promise<unknown> }
+    entry.promise = request<T>(url, { ...opts, signal: ctrl.signal }).finally(() => {
+      if (inFlight.get(key) === entry) inFlight.delete(key)
+    })
+    inFlight.set(key, entry)
+    shared = entry
   }
-  return opts.signal ? untilAborted(shared, opts.signal) : shared
+  const entry = shared
+  entry.waiting++
+  if (!opts.signal) return entry.promise as Promise<T | null>
+  return untilAborted(entry.promise as Promise<T | null>, opts.signal, () => {
+    if (--entry.waiting === 0) {
+      entry.ctrl.abort()
+      if (inFlight.get(key) === entry) inFlight.delete(key)
+    }
+  })
 }
 
-/** La promesa, o un error «Cancelado» en cuanto se cancele la señal. */
-function untilAborted<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(new CatalogError('Cancelado', 'aborted'))
+/** La promesa, o un error «Cancelado» en cuanto se cancele la señal (y entonces avisa con `onAbort`). */
+function untilAborted<T>(p: Promise<T>, signal: AbortSignal, abandoned: () => void = () => undefined): Promise<T> {
+  if (signal.aborted) {
+    abandoned()
+    return Promise.reject(new CatalogError('Cancelado', 'aborted'))
+  }
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(new CatalogError('Cancelado', 'aborted'))
+    const onAbort = () => {
+      abandoned()
+      reject(new CatalogError('Cancelado', 'aborted'))
+    }
     signal.addEventListener('abort', onAbort, { once: true })
     p.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
   })
@@ -129,7 +241,7 @@ async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {
     if (attempt) await sleep(wait || 1500 * attempt, opts.signal)
     wait = 0
     let res: Response
-    const release = await slot(host)
+    const release = await slot(host, opts.background, opts.signal)
     try {
       const timeout = AbortSignal.timeout(20_000)
       res = await fetch(url, {
@@ -138,11 +250,20 @@ async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {
       })
     } catch (err) {
       release()
-      if (opts.signal?.aborted) throw new CatalogError('Cancelado', 'aborted')
+      if (opts.signal?.aborted || leaving) throw new CatalogError('Cancelado', 'aborted')
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new CatalogError('Sin conexión', 'offline')
       }
-      lastError = new CatalogError(`No se pudo contactar con ${site} (${(err as Error).name})`, 'server')
+      // Sin respuesta a tiempo es que va lenta (como un 504), no un rechazo: no manda lo del usuario al servidor.
+      lastError =
+        (err as Error).name === 'TimeoutError'
+          ? new CatalogError(`${site} no respondió a tiempo`, 'server', 504)
+          : new CatalogError(`No se pudo contactar con ${site} (${(err as Error).name})`, 'server', 0)
+      // Con conexión, un «no se pudo contactar» suele ser un rechazo del sitio sin cabeceras de CORS
+      // (así llegan los 403 y 429 de Wikimedia: el navegador no deja ver ni el código). Insistir lo
+      // alarga: lo de fondo para un rato con ese sitio, y lo del usuario lo intenta una vez más como mucho.
+      cooldown.set(host, Math.max(cooldown.get(host) ?? 0, Date.now() + 60_000))
+      if (!opts.background && attempt >= 1) break
       continue
     }
     try {
@@ -154,10 +275,12 @@ async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {
         // Si el servidor dice cuánto esperar, se le hace caso (con un tope de 30 s).
         const after = Number(res.headers.get('Retry-After'))
         if (Number.isFinite(after) && after > 0) wait = Math.min(30, after) * 1000
-        lastError = new CatalogError(`${site} respondió ${res.status}`, 'server')
+        // Un 429 es «demasiadas»: lo de fondo para un rato con ese sitio (lo del usuario sigue con sus reintentos).
+        if (res.status === 429) cooldown.set(host, Math.max(cooldown.get(host) ?? 0, Date.now() + (wait || 5000)))
+        lastError = new CatalogError(`${site} respondió ${res.status}`, 'server', res.status)
         continue
       }
-      if (!res.ok) throw new CatalogError(`${site} respondió ${res.status}`, 'server')
+      if (!res.ok) throw new CatalogError(`${site} respondió ${res.status}`, 'server', res.status)
       let body: T
       try {
         body = (opts.text ? await res.text() : await res.json()) as T
@@ -232,6 +355,8 @@ export interface OLEdition {
   languages?: { key: string }[]
   physical_format?: string
   edition_name?: string
+  /** Sagas o colecciones de la editorial, a mano («Tales of the Otori, #1», «Booket»). */
+  series?: string[]
   works?: { key: string }[]
 }
 

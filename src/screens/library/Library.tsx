@@ -12,6 +12,7 @@ import { Link } from '../../ui/TabBar'
 import { ImportProgress } from '../import/ImportProgress'
 import { FinishedRow, ReadingRow } from './ReadingRow'
 import { YearNotice } from './YearNotice'
+import { SyncMark } from '../../ui/SyncMark'
 import { CheckNotice } from './CheckNotice'
 
 /** Leídos de un año: cada lectura cuenta en el año en que termina. Orden por fecha de fin. */
@@ -67,7 +68,10 @@ export function Library() {
     <main className="screen library">
       <header className="top">
         <h1>{t.app}</h1>
-        <span className="top-date caps num">{formatDateDots(now)}</span>
+        <span className="top-date caps num">
+          {formatDateDots(now)}
+          <SyncMark />
+        </span>
         <button type="button" className="icon-btn" aria-label={t.library.search} onClick={() => navigate({ name: 'search' })}>
           <Icon name="search" size={22} />
         </button>

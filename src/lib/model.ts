@@ -25,6 +25,13 @@ export interface Syncable {
   updatedAt: number
   /** 1 = borrado (número y no booleano para poder indexarlo en IndexedDB). */
   deleted: 0 | 1
+  /**
+   * Fase 3: cuándo cambió cada campo por última vez (gana el último cambio de
+   * cada campo al sincronizar). Lo pone src/sync/clocks.ts en cada escritura.
+   */
+  clocks?: Record<string, number>
+  /** 1 = pendiente de subir al servidor. Es solo de este dispositivo: no viaja. */
+  dirty?: 0 | 1
 }
 
 export type BookSource = 'search' | 'manual' | 'goodreads' | 'v1'
@@ -92,7 +99,7 @@ export interface Book extends Syncable {
   /** Cómic o manga detectado al importar. */
   isComic?: boolean
   /** De dónde sale la saga: la que escribe el usuario no la cambia nadie. */
-  seriesSource?: 'goodreads' | 'wikidata' | 'manual'
+  seriesSource?: 'goodreads' | 'wikidata' | 'openlibrary' | 'manual'
   /** Países de los autores, en español (Wikidata): los usa el resumen anual. */
   countries?: string[]
   /** Cuándo se completó con Wikidata y la BNE (si falta, está pendiente). */

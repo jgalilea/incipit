@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { CatalogError } from '../../catalog/openLibrary'
-import { addFromSearch, hitsByIds, search, type SearchHit } from '../../catalog/search'
+import { addFromSearch, hitsByIds, romanizeHits, search, type SearchHit } from '../../catalog/search'
 import { deleteBook } from '../../db/repo'
 import { seriesByTitle, seriesForWorks, seriesMembers, type WikidataSeries } from '../../catalog/wikidata'
-import { splitTitle } from '../../catalog/text'
+import { normalize, splitTitle } from '../../catalog/text'
 import { isSeriesQuery, querySeries, seriesOfHits, sortHits, type HitSort } from '../../catalog/searchSort'
 import { SortControl, type SortOption } from '../../ui/SortControl'
 import { useBooks } from '../../db/hooks'
@@ -23,6 +23,9 @@ const HIT_SORTS: SortOption<HitSort>[] = [
   { value: 'title', label: t.search.sorts.title, dir: 'asc', says: t.sortSays.alpha },
 ]
 
+/** Pausa antes de pedir las sagas a Wikidata (si se sigue escribiendo, no se piden). */
+const SERIES_DELAY = 800
+
 type State =
   { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; hits: SearchHit[]; total: number } | { kind: 'error'; offline: boolean }
 
@@ -41,6 +44,10 @@ export function Search({ initial }: { initial?: string }) {
   const [userSort, setUserSort] = useState<HitSort | null>(null)
   const [reversed, setReversed] = useState(false)
   const [seriesLoading, setSeriesLoading] = useState(false)
+  // Wikidata no respondió (lo vio el usuario el 23-12-2026: Wikimedia bloqueaba su Brave del ordenador).
+  const [seriesFailed, setSeriesFailed] = useState(false)
+  // Las sagas tardan (Wikidata va lenta): se avisa con cualquier orden, no solo con «Saga».
+  const [seriesSlow, setSeriesSlow] = useState(false)
   const books = useBooks()
   const toast = useToast()
   const abort = useRef<AbortController>(undefined)
@@ -56,22 +63,48 @@ export function Search({ initial }: { initial?: string }) {
       const { hits, total } = await search(term, { signal: ctrl.signal })
       if (ctrl.signal.aborted) return
       setState({ kind: 'done', hits, total })
+      // Autores en otro alfabeto («Лев Толстой»): romanizados en cuanto llegan, sin frenar la lista.
+      const romanized = (list: SearchHit[]) =>
+        void romanizeHits(list, { signal: ctrl.signal })
+          .then((fixed) => {
+            if (ctrl.signal.aborted || !fixed.length) return
+            const byId = new Map(fixed.map((h) => [h.workId, h]))
+            setState((st) => (st.kind === 'done' ? { ...st, hits: st.hits.map((h) => byId.get(h.workId) ?? h) } : st))
+          })
+          .catch(() => undefined)
       // La saga de todos los resultados, sin frenar la lista: primero por enlace directo y,
       // para los que falten, por título y autor (cada pasada, una sola consulta a Wikidata).
+      // Un reintento como mucho: si Wikidata rechaza al navegador, insistir no sirve y lo alarga.
       setSeriesLoading(true)
+      setSeriesFailed(false)
+      setSeriesSlow(false)
+      const slow = setTimeout(() => abort.current === ctrl && setSeriesSlow(true), 3000)
+      ctrl.signal.addEventListener('abort', () => clearTimeout(slow))
       void (async () => {
+        // Un momento antes de preguntar: mientras se escribe, cada búsqueda a medias no le cuesta
+        // consultas a Wikidata (si llega otra búsqueda, esta se cancela antes).
+        await new Promise((r) => setTimeout(r, SERIES_DELAY))
+        if (ctrl.signal.aborted) return
+        romanized(hits)
+        const o = { signal: ctrl.signal, retries: 1 }
+        let failed = false
+        const failedAs = (e: unknown) => {
+          if (!(e instanceof CatalogError && e.kind === 'aborted')) failed = true
+          return new Map<string, WikidataSeries>()
+        }
         const direct = await seriesForWorks(
           hits.map((h) => h.workId),
-          { signal: ctrl.signal },
-        ).catch(() => new Map<string, WikidataSeries>())
+          o,
+        ).catch(failedAs)
         if (ctrl.signal.aborted) return
         setSeries((s) => ({ ...s, ...Object.fromEntries(direct) }))
         const rest = hits.filter((h) => !direct.has(h.workId))
         const byTitle = await seriesByTitle(
           rest.map((h) => ({ workId: h.workId, titles: [h.title, splitTitle(h.title).title], author: h.authors[0] })),
-          { signal: ctrl.signal },
-        ).catch(() => new Map<string, WikidataSeries>())
+          o,
+        ).catch(failedAs)
         if (ctrl.signal.aborted) return
+        if (failed) setSeriesFailed(true)
         setSeries((s) => ({ ...Object.fromEntries(byTitle), ...s }))
         // Si lo buscado es una saga, sus tomos que Open Library no devolvió (su ficha no
         // lleva el nombre de la saga: «El ritmo de la guerra»), sacados de Wikidata.
@@ -98,6 +131,7 @@ export function Search({ initial }: { initial?: string }) {
           const added = extra.filter((h) => !have.has(h.workId)).map((h) => (member(h)?.spanish ? { ...h, title: member(h)!.title } : h))
           if (added.length) {
             setState((st) => (st.kind === 'done' ? { ...st, hits: [...st.hits, ...added] } : st))
+            romanized(added)
             setSeries((s) => ({
               ...s,
               ...Object.fromEntries(added.map((h) => [h.workId, { ...wanted, index: member(h)?.index }] as const)),
@@ -106,7 +140,12 @@ export function Search({ initial }: { initial?: string }) {
         }
       })()
         // Siempre se apaga (también si se cancela o falla), y solo si sigue siendo la búsqueda actual.
-        .finally(() => abort.current === ctrl && setSeriesLoading(false))
+        .finally(() => {
+          clearTimeout(slow)
+          if (abort.current !== ctrl) return
+          setSeriesLoading(false)
+          setSeriesSlow(false)
+        })
     } catch (e) {
       if (e instanceof CatalogError && e.kind === 'aborted') return
       setState({ kind: 'error', offline: e instanceof CatalogError && e.kind === 'offline' })
@@ -131,14 +170,22 @@ export function Search({ initial }: { initial?: string }) {
 
   const inLibrary = new Map((books ?? []).filter((b) => b.workId).map((b) => [b.workId!, b]))
   const hits = state.kind === 'done' ? state.hits : []
-  const hitSeries = seriesOfHits(hits, series)
+  // Sin la de Wikidata (no responde, o no la tiene), la saga de los libros que ya tienes: así tocar la
+  // saga de un libro guardado busca por saga también sin Wikidata.
+  const librarySeries: Record<string, WikidataSeries> = {}
+  for (const h of hits) {
+    const b = inLibrary.get(h.workId)
+    if (b?.series) librarySeries[h.workId] = { item: `biblioteca:${normalize(b.series)}`, name: b.series, index: b.seriesIndex, spanish: true }
+  }
+  const hitSeries = seriesOfHits(hits, { ...librarySeries, ...series })
   const sort: HitSort = userSort ?? (isSeriesQuery(q, hits, hitSeries) ? 'series' : 'relevance')
+  const seriesNote = seriesLoading && (sort === 'series' || seriesSlow)
   const sorted = sortHits(hits, sort, hitSeries, Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, v.title])), reversed)
 
   const add = async (hit: SearchHit, status: Status, resolved: MatchResult | null, pinned: boolean) => {
     let book
     try {
-      book = await addFromSearch(hit, status, today(), resolved, { pinned })
+      book = await addFromSearch(hit, status, today(), resolved, { pinned, series: hitSeries[hit.workId] })
     } catch (e) {
       // Antes fallaba en silencio: el botón parecía no hacer nada.
       console.error(e)
@@ -196,18 +243,25 @@ export function Search({ initial }: { initial?: string }) {
         {state.kind === 'done' && state.hits.length === 0 && <p className="note">{t.search.none}</p>}
       </div>
 
-      {hits.length > 1 && (
+      {(hits.length > 1 || (hits.length > 0 && (seriesNote || seriesFailed))) && (
         <div className="hit-sort">
-          <SortControl
-            label={t.search.sortLabel}
-            value={sort}
-            reversed={reversed}
-            onChange={(v, r) => (setUserSort(v), setReversed(r))}
-            options={HIT_SORTS}
-          />
-          {sort === 'series' && seriesLoading && (
+          {hits.length > 1 && (
+            <SortControl
+              label={t.search.sortLabel}
+              value={sort}
+              reversed={reversed}
+              onChange={(v, r) => (setUserSort(v), setReversed(r))}
+              options={HIT_SORTS}
+            />
+          )}
+          {seriesNote && (
             <p className="note" role="status">
-              {t.search.seriesLoading}
+              {seriesSlow ? t.search.seriesSlow : t.search.seriesLoading}
+            </p>
+          )}
+          {seriesFailed && (
+            <p className="note" role="status">
+              {t.search.seriesFailed}
             </p>
           )}
         </div>

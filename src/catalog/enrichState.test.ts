@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from '../lib/model'
-import { ENRICH_FIX, needsEnrichment } from './enrichState'
+import { AUTHORS_FIX, ENRICH_FIX, needsEnrichment } from './enrichState'
 
 const book = (o: Partial<Book> = {}): Book => ({
   id: 'b',
@@ -29,6 +29,21 @@ describe('¿hay que completar el libro?', () => {
 
   it('no, si ya se completó después del último arreglo', () => {
     expect(needsEnrichment(book({ enrichedAt: ENRICH_FIX + 1 }))).toBe(false)
+  })
+
+  it('los completados antes de romanizar autores se repasan solo si tienen alguno en otro alfabeto', () => {
+    expect(AUTHORS_FIX).toBeLessThanOrEqual(Date.now())
+    const before = Math.max(ENRICH_FIX, AUTHORS_FIX - 1000)
+    expect(needsEnrichment(book({ enrichedAt: before, authors: ['Лев Толстой'] }))).toBe(true)
+    expect(needsEnrichment(book({ enrichedAt: before, authors: ['Leo Tolstoy'] }))).toBe(false)
+    expect(needsEnrichment(book({ enrichedAt: AUTHORS_FIX + 1, authors: ['Лев Толстой'] }))).toBe(false)
+    expect(needsEnrichment(book({ enrichedAt: before, authors: ['Лев Толстой'], workId: undefined, isbn: '9788423342518' }))).toBe(false)
+  })
+
+  it('un libro recién completado no vuelve a la cola (la fecha del arreglo no puede estar en el futuro)', () => {
+    // Con la fecha en el futuro, cada apertura de la app repasaba toda la biblioteca contra Wikidata.
+    expect(ENRICH_FIX).toBeLessThanOrEqual(Date.now())
+    expect(needsEnrichment(book({ enrichedAt: Date.now() }))).toBe(false)
   })
 
   it('los completados antes del arreglo se repasan, pero solo si tienen obra', () => {

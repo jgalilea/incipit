@@ -247,6 +247,36 @@ Sin clave responde 429 (cuota a cero), igual que el 20-12-2026. **Pendiente de m
   API pública. Descartadas por ahora.
 
 
+### Alternativas a Wikidata para las sagas (24-12-2026, pregunta del usuario)
+
+Tras el bloqueo de Wikimedia al Brave del usuario («tráfico SPARQL automático»):
+- **La API normal de Wikidata (MediaWiki), en vez de SPARQL:** probada. Una búsqueda `haswbstatement:P648=…|P648=…`
+  encuentra varias obras por su id de Open Library a la vez, `wbgetentities` trae saga y tomo, título en español y
+  artículo de la Wikipedia, y admite peticiones del navegador con `Api-User-Agent`. Pero devuelve todas las
+  propiedades de cada elemento (156 KB para 4 obras) y el país del autor pide tres viajes más (autor → lugar → país):
+  del orden de MB por cada 20 libros, frente a decenas de KB de una consulta SPARQL. Descartado mientras el volumen
+  de SPARQL sea tan bajo como ahora.
+- **Open Library (campo `series` de las ediciones):** medido con la biblioteca real (respuestas en caché). De 140
+  libros de saga según Goodreads, Open Library trae esa saga en 71 (51 %), otra cosa en 26 (colecciones de la
+  editorial, o el nombre en otro idioma) y nada en 43. Útil como apoyo, no como sustituto.
+  - **Como fuente principal** (pregunta del usuario: «usar Open Library siempre y Wikidata de respaldo»), tomando la
+    primera serie con número que no se repita en libros de otros autores: de los 140 libros de saga acierta 31, pone
+    otra saga o una colección en 48 y nada en 61; y de los 135 sin saga, se la inventa a 40. Con reglas más estrictas
+    (sin colecciones, tomo ≤ 20, la misma saga con otro número en otro libro del autor): 35 bien, 28 mal, 36 inventadas.
+    Descartado: el usuario eligió Wikidata primero y Open Library de respaldo.
+  - **Como respaldo** (lo que hace la app desde el 24-12-2026, `src/catalog/olSeries.ts`, medido con su código): solo
+    vale una saga con número de tomo (≤ 20), que no sea una colección y que repitan al menos dos ediciones de la obra.
+    De las 163 obras sin saga en Wikidata (42 con saga en Goodreads), pone 6 bien (2 con el nombre en inglés: «Empire
+    of the Vampire», «Earthsea Cycle») y 1 colección, «Ave fénix», que se añadió a la lista de colecciones. De las 20
+    con saga de Wikidata sin número, completa el número de 5, solo si Open Library nombra la misma saga en alguna de
+    sus etiquetas («Tales of the Otori» = «Leyendas de los Otori»); con otra saga (Cosmere frente a Mistborn), no.
+    Medido otra vez tras la tercera revisión (empates, comparación por igualdad, más colecciones): 6 bien, ninguna
+    inventada y 5 números completados.
+- **Goodreads:** la exportación ya trae la saga en el título (`seriesSource: goodreads`), pero solo al importar.
+- **BNE (campos 490/830 del MARC):** sin medir. Suele traer la colección de la editorial más que la saga.
+- **Google Books:** pendiente de clave (ver arriba). **ISFDB:** solo ciencia ficción y fantasía.
+- **País del autor:** sin alternativa razonable a Wikidata.
+
 ## 10. Auditoría de código, seguridad y rendimiento (23-12-2026)
 
 Revisión de todo `src/` (con un subagente de solo lectura) más mediciones propias. Sin XSS (el Markdown se convierte en
@@ -274,3 +304,83 @@ cero vulnerabilidades en las dependencias que llegan al navegador (4 moderadas e
 **Pruebas:** de 139 a 293 unitarias y de 33 a 38 de extremo a extremo (más una de rendimiento con 1.000 libros). La
 cobertura de la lógica pasa del 24 % al 100 % de líneas en emparejamiento, ediciones, enriquecimiento, Wikidata e
 importación; las pantallas se prueban de punta a punta con Playwright.
+
+## 11. Capacidad de la sincronización en el plan gratuito (23-12-2026)
+
+Pedido por el usuario tras probar la fase 3. **Sin sincronizar no hay límite:** la app son archivos estáticos (no
+cuentan en las peticiones del Worker) y los catálogos se consultan desde el navegador de cada uno. Los límites solo
+afectan a quien activa la sincronización.
+
+**Medido, no supuesto:**
+- Tamaño de los registros con la exportación real de Goodreads (310 libros y 199 lecturas), ya emparejados y completados
+  y con sus relojes por campo: **1,4 KB por libro** y **0,35 KB por lectura** (1,1 KB con 20 marcas de progreso). La
+  biblioteca entera ocupa ~490 KB.
+- Filas escritas en la D1 de producción con las pruebas del usuario: activar con 13 registros costó ~59 filas, es
+  decir, **~4 por registro nuevo** (la fila, sus dos índices y el contador de bytes de la cuenta) y ~3 por registro que
+  cambia.
+- CPU del Worker por petición (V8, sin contar la base de datos, que no es CPU): un cambio normal, **0,3 ms**; bajar 500
+  registros a otro dispositivo, 3 ms; subir 100 KB nuevos, 3–5 ms; fundir 70 libros que cambiaron en los dos lados, 6–8
+  ms. Con lotes de 200 KB, fundir llegaba a **15 ms** y se pasaba de los 10 ms del plan gratuito: desde ahora los lotes
+  son de 100 KB y, si el servidor falla con un lote, el cliente lo parte. (Después, 64 KB en el cliente y 96 KB y 150
+  registros como mucho en el servidor: ver «Límites de la plataforma» en sincronizacion.md.)
+
+**Cuotas del plan gratuito** (documentación de Cloudflare, 23-12-2026): 100.000 peticiones al día y 10 ms de CPU por
+petición en el Worker; en D1, 5 millones de filas leídas y 100.000 escritas al día, 500 MB por base de datos y 5 GB en
+total (10 bases). Al pasar un límite diario, D1 da error a todos hasta las 00:00 UTC.
+
+**Supuestos:** 0,65 lecturas por libro (como en la biblioteca real) y una lectura media de 0,5 KB; ~25 % más en D1 por
+índices y páginas. Un usuario activo hace ~40 peticiones al día (abrir la app, volver a ella, cada cambio, cada minuto
+mientras la usa y cada 5 minutos si solo está a la vista) y escribe ~15 filas (2–3 avances de progreso, a veces un libro nuevo o terminado, y la sesión renovada).
+
+| Biblioteca | Registros | Ocupa en D1 | Cuentas que caben (500 MB) | Activar cuesta | Altas al día (solo eso) |
+|---|---|---|---|---|---|
+| 50 libros | ~85 | ~0,1 MB | ~5.000 | ~350 filas | ~285 |
+| 300 libros (como la del usuario) | ~500 | ~0,65 MB | **~770** | ~2.000 filas | ~50 |
+| 1.000 libros | ~1.650 | ~2,1 MB | ~240 | ~6.600 filas | ~15 |
+| 3.000 libros | ~4.950 | ~6,5 MB | ~75 | ~20.000 filas | ~5 |
+
+Uso diario, que no depende tanto del tamaño:
+- **Peticiones:** 100.000 / 40 ≈ **2.500 usuarios activos al día** (1.000 si usan mucho la app).
+- **Filas escritas:** 100.000 / 15 ≈ **6.600 activos al día**.
+- **Filas leídas:** ~10 por sincronización más, de vez en cuando, contar la biblioteca entera (al abrir «Sincronizar» o
+  añadir un libro nuevo): ~9.000 activos al día con 300 libros, ~1.000 con 3.000. Lo que más lee es el QR a la vista:
+  consulta la cuenta cada 4 s y cada consulta cuenta todos los registros (con 300 libros, ~75.000 filas por QR abierto 10
+  minutos). Se puede abaratar con un contador en `users`, como el de bytes.
+- Importar Goodreads con la sincronización activa cuesta ~13 filas por libro (alta más las pasadas del emparejamiento y
+  del enriquecimiento): ~4.000 filas por una biblioteca de 300.
+
+**Conclusión:** en el plan gratuito, lo que limita es **el espacio** (una sola base de 500 MB): unas **770 cuentas con
+bibliotecas como la del usuario**, ~5.000 con bibliotecas pequeñas. El uso diario aguanta miles de usuarios activos antes
+de ser un problema. El riesgo real son las **avalanchas de altas** (unas 50 al día con 300 libros): si se pasara de las
+100.000 filas escritas, la sincronización fallaría para todos hasta medianoche UTC. Si algún día crece: un tope diario de
+altas, repartir las cuentas en varias bases (×10 en el plan gratuito) o el plan de pago (5 $/mes: 5 GB incluidos, unas
+7.700 cuentas de 300 libros, 0,75 $ por GB más; 10.000 cuentas así costarían ~6 $/mes).
+
+Límite por cuenta: 20.000 registros y 20 MB, es decir, unos **12.000 libros** como mucho.
+
+**Repartir las cuentas en varias bases (23-12-2026, pregunta del usuario).** Viable y bastante robusto, porque los datos
+de cada cuenta no se cruzan con los de otra: cada cuenta vive entera en una base y las bases no dependen entre sí. Lo
+delicado es saber a qué base ir. Hay que llevar la base dentro de los identificadores (la sesión, el id de usuario que
+devuelven las passkeys, el código de vinculación) y, para entrar con la clave, que no lleva nada, buscarla en las 10
+bases a la vez (10 lecturas indexadas) o en una tabla índice pequeña. Son unas 200 líneas, sus pruebas y 10 bases que
+crear. **Pero solo multiplica el espacio** (×10, hasta los 5 GB por cuenta de Cloudflare): las filas leídas y escritas
+al día son por cuenta de Cloudflare, no por base, así que el riesgo de las avalanchas de altas sigue igual. **No merece la
+pena todavía:** con 0,65 MB por biblioteca de 300 libros, hacen falta ~400 cuentas así para llegar a la mitad de la base.
+Conviene vigilar el tamaño de la base y decidir al llegar a ~250 MB entre esto y el plan de pago (5 $/mes, 10 GB por base
+y límites diarios mucho mayores), que es más sencillo.
+
+**Cómo sobreviven otras apps de lecturas** (búsqueda del 23-12-2026; lo que no es de fuente oficial, marcado):
+- **The StoryGraph:** gratis con una suscripción opcional, *Plus* (4,99 $/mes o 49,99 $/año en la App Store de EE. UU.):
+  estadísticas avanzadas, más recomendaciones, votar el plan de trabajo y soporte prioritario. Su fundadora eligió
+  suscripciones y no anuncios para no depender de anunciantes, y en su boletín cuenta que muchos pagan sobre todo «para
+  apoyar». Que no tiene financiación externa lo dice un blog de terceros.
+- **Hardcover:** gratis, con una suscripción opcional de *Supporter* (4,99 $/mes o 49,99 $/año en EE. UU.; 5,99 €/59,99 €
+  en Europa). Que el equipo es pequeño y sin capital riesgo lo dice un blog de terceros.
+- **BookWyrm:** software libre y federado. Cada servidor lo mantiene su comunidad con donaciones (Patreon, Open
+  Collective); sin anuncios ni inversores.
+- De Literal y Oku no encontré información fiable.
+
+Tienen red social, recomendaciones y catálogo propio en sus servidores, y eso cuesta mucho más. Incipit guarda los datos
+en el dispositivo y el servidor solo sincroniza, así que el coste se queda cerca de cero mientras sea pequeña. Si
+creciera, las salidas habituales son una suscripción o un botón de apoyo voluntario. Es una decisión de producto, sin
+tomar.

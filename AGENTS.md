@@ -37,3 +37,6 @@ Lee **[`docs/v2/README.md`](docs/v2/README.md)**: estado actual, siguiente paso 
 - **Node no está en el `PATH` de `sh`:** usa `~/.nvm/versions/node/v24.16.0/bin/node` (y su `npm`).
 - Hay un Chromium de Playwright en `~/.cache/ms-playwright/`, que usan las pruebas de `herramientas/bocetos/` (ver [`herramientas/README.md`](herramientas/README.md)).
 - Open Library es lenta y a veces da errores 5xx: haz reintentos y no esperes a que la red quede inactiva en las pruebas.
+- Desde la fase 3 el Worker tiene código (`worker/`, la API en `/api/*`): la build deja la app y el Worker en
+  `.cloudflare/output/` (no en `dist/`). En local, la API usa D1 en `.cloudflare/state/` y el secreto de `.dev.vars`
+  (copia `.dev.vars.example`).

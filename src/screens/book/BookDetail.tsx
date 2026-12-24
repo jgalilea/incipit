@@ -98,7 +98,7 @@ export function BookDetail({ id }: { id: string }) {
             const seriesChanged = (f.series ?? '') !== (book.series ?? '') || (f.seriesIndex ?? '') !== (book.seriesIndex ?? '')
             const undo = await updateBook(book.id, seriesChanged ? { ...f, seriesSource: 'manual' } : f)
             setEditing(false)
-            toast({ message: 'Datos guardados', undo: () => restore({ book: undo.book, readings: undo.readings }) })
+            toast({ message: 'Datos guardados', undo: () => restore(undo) })
           }}
         >
           <div className="wide">

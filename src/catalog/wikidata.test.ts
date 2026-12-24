@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/db'
-import { authorCountries, findWikidata, pickSeries, seriesByTitle, seriesForWorks, seriesMembers, wikipediaSummary } from './wikidata'
+import { authorCountries, findWikidata, pickSeries, resetWikidataRoute, seriesByTitle, seriesForWorks, seriesMembers, wikidataByAuthors, wikidataForWorks, wikidataRejected, wikipediaSummary } from './wikidata'
+import { resetSlots, setLeaving } from './openLibrary'
 
 type Row = Record<string, { value: string } | undefined>
 const v = (value: string) => ({ value })
@@ -26,6 +27,8 @@ function serve(answer: (query: string) => Row[]) {
 beforeEach(async () => {
   await db.delete()
   await db.open()
+  resetWikidataRoute()
+  resetSlots()
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -101,7 +104,7 @@ describe('la obra en Wikidata', () => {
     expect(info).toEqual({
       item: 'Q2778373',
       titleEs: 'El imperio final',
-      series: { item: 'Q268100', name: 'Nacidos de la bruma', spanish: true, index: '1' },
+      series: { item: 'Q268100', name: 'Nacidos de la bruma', spanish: true, index: '1', labels: ['Nacidos de la bruma'] },
       countries: ['Estados Unidos'],
       wikipediaEs: 'El imperio final (novela)',
     })
@@ -111,6 +114,8 @@ describe('la obra en Wikidata', () => {
     expect(urls.every((u) => u.hostname === 'query.wikidata.org')).toBe(true)
     const init = vi.mocked(fetch).mock.calls[0]![1] as RequestInit
     expect((init.headers as Record<string, string>).Accept).toBe('application/sparql-results+json')
+    // Y presentándose con un contacto, como pide la política de Wikimedia.
+    expect((init.headers as Record<string, string>)['Api-User-Agent']).toBe('Incipit/2.0 (https://github.com/jgalilea/incipit)')
   })
 
   it('sin enlace directo, la busca entre las obras de sus autores por el título', async () => {
@@ -261,5 +266,216 @@ describe('tomos de una saga', () => {
       { workId: undefined, title: 'Secret History', spanish: false, index: undefined },
     ])
     expect(queries[0]).toContain('wd:Q268100')
+  })
+})
+
+describe('plan B: si Wikidata rechaza al navegador, a través del servidor de Incipit', () => {
+  /** Wikidata rechaza al navegador (como el 403 sin CORS: «Failed to fetch»); el servidor de Incipit responde. */
+  function blocked(server: (body: Record<string, unknown>) => Response = () => bindings([{ olid: v('OL1W'), s: q('Q2'), ses: v('Nacidos de la bruma'), n: v('1') }])) {
+    const direct: string[] = []
+    const viaServer: Record<string, unknown>[] = []
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (input === '/api/wikidata') {
+        const body = JSON.parse(String(init!.body)) as Record<string, unknown>
+        viaServer.push(body)
+        expect(init!.method).toBe('POST')
+        return server(body)
+      }
+      direct.push(input)
+      throw new TypeError('Failed to fetch')
+    })
+    return { direct, viaServer }
+  }
+
+  it('lo que pide el usuario: una vez directo y, al fallar, por el servidor (el tipo y los datos, no la consulta)', async () => {
+    const { direct, viaServer } = blocked()
+    const map = await seriesForWorks(['OL1W', 'OL2W'])
+    expect(map.get('OL1W')).toMatchObject({ name: 'Nacidos de la bruma', index: '1' })
+    expect(direct).toHaveLength(1)
+    expect(viaServer).toEqual([{ kind: 'seriesForWorks', works: ['OL1W', 'OL2W'] }])
+  })
+
+  it('se recuerda una hora: mientras, no se insiste con Wikidata desde el navegador', async () => {
+    const { direct, viaServer } = blocked()
+    await seriesForWorks(['OL1W'])
+    await seriesForWorks(['OL1W'])
+    await seriesForWorks(['OL1W'])
+    expect(direct).toHaveLength(1)
+    expect(viaServer).toHaveLength(3)
+  })
+
+  it('lo de fondo (completar la biblioteca) nunca va por el servidor', async () => {
+    const { viaServer } = blocked()
+    await expect(findWikidata('OL1W', [], ['Dune'], { background: true, retries: 0 })).rejects.toBeTruthy()
+    expect(viaServer).toHaveLength(0)
+  })
+
+  it('un 5xx de Wikidata no se pregunta otra vez por el servidor (la cargaría más) ni se recuerda como rechazo', async () => {
+    const direct: string[] = []
+    const viaServer: unknown[] = []
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (input === '/api/wikidata') {
+        viaServer.push(JSON.parse(String(init!.body)))
+        return bindings([])
+      }
+      direct.push(input)
+      return new Response('', { status: 503 })
+    })
+    await expect(seriesForWorks(['OL1W'])).rejects.toMatchObject({ status: 503 })
+    await expect(seriesForWorks(['OL1W'])).rejects.toMatchObject({ status: 503 })
+    expect(direct).toHaveLength(2)
+    expect(viaServer).toHaveLength(0)
+  })
+
+  it('lo de fondo: un rechazo se recuerda, y durante esa hora no vuelve a preguntar desde el navegador', async () => {
+    const { direct, viaServer } = blocked()
+    await expect(findWikidata('OL1W', [], ['Dune'], { background: true, retries: 0 })).rejects.toBeTruthy()
+    expect(direct).toHaveLength(1)
+    await expect(findWikidata('OL2W', [], ['Nada'], { background: true, retries: 0 })).rejects.toBeTruthy()
+    expect(direct).toHaveLength(1)
+    expect(viaServer).toHaveLength(0)
+    // Lo del usuario, por el servidor.
+    await seriesForWorks(['OL1W'])
+    expect(direct).toHaveLength(1)
+    expect(viaServer).toHaveLength(1)
+  })
+
+  it('lo de fondo, sin CORS: un solo intento, y el rechazo se recuerda al primero (antes, 4 en 3 minutos)', async () => {
+    const { direct, viaServer } = blocked()
+    // Sin `retries`: como lo llama la cola de verdad.
+    await expect(findWikidata('OL1W', [], ['Dune'], { background: true })).rejects.toBeTruthy()
+    expect(direct).toHaveLength(1)
+    expect(wikidataRejected()).toBe(true)
+    expect(viaServer).toHaveLength(0)
+  })
+
+  it('sin respuesta a tiempo es que va lenta, no un rechazo: ni por el servidor ni se recuerda', async () => {
+    const direct: string[] = []
+    const viaServer: unknown[] = []
+    vi.stubGlobal('fetch', async (input: string) => {
+      if (input === '/api/wikidata') return viaServer.push(input), bindings([])
+      direct.push(input)
+      throw new DOMException('The operation timed out.', 'TimeoutError')
+    })
+    await expect(seriesForWorks(['OL1W'])).rejects.toMatchObject({ status: 504 })
+    expect(viaServer).toHaveLength(0)
+    expect(wikidataRejected()).toBe(false)
+  })
+
+  it('si la página se va (recarga), lo que el navegador corta no es un rechazo: ni se recuerda ni va por el servidor', async () => {
+    const { direct, viaServer } = blocked()
+    setLeaving(true)
+    await expect(seriesForWorks(['OL1W'])).rejects.toMatchObject({ kind: 'aborted' })
+    await expect(findWikidata('OL1W', [], ['Dune'], { background: true })).rejects.toMatchObject({ kind: 'aborted' })
+    expect(direct).toHaveLength(2)
+    expect(viaServer).toHaveLength(0)
+    expect(wikidataRejected()).toBe(false)
+  })
+
+  it('si el servidor tampoco puede, error (Buscar lo dice)', async () => {
+    blocked(() => Response.json({ error: 'busy' }, { status: 503 }))
+    await expect(seriesForWorks(['OL1W'])).rejects.toMatchObject({ kind: 'server', status: 503 })
+  })
+
+  it('lo que se guarda en caché vale para las dos vías', async () => {
+    const { viaServer } = blocked(() => bindings([{ w: q('Q5') }]))
+    const first = await findWikidata('OL1W', [], ['Dune'])
+    expect(first).toBeTruthy()
+    const n = viaServer.length
+    await findWikidata('OL1W', [], ['Dune'])
+    expect(viaServer).toHaveLength(n)
+  })
+})
+
+describe('varias obras a la vez (completar la biblioteca de 20 en 20)', () => {
+  it('una sola consulta; cada fila a su obra; si una obra está en dos elementos, solo el primero', async () => {
+    const { fetch, queries } = serve(() => [
+      { olid: v('OL1W'), w: q('Q1'), es: v('El imperio final'), s: q('Q10'), ses: v('Nacidos de la bruma'), n: v('1'), a: q('Q100'), born: v('Estados Unidos') },
+      { olid: v('OL2W'), w: q('Q2'), es: v('Nada'), a: q('Q200'), born: v('España') },
+      { olid: v('OL2W'), w: q('Q99'), es: v('Otra cosa'), a: q('Q201'), born: v('Francia') },
+    ])
+    const map = await wikidataForWorks(['OL1W', 'OL2W', 'OL3W', 'OL1W', 'mal" } ?x {'])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(queries[0]).toContain('"OL1W" "OL2W" "OL3W"')
+    expect(queries[0]).not.toContain('?x {')
+    expect(map.get('OL1W')).toMatchObject({ item: 'Q1', titleEs: 'El imperio final', series: { name: 'Nacidos de la bruma', index: '1' }, countries: ['Estados Unidos'] })
+    expect(map.get('OL2W')).toMatchObject({ item: 'Q2', titleEs: 'Nada', countries: ['España'] })
+    expect(map.has('OL3W')).toBe(false)
+  })
+
+  it('como mucho 20 por consulta; sin ids válidos, no pregunta', async () => {
+    const { fetch, queries } = serve(() => [])
+    await wikidataForWorks(Array.from({ length: 30 }, (_, i) => `OL${i + 1}W`))
+    expect(queries[0]!.match(/"OL\d+W"/g)).toHaveLength(20)
+    await wikidataForWorks(['nada'])
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('sin enlace directo ya sabido: solo busca por autor y título (sin la consulta del enlace)', async () => {
+    const { queries } = serve((query) => (query.includes('wdt:P50 ?a') && query.includes('rdfs:label ?l') ? [{ w: q('Q7'), l: v('Dune') }] : []))
+    await findWikidata('OL1W', ['Q5'], ['Dune'], {}, true)
+    expect(queries.some((x) => x.includes('wdt:P648 "OL1W"'))).toBe(false)
+    expect(queries).toHaveLength(2)
+  })
+})
+
+describe('obras sin enlace, de varias a la vez (por autor y título)', () => {
+  it('autores de 5 en 5, cada obra con su autor y su título, y los datos de todas en una consulta', async () => {
+    const { queries } = serve((query) => {
+      if (query.includes('wdt:P50 ?a') && query.includes('rdfs:label ?l'))
+        return [
+          { a: q('Q1'), w: q('Q100'), l: v('Nada') },
+          // El mismo título de otro autor no vale para la obra de Q1.
+          { a: q('Q2'), w: q('Q200'), l: v('Nada') },
+          { a: q('Q2'), w: q('Q201'), l: v('Primera memoria') },
+        ]
+      if (query.includes('VALUES ?w { wd:'))
+        return [
+          { w: q('Q100'), es: v('Nada'), a: q('Q1'), born: v('España') },
+          { w: q('Q201'), es: v('Primera memoria'), a: q('Q2'), born: v('España') },
+        ]
+      return []
+    })
+    const authors = (n: number) => Array.from({ length: n }, (_, i) => `Q${i + 1}`)
+    const map = await wikidataByAuthors([
+      { workId: 'OL1W', authorQids: ['Q1'], titles: ['Nada'] },
+      { workId: 'OL2W', authorQids: ['Q2'], titles: ['Primera memoria'] },
+      { workId: 'OL3W', authorQids: authors(7), titles: ['No está'] },
+    ])
+    expect(map.get('OL1W')).toMatchObject({ item: 'Q100', titleEs: 'Nada' })
+    expect(map.get('OL2W')).toMatchObject({ item: 'Q201', titleEs: 'Primera memoria' })
+    expect(map.get('OL3W')).toBeNull()
+    // 7 autores distintos: dos consultas de obras (5 + 2) y una de datos para las dos encontradas.
+    expect(queries.filter((x) => x.includes('rdfs:label ?l'))).toHaveLength(2)
+    expect(queries.filter((x) => x.includes('VALUES ?w { wd:'))).toHaveLength(1)
+    expect(queries).toHaveLength(3)
+  })
+
+  it('si Wikidata corta la lista (LIMIT), se pide autor por autor; un autor que solo ya llega al tope no da «no está»', async () => {
+    const many = (a: string, n: number) => Array.from({ length: n }, (_, i) => ({ a: q(a), w: q(`Q${a.slice(1)}0${i}`), l: v(`Obra ${i}`) }))
+    const { queries } = serve((query) => {
+      const authors = [...query.matchAll(/wd:(Q\d+)/g)].map((m) => m[1]!)
+      if (!query.includes('rdfs:label ?l')) return [{ w: q('Q200'), es: v('Nada') }]
+      // Juntos pasan del tope: la respuesta llega cortada, sin las filas de Q2.
+      if (authors.length > 1) return many('Q1', 4000)
+      if (authors[0] === 'Q1') return many('Q1', 4000)
+      return [{ a: q('Q2'), w: q('Q200'), l: v('Nada') }]
+    })
+    const cache = new Map()
+    const map = await wikidataByAuthors(
+      [
+        { workId: 'OL1W', authorQids: ['Q1'], titles: ['No está en la lista cortada'] },
+        { workId: 'OL2W', authorQids: ['Q2'], titles: ['Nada'] },
+      ],
+      {},
+      cache,
+    )
+    // Q2, pedido solo, sí sale; la obra de Q1 (lista incompleta) no se da por «no está»: va por su cuenta.
+    expect(map.get('OL2W')).toMatchObject({ item: 'Q200' })
+    expect(map.has('OL1W')).toBe(false)
+    expect(queries.filter((x) => x.includes('rdfs:label ?l'))).toHaveLength(3)
+    // Lo traído queda para el resto de la pasada: la siguiente tanda no vuelve a pedir esos autores.
+    await wikidataByAuthors([{ workId: 'OL3W', authorQids: ['Q2'], titles: ['Otra'] }], {}, cache)
+    expect(queries.filter((x) => x.includes('rdfs:label ?l'))).toHaveLength(3)
   })
 })

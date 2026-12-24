@@ -72,7 +72,7 @@ describe('Wikidata', () => {
     expect(info).toEqual({
       item: 'Q2778373',
       titleEs: 'El imperio final',
-      series: { item: 'Q268100', name: 'Nacidos de la bruma', spanish: true, index: '1' },
+      series: { item: 'Q268100', name: 'Nacidos de la bruma', spanish: true, index: '1', labels: ['Nacidos de la bruma'] },
       countries: ['Estados Unidos'],
       wikipediaEs: 'El imperio final',
     })
@@ -84,7 +84,7 @@ describe('Wikidata', () => {
     const info = parseDetails([
       { w: v('http://www.wikidata.org/entity/Q43361'), s: v('http://www.wikidata.org/entity/Q8337'), smul: v('Harry Potter'), n: v('1') },
     ])
-    expect(info?.series).toEqual({ item: 'Q8337', name: 'Harry Potter', spanish: true, index: '1' })
+    expect(info?.series).toEqual({ item: 'Q8337', name: 'Harry Potter', spanish: true, index: '1', labels: ['Harry Potter'] })
   })
 })
 

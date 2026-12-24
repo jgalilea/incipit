@@ -1,0 +1,1789 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boceto G · Sincronizar dispositivos — Incipit 2.0</title>
+    <!-- Variables, fuente y base de la app de verdad: el boceto se ve como la app. -->
+    <link rel="stylesheet" href="../src/styles/tokens.css" />
+    <link rel="stylesheet" href="../src/styles/base.css" />
+    <link rel="stylesheet" href="comun/marco.css" />
+    <style>
+      body.boceto {
+        --pagina: #dcdcdc;
+        --pagina-tinta: #0b0b0b;
+      }
+
+      /* ----------------------------------------------------- página del boceto */
+      .bloque {
+        width: 100%;
+        max-width: 1380px;
+        margin: 0 auto;
+        padding: 12px 40px 0;
+      }
+
+      .bloque h2 {
+        margin: 24px 0 0;
+        font: 600 20px/1.2 system-ui, sans-serif;
+      }
+
+      .bloque p,
+      .bloque li {
+        margin: 6px 0 0;
+        max-width: 84ch;
+        opacity: 0.8;
+        font-size: 14px;
+      }
+
+      .bloque ul {
+        margin: 8px 0 0;
+        padding-left: 20px;
+      }
+
+      .controles {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        padding: 18px 24px 0;
+      }
+
+      .controles button,
+      .ajuste-dispositivo button {
+        padding: 5px 12px;
+        border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+        border-radius: 99px;
+        background: transparent;
+        color: inherit;
+        font: 500 12px system-ui, sans-serif;
+        cursor: pointer;
+      }
+
+      .controles button[aria-pressed='true'],
+      .ajuste-dispositivo button[aria-pressed='true'] {
+        background: #0b0b0b;
+        border-color: #0b0b0b;
+        color: #fff;
+      }
+
+      .ajuste-dispositivo {
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+        margin-top: 8px;
+      }
+
+      .telefonos figcaption {
+        max-width: 390px;
+      }
+
+      /* ------------------------------------------- la app dentro del teléfono */
+      /* El transform hace que lo «fixed» de la app (pestañas, avisos) quede dentro del teléfono. */
+      .pantalla {
+        transform: translateZ(0);
+        --fondo: var(--bg);
+        --tinta: var(--ink);
+        --safe-t: 44px;
+        --safe-b: 18px;
+        font: 400 16px/1.4 var(--sans);
+        letter-spacing: -0.01em;
+      }
+
+      /* La barra de estado tapa lo que pasa por debajo al desplazarse (como en el móvil). */
+      .pantalla .barra-estado {
+        background: var(--bg);
+      }
+
+      .pantalla[data-tema='claro'] {
+        color-scheme: light;
+      }
+
+      .pantalla[data-tema='oscuro'] {
+        color-scheme: dark;
+      }
+
+      /* Copia de las reglas de src/styles/components.css que usa esta pantalla
+       * (sin las de escritorio, que aquí saltarían por el ancho de la página). */
+      .screen {
+        padding: calc(18px + var(--safe-t)) 20px calc(var(--tabs-h) + 48px + var(--safe-b));
+        min-height: 100%;
+      }
+
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 40px;
+      }
+
+      .top h1 {
+        font: 800 30px/1 var(--sans);
+        letter-spacing: -0.045em;
+      }
+
+      /* Fecha y, debajo, la marca discreta de la sincronización (decidido: «siempre, discreto»). */
+      .top-date {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        margin-left: auto;
+        color: var(--ink-3);
+      }
+
+      .sync-mark {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ink-3);
+        font: 600 9.5px/1 var(--sans);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+
+      .sync-mark::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        background: var(--accent);
+      }
+
+      .sync-mark.busy::before {
+        animation: latido 0.9s ease-in-out infinite alternate;
+      }
+
+      .sync-mark.off::before {
+        background: var(--ink-3);
+      }
+
+      .sync-mark.bad {
+        color: var(--danger);
+      }
+
+      .sync-mark.bad::before {
+        background: var(--danger);
+      }
+
+      .icon-btn {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ink);
+      }
+
+      .subnav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        min-height: 40px;
+        color: var(--ink-2);
+      }
+
+      .link {
+        padding: 10px 0;
+        border: 0;
+        background: none;
+        color: var(--ink-2);
+        font: inherit;
+        letter-spacing: inherit;
+        text-transform: inherit;
+      }
+
+      .page-title {
+        margin: 18px 0 14px;
+        font: 800 44px/0.92 var(--sans);
+        letter-spacing: -0.055em;
+      }
+
+      .section {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin: 30px 0 14px;
+        padding-top: 8px;
+        border-top: 1px solid var(--rule);
+      }
+
+      .top + .section,
+      .page-title + .section,
+      .lead + .section,
+      .sync-status + .section {
+        margin-top: 18px;
+        border-top-width: 2px;
+      }
+
+      .section-n {
+        color: var(--ink-3);
+      }
+
+      .section em {
+        margin-left: auto;
+        font-style: normal;
+        color: var(--ink-3);
+        text-transform: none;
+        letter-spacing: 0;
+        font-weight: 500;
+      }
+
+      .lead {
+        font: 500 17px/1.35 var(--sans);
+        letter-spacing: -0.02em;
+      }
+
+      .note {
+        margin: 8px 0 0;
+        color: var(--ink-3);
+        font-size: 13.5px;
+        line-height: 1.4;
+      }
+
+      .error {
+        margin: 10px 0 0;
+        color: var(--danger);
+        font-size: 14px;
+      }
+
+      .btn,
+      .btn-small {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 16px;
+        border: 1.5px solid var(--rule);
+        border-radius: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 700 14px/1 var(--sans);
+        letter-spacing: -0.01em;
+        text-decoration: none;
+      }
+
+      .btn-small {
+        min-height: 36px;
+        padding: 0 12px;
+        font: 600 10.5px/1 var(--sans);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .btn-solid {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--bg);
+      }
+
+      .btn.wide {
+        width: 100%;
+      }
+
+      .danger {
+        border-color: var(--danger);
+        color: var(--danger);
+      }
+
+      .btn-solid.danger {
+        background: var(--danger);
+        color: var(--bg);
+      }
+
+      .link-accent {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 4px 0;
+        border: 0;
+        background: none;
+        color: var(--accent-text);
+        font: inherit;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 14px;
+      }
+
+      .setting-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 52px;
+        padding: 0;
+        border: 0;
+        border-bottom: 1px solid var(--rule-soft);
+        background: none;
+        color: var(--ink);
+        font: 600 15.5px/1.2 var(--sans);
+        letter-spacing: -0.02em;
+        text-align: left;
+        text-decoration: none;
+      }
+
+      .setting-row > b {
+        margin-left: auto;
+        color: var(--ink-3);
+        font-weight: 500;
+        font-size: 13px;
+        text-align: right;
+      }
+
+      .setting-row svg {
+        color: var(--ink-3);
+        flex: none;
+      }
+
+      .setting-row small {
+        display: block;
+        margin-top: 3px;
+        color: var(--ink-3);
+        font: 500 13px/1.2 var(--sans);
+        letter-spacing: 0;
+      }
+
+      .setting-row .btn-small {
+        margin-left: auto;
+      }
+
+      .setting-row > b + .btn-small {
+        margin-left: 0;
+      }
+
+      .tabbar {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 20;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        padding: 0 20px var(--safe-b);
+        background: var(--bg);
+        border-top: 2px solid var(--rule);
+      }
+
+      .tabbar a {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        height: var(--tabs-h);
+        padding-bottom: 6px;
+        color: var(--ink-3);
+        text-decoration: none;
+        cursor: pointer;
+      }
+
+      .tabbar a::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        background: var(--rule-soft);
+      }
+
+      .tabbar a[aria-current='page'] {
+        color: var(--ink);
+      }
+
+      .tabbar a[aria-current='page']::before {
+        background: var(--accent);
+      }
+
+      .toast-region {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: calc(var(--tabs-h) + var(--safe-b) + 12px);
+        z-index: 50;
+        display: flex;
+        justify-content: center;
+        padding: 0 12px;
+        pointer-events: none;
+      }
+
+      .toast {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 12px 14px;
+        background: var(--ink);
+        color: var(--bg);
+        font: 500 13.5px/1.3 var(--sans);
+        pointer-events: auto;
+        animation: toast-in 0.18s ease-out;
+      }
+
+      @keyframes toast-in {
+        from {
+          transform: translateY(8px);
+          opacity: 0;
+        }
+      }
+
+      .import-progress-bar {
+        position: relative;
+        display: block;
+        height: 8px;
+        margin: 14px 0;
+        background: var(--rule-soft);
+      }
+
+      .import-progress-bar i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: var(--accent);
+        transition: width 0.3s ease;
+      }
+
+      /* Leyendo ahora (simplificado) */
+      .now-row {
+        position: relative;
+        display: grid;
+        grid-template-columns: 58px 1fr auto;
+        gap: 14px;
+        align-items: start;
+        padding-bottom: 16px;
+      }
+
+      .now-row .portada {
+        display: block;
+        width: 58px;
+        aspect-ratio: 2 / 3;
+        object-fit: cover;
+        background: var(--cover-empty);
+      }
+
+      .now-text h3 {
+        font: 700 18px/1.08 var(--sans);
+        letter-spacing: -0.03em;
+      }
+
+      .now-text p {
+        margin-top: 4px;
+        color: var(--ink-2);
+        font-size: 14px;
+      }
+
+      .now-pct {
+        font: 700 30px/0.9 var(--sans);
+        letter-spacing: -0.05em;
+        text-align: right;
+        transition: color 0.4s;
+      }
+
+      .now-pct small {
+        font-size: 15px;
+        letter-spacing: 0;
+      }
+
+      .now-pct.flash {
+        color: var(--accent-text);
+      }
+
+      .now-bar {
+        position: absolute;
+        left: 72px;
+        right: 0;
+        bottom: 0;
+        height: 3px;
+        background: var(--rule-soft);
+      }
+
+      .now-bar i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: var(--accent);
+        transition: width 0.3s;
+      }
+
+      .progress-row {
+        display: grid;
+        grid-template-columns: 60px 1fr 60px;
+        gap: 8px;
+        align-items: center;
+        margin-top: 14px;
+      }
+
+      .progress-row button {
+        height: 44px;
+        border: 1.5px solid var(--rule);
+        border-radius: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 700 14px var(--sans);
+      }
+
+      .progress-row span {
+        text-align: center;
+        color: var(--ink-3);
+      }
+
+      .shelf-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        min-height: 48px;
+        border-bottom: 1px solid var(--rule-soft);
+        font: 600 16.5px/1 var(--sans);
+        letter-spacing: -0.02em;
+      }
+
+      .shelf-row b {
+        color: var(--ink-3);
+        font-weight: 500;
+        font-size: 14px;
+      }
+
+      /* ------------------------------------------------- piezas nuevas (fase 3) */
+      /* Estado de la sincronización: el cuadrado del acento, como en las pestañas. */
+      .sync-status {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        color: var(--ink-2);
+        font: 500 14.5px/1.3 var(--sans);
+      }
+
+      .sync-status::before {
+        content: '';
+        flex: none;
+        width: 8px;
+        height: 8px;
+        background: var(--accent);
+      }
+
+      .sync-status.busy::before {
+        animation: latido 0.9s ease-in-out infinite alternate;
+      }
+
+      .sync-status.off::before {
+        background: var(--ink-3);
+      }
+
+      .sync-status.bad::before {
+        background: var(--danger);
+      }
+
+      .sync-status button {
+        margin-left: auto;
+      }
+
+      @keyframes latido {
+        to {
+          opacity: 0.25;
+        }
+      }
+
+      /* La clave: grande, en cifras tabulares y en grupos. */
+      .key-box {
+        margin-top: 4px;
+        padding: 16px 14px;
+        border: 2px solid var(--rule);
+        font: 700 21px/1.45 var(--sans);
+        letter-spacing: 0.04em;
+        font-variant-numeric: tabular-nums;
+        word-spacing: 0.1em;
+        user-select: all;
+      }
+
+      .key-box.masked {
+        color: var(--ink-3);
+        letter-spacing: 0.1em;
+      }
+
+      /* QR de vinculación: siempre negro sobre blanco, para que se lea con cualquier tema. */
+      .qr-panel {
+        display: grid;
+        grid-template-columns: 148px 1fr;
+        gap: 16px;
+        align-items: start;
+        margin-top: 4px;
+      }
+
+      .qr {
+        display: block;
+        width: 148px;
+        height: 148px;
+        padding: 8px;
+        background: #fff;
+        outline: 2px solid var(--rule);
+      }
+
+      .qr-code {
+        font: 700 22px/1 var(--sans);
+        letter-spacing: 0.05em;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .qr-panel .note {
+        margin-top: 6px;
+      }
+
+      .qr-done {
+        color: var(--accent-text);
+        font: 600 15px/1.3 var(--sans);
+      }
+
+      .steps {
+        margin: 10px 0 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: paso;
+      }
+
+      .steps li {
+        display: flex;
+        gap: 10px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--rule-soft);
+        font: 500 14.5px/1.3 var(--sans);
+      }
+
+      .steps li::before {
+        counter-increment: paso;
+        content: counter(paso, decimal-leading-zero);
+        flex: none;
+        width: 22px;
+        color: var(--ink-3);
+        font: 600 10.5px/1.9 var(--sans);
+        letter-spacing: 0.04em;
+      }
+
+      .steps li.done::before {
+        content: '✓';
+        color: var(--accent-text);
+        font-size: 14px;
+        line-height: 1.3;
+      }
+
+      .steps li b {
+        margin-left: auto;
+        color: var(--ink-3);
+        font-weight: 500;
+        font-size: 13px;
+      }
+
+      .field-row {
+        display: flex;
+        gap: 8px;
+        margin-top: 4px;
+      }
+
+      .field-row input {
+        flex: 1;
+        min-width: 0;
+        height: 44px;
+        padding: 0 12px;
+        border: 1.5px solid var(--rule);
+        border-radius: 0;
+        background: var(--bg);
+        font: 600 16px var(--sans);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .field-row input::placeholder {
+        color: var(--ink-3);
+        letter-spacing: 0;
+        text-transform: none;
+        font-weight: 500;
+      }
+
+      /* Confirmación en el sitio (como en Buscar): sin ventanas emergentes. */
+      .confirm {
+        margin-top: 12px;
+        padding: 12px 0 0;
+        border-top: 2px solid var(--rule);
+      }
+
+      .confirm p {
+        font: 500 14.5px/1.35 var(--sans);
+      }
+
+      .confirm.danger-zone {
+        border-top-color: var(--danger);
+      }
+
+      .banner {
+        margin-top: 14px;
+        padding: 12px 14px;
+        background: var(--surface);
+        font: 500 14px/1.35 var(--sans);
+      }
+
+      .banner b {
+        display: block;
+        margin-bottom: 2px;
+        font-weight: 700;
+      }
+
+      .privacy h2 {
+        margin-top: 4px;
+      }
+
+      .privacy p,
+      .privacy li {
+        margin: 0 0 8px;
+        font-size: 14.5px;
+        line-height: 1.45;
+        color: var(--ink-2);
+      }
+
+      .privacy ul {
+        margin: 0 0 8px;
+        padding-left: 18px;
+      }
+
+      .privacy strong {
+        color: var(--ink);
+      }
+
+      /* Cámara (lector de QR dentro de la app) */
+      .camara {
+        position: absolute;
+        inset: 0;
+        z-index: 60;
+        display: flex;
+        flex-direction: column;
+        background: #050505;
+        color: #f2f2f2;
+      }
+
+      .camara-visor {
+        position: relative;
+        flex: 1;
+        display: grid;
+        place-items: center;
+        background:
+          radial-gradient(circle at 30% 30%, #2a2a2a, transparent 60%),
+          radial-gradient(circle at 70% 80%, #1c1c1c, transparent 55%),
+          #0d0d0d;
+      }
+
+      .camara-marco {
+        position: relative;
+        width: 230px;
+        height: 230px;
+        --c: var(--accent);
+        background:
+          linear-gradient(var(--c), var(--c)) top left / 34px 4px,
+          linear-gradient(var(--c), var(--c)) top left / 4px 34px,
+          linear-gradient(var(--c), var(--c)) top right / 34px 4px,
+          linear-gradient(var(--c), var(--c)) top right / 4px 34px,
+          linear-gradient(var(--c), var(--c)) bottom left / 34px 4px,
+          linear-gradient(var(--c), var(--c)) bottom left / 4px 34px,
+          linear-gradient(var(--c), var(--c)) bottom right / 34px 4px,
+          linear-gradient(var(--c), var(--c)) bottom right / 4px 34px;
+        background-repeat: no-repeat;
+      }
+
+      .camara-marco svg {
+        position: absolute;
+        inset: 30px;
+        width: 170px;
+        height: 170px;
+        padding: 6px;
+        background: #fff;
+        opacity: 0;
+        transform: rotate(-4deg) scale(0.92);
+        transition:
+          opacity 0.3s,
+          transform 0.5s;
+      }
+
+      .camara-marco.leyendo svg {
+        opacity: 0.85;
+        transform: rotate(-2deg) scale(1);
+      }
+
+      .camara-pie {
+        padding: 18px 20px calc(18px + var(--safe-b));
+        font: 500 15px/1.35 var(--sans);
+      }
+
+      .camara-pie .btn {
+        margin-top: 14px;
+        width: 100%;
+        background: transparent;
+        border-color: #f2f2f2;
+        color: #f2f2f2;
+      }
+
+      /* Hoja del sistema (passkeys): es del sistema operativo, no de la app. */
+      .hoja-fondo {
+        position: absolute;
+        inset: 0;
+        z-index: 70;
+        display: flex;
+        align-items: flex-end;
+        background: rgba(0, 0, 0, 0.35);
+      }
+
+      .hoja {
+        width: 100%;
+        padding: 18px 20px 34px;
+        border-radius: 14px 14px 0 0;
+        background: light-dark(#f2f2f7, #1c1c1e);
+        color: light-dark(#000, #fff);
+        font: 400 15px/1.35 -apple-system, system-ui, sans-serif;
+        letter-spacing: 0;
+        text-align: center;
+      }
+
+      .hoja h4 {
+        margin: 6px 0 4px;
+        font: 600 17px/1.25 -apple-system, system-ui, sans-serif;
+      }
+
+      .hoja .icono {
+        display: grid;
+        place-items: center;
+        width: 52px;
+        height: 52px;
+        margin: 0 auto;
+        border-radius: 12px;
+        background: #2347ff;
+        color: #fff;
+        font: 800 30px/1 var(--sans);
+      }
+
+      .hoja p {
+        margin: 6px 0 0;
+        color: light-dark(#3c3c43, #ebebf5);
+        opacity: 0.75;
+        font-size: 13.5px;
+      }
+
+      .hoja button {
+        display: block;
+        width: 100%;
+        margin-top: 10px;
+        padding: 14px;
+        border: 0;
+        border-radius: 12px;
+        background: #0a84ff;
+        color: #fff;
+        font: 600 16px -apple-system, system-ui, sans-serif;
+      }
+
+      .hoja button.sec {
+        background: transparent;
+        color: #0a84ff;
+        padding: 8px;
+      }
+    </style>
+  </head>
+  <body class="boceto">
+    <div id="cab"></div>
+
+    <section class="bloque">
+      <h2>1 · Dos dispositivos</h2>
+      <p>
+        Los dos teléfonos funcionan y comparten un servidor de mentira. Prueba el recorrido entero: en <b>tu móvil</b>, Ajustes →
+        «Sincronizar dispositivos» → «Activar la sincronización»; luego «Mostrar QR». En <b>tu tableta</b> (que tiene otros 12 libros), «Vincular
+        este dispositivo» → «Escanear QR». Después cambia el progreso de <i>Dune</i> en uno y toca el otro: lo recibe al volver a
+        él, como hará la app (al abrirla, al volver a ella, al recuperar la conexión y cada 5 minutos si está a la vista).
+      </p>
+      <p>
+        También: passkeys (la hoja gris imita la del sistema), ver y cambiar la clave, la lista de dispositivos, desvincular uno
+        desde el otro, «Sin conexión», borrar tus datos del servidor y la política de privacidad. En la Biblioteca, bajo la fecha, una marca discreta dice si está sincronizado.
+      </p>
+    </section>
+    <div class="controles" id="controles"></div>
+    <main class="telefonos" id="dispositivos"></main>
+
+    <section class="bloque">
+      <h2>2 · Lo que no se ve</h2>
+      <ul>
+        <li><b>Cuándo se sincroniza:</b> sola, en segundo plano, 2 s después de cada cambio y al abrir o volver a la app. Nunca hace esperar a la interfaz: los libros siempre se leen del dispositivo.</li>
+        <li><b>Cambios a la vez:</b> gana el último cambio de cada dato. Si en el móvil cambias la nota y en la tableta las notas del mismo libro, se quedan las dos cosas.</li>
+        <li><b>Juntar bibliotecas:</b> un dispositivo que ya tenía libros los sube y recibe los de la cuenta. Los libros de la misma obra se funden en uno con todas sus lecturas.</li>
+        <li><b>El QR</b> lleva un código de un solo uso que caduca a los 10 minutos: una foto de la pantalla no sirve para entrar después. La clave de 26 caracteres es la que vale para siempre.</li>
+        <li><b>Sin email ni contraseña.</b> El servidor guarda el hash de la clave, nunca la clave.</li>
+        <li><b>Vocabulario:</b> la interfaz no habla de «cuenta» (suena a usuario, email y contraseña): se activa la sincronización y se vinculan dispositivos. Por dentro sí hay una cuenta anónima.</li>
+        <li><b>Activar la sincronización</b> pasa por Cloudflare Turnstile (casi siempre invisible) para frenar a los robots.</li>
+      </ul>
+    </section>
+
+    <script src="comun/datos.js"></script>
+    <script>
+      const I = INCIPIT
+
+      /* =============================================== servidor de mentira */
+      const ALFABETO = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+      const azar = (n) => Array.from({ length: n }, () => ALFABETO[Math.floor(Math.random() * 32)]).join('')
+      const grupos = (s) => s.match(/.{1,4}/g).join('-')
+      const limpia = (s) => s.toUpperCase().replace(/[\s\-_.]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1')
+      const nuevaClave = () => grupos(azar(26))
+      const nuevoCodigo = () => grupos(azar(8))
+
+      // Cada cuenta: { viva, clave, dispositivos: Map(id → { nombre, visto }), passkeys: [], codigo, progreso: { v, t }, libros }
+      const cuentas = []
+      const cuentaConPasskey = () => cuentas.find((c) => c.viva && c.passkeys.length)
+
+      /* =============================================== los dos dispositivos */
+      const base = (id, nombre, disp, libros, progreso) => ({
+        id,
+        nombre,
+        disp,
+        pantalla: 'biblioteca',
+        sub: 'intro',
+        vinculado: false,
+        cuenta: null,
+        conoceClave: false,
+        clave: null,
+        sinConexion: false,
+        estado: 'reposo', // reposo | sincronizando | listo | sinConexion | desvinculado | sinCuenta
+        ultima: 0,
+        pendientes: 0,
+        progreso,
+        visto: 0,
+        libros,
+        aviso: null,
+        hoja: null,
+        qr: false,
+        verClave: false,
+        confirmar: null,
+        entrada: '',
+        error: '',
+        paso: 0,
+        flash: false,
+      })
+
+      const D = {
+        A: base('A', 'Tu móvil', 'iPhone · Safari', 221, 45),
+        B: base('B', 'Tu tableta', 'iPad · Safari', 12, null),
+      }
+      const otro = (d) => (d.id === 'A' ? D.B : D.A)
+      let tema = 'claro'
+
+      /* =============================================== utilidades */
+      const hace = (t) => {
+        if (!t) return ''
+        const s = Math.round((Date.now() - t) / 1000)
+        if (s < 10) return 'ahora'
+        if (s < 60) return `hace ${s} s`
+        const m = Math.round(s / 60)
+        return `hace ${m} min`
+      }
+      const n = (x) => x.toLocaleString('es-ES')
+      const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+      const chevron = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>'
+      const ajustesIcono = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>'
+      const seccion = (num, titulo, aparte) =>
+        `<h2 class="section caps"><span class="section-n num">${String(num).padStart(2, '0')}</span><span>${titulo}</span>${aparte !== undefined ? `<em class="num">${aparte}</em>` : ''}</h2>`
+
+      /** QR de mentira, pero con aspecto de QR (y siempre el mismo para el mismo código). */
+      function qrSvg(texto) {
+        const N = 25
+        let h = 2166136261
+        for (const c of texto) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+        const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296
+        const finder = (x, y, i, j) => {
+          const dx = i - x
+          const dy = j - y
+          if (dx < 0 || dy < 0 || dx > 6 || dy > 6) return null
+          const r = Math.max(Math.abs(dx - 3), Math.abs(dy - 3))
+          return r === 3 || r <= 1
+        }
+        let rects = ''
+        for (let j = 0; j < N; j++)
+          for (let i = 0; i < N; i++) {
+            let on = finder(0, 0, i, j) ?? finder(N - 7, 0, i, j) ?? finder(0, N - 7, i, j)
+            if (on === null) {
+              const cerca = (i < 8 && j < 8) || (i > N - 9 && j < 8) || (i < 8 && j > N - 9)
+              on = cerca ? false : i === 6 || j === 6 ? (i + j) % 2 === 0 : rnd() > 0.52
+            }
+            if (on) rects += `<rect x="${i}" y="${j}" width="1.02" height="1.02"/>`
+          }
+        return `<svg class="qr" viewBox="0 0 ${N} ${N}" role="img" aria-label="Código QR" shape-rendering="crispEdges"><g fill="#0b0b0b">${rects}</g></svg>`
+      }
+
+      /* =============================================== textos de estado */
+      function estadoTexto(d) {
+        if (d.estado === 'desvinculado') return ['Desvinculado desde otro dispositivo', 'bad']
+        if (d.estado === 'sinCuenta') return ['Sincronización borrada desde otro dispositivo', 'bad']
+        if (!d.vinculado) return ['Desactivada', 'off']
+        if (d.sinConexion)
+          return [d.pendientes ? `Sin conexión · ${d.pendientes} ${d.pendientes === 1 ? 'cambio' : 'cambios'} por subir` : 'Sin conexión', 'off']
+        if (d.estado === 'sincronizando') return ['Sincronizando…', 'busy']
+        return [`Sincronizado · ${hace(d.ultima)}`, '']
+      }
+
+      /* =============================================== pantallas */
+      /** La marca bajo la fecha: solo si la sincronización está activada (o se acaba de perder). */
+      function marca(d) {
+        let txt
+        let cls = ''
+        if (d.estado === 'desvinculado') (txt = 'Desvinculado'), (cls = 'bad')
+        else if (d.estado === 'sinCuenta') (txt = 'Sincronización borrada'), (cls = 'bad')
+        else if (!d.vinculado) return ''
+        else if (d.sinConexion) (txt = 'Sin conexión'), (cls = 'off')
+        else if (d.estado === 'sincronizando') (txt = 'Sincronizando'), (cls = 'busy')
+        else txt = 'Sincronizado'
+        return `<button type="button" class="sync-mark ${cls}" data-act="sync">${txt}</button>`
+      }
+
+      function pBiblioteca(d) {
+        const leyendo =
+          d.progreso === null
+            ? '<p class="note">No estás leyendo nada.</p>'
+            : `<div class="now-row">
+                ${I.portada('dune')}
+                <div class="now-text"><h3>Dune</h3><p>Frank Herbert</p></div>
+                <div class="now-pct num ${d.flash ? 'flash' : ''}">${d.progreso}<small>%</small></div>
+                <div class="now-bar"><i style="width:${d.progreso}%"></i></div>
+              </div>
+              <div class="progress-row">
+                <button type="button" data-act="menos">−5</button><span class="caps">Progreso</span><button type="button" data-act="mas">+5</button>
+              </div>`
+        const leidos = Math.round(d.libros * 0.6)
+        const pendientes = d.libros - leidos - (d.progreso === null ? 0 : 1)
+        return `<main class="screen">
+          <header class="top"><h1>Incipit</h1>
+            <span class="top-date caps num">23.12.2026${marca(d)}</span>
+            <button type="button" class="icon-btn" aria-label="Buscar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+            <button type="button" class="icon-btn" data-act="ajustes" aria-label="Ajustes">${ajustesIcono}</button>
+          </header>
+          ${seccion(1, 'Leyendo ahora', d.progreso === null ? 0 : 1)}
+          ${leyendo}
+          ${seccion(2, 'Estantes', n(d.libros))}
+          <div class="shelf-row"><span>Leído</span><b class="num">${n(leidos)}</b></div>
+          <div class="shelf-row"><span>Pendiente</span><b class="num">${n(pendientes)}</b></div>
+          <div class="shelf-row"><span>Abandonado</span><b class="num">0</b></div>
+        </main>`
+      }
+
+      /** Versión corta para la fila de Ajustes. */
+      function estadoCorto(d) {
+        if (d.estado === 'desvinculado') return 'Desvinculado'
+        if (d.estado === 'sinCuenta') return 'Borrada'
+        if (!d.vinculado) return 'Desactivada'
+        if (d.sinConexion) return d.pendientes ? 'Sin conexión · ' + d.pendientes : 'Sin conexión'
+        if (d.estado === 'sincronizando') return 'Sincronizando…'
+        return 'Activada · ' + hace(d.ultima)
+      }
+
+      function pAjustes(d) {
+        const txt = estadoCorto(d)
+        return `<main class="screen">
+          <nav class="subnav caps"><button type="button" class="link" data-act="biblioteca">← Biblioteca</button></nav>
+          <h1 class="page-title">Ajustes</h1>
+          ${seccion(1, 'Apariencia')}
+          <div class="setting-row"><span>Acento</span><b>Azul</b></div>
+          <div class="setting-row"><span>Tema</span><b>Auto</b></div>
+          ${seccion(2, 'Lectura')}
+          <div class="setting-row"><span>Progreso por defecto</span><b>%</b></div>
+          ${seccion(3, 'Datos')}
+          <button type="button" class="setting-row" data-act="sync"><span>Sincronizar dispositivos</span><b>${txt}</b>${chevron}</button>
+          <div class="setting-row"><span>Importar de Goodreads</span><b></b>${chevron}</div>
+          <div class="setting-row"><span>Exportar copia</span><b>JSON</b>${chevron}</div>
+          <p class="note">Sin cuenta, tus datos solo están en este dispositivo. Con la sincronización, también en el servidor de Incipit.</p>
+          ${seccion(4, 'Acerca de')}
+          <button type="button" class="setting-row" data-act="privacidad"><span>Privacidad</span><b></b>${chevron}</button>
+          <div class="setting-row"><span>Sugerencias y errores</span><b>GitHub</b>${chevron}</div>
+        </main>`
+      }
+
+      const volverAjustes = '<nav class="subnav caps"><button type="button" class="link" data-act="ajustes">← Ajustes</button></nav>'
+      const volverSync = '<nav class="subnav caps"><button type="button" class="link" data-act="intro">← Sincronizar</button></nav>'
+
+      function pSyncSinCuenta(d) {
+        const aviso =
+          d.estado === 'desvinculado'
+            ? '<div class="banner"><b>Este dispositivo se desvinculó desde otro.</b>Tus libros siguen aquí. Puedes volver a vincularlo.</div>'
+            : d.estado === 'sinCuenta'
+              ? '<div class="banner"><b>Los datos del servidor se borraron desde otro dispositivo.</b>Tus libros siguen aquí. Puedes volver a activar la sincronización.</div>'
+              : ''
+        return `<main class="screen">
+          ${volverAjustes}
+          <h1 class="page-title">Sincronizar</h1>
+          <p class="lead">Tu biblioteca en todos tus dispositivos: lo que cambias en uno aparece en los demás. Sin email ni contraseña.</p>
+          ${aviso}
+          ${seccion(1, 'Empezar')}
+          <button type="button" class="btn btn-solid wide" data-act="crear">Activar la sincronización</button>
+          <p class="note">Se sube la biblioteca de este dispositivo (${n(d.libros)} libros) y recibes tu clave para vincular los demás.</p>
+          ${seccion(2, 'Ya sincronizo otro dispositivo')}
+          <button type="button" class="btn wide" data-act="vincular">Vincular este dispositivo</button>
+          <p class="note">Con el QR del otro dispositivo, tu clave o una passkey. Si aquí ya tienes libros, se juntan con los demás.</p>
+          <p class="note">En iPhone, instala Incipit en la pantalla de inicio: Safari borra los datos de las webs que no usas en 7 días.</p>
+          <button type="button" class="link-accent caps" data-act="privacidad">Qué se guarda y dónde →</button>
+        </main>`
+      }
+
+      function pCreando(d) {
+        const subidos = Math.min(d.libros, Math.round((d.libros * Math.max(0, d.paso - 1)) / 3))
+        return `<main class="screen">
+          <h1 class="page-title">Sincronizar</h1>
+          ${seccion(1, 'Activando la sincronización')}
+          <ol class="steps">
+            <li class="${d.paso >= 1 ? 'done' : ''}">Comprobando que no eres un robot<b>Turnstile</b></li>
+            <li class="${d.paso >= 4 ? 'done' : ''}">Subiendo tu biblioteca<b class="num">${n(subidos)} / ${n(d.libros)}</b></li>
+          </ol>
+          <span class="import-progress-bar"><i style="width:${(subidos / d.libros) * 100}%"></i></span>
+          <p class="note">Puedes seguir usando la app mientras tanto.</p>
+        </main>`
+      }
+
+      function pClave(d) {
+        return `<main class="screen">
+          <h1 class="page-title">Tu clave</h1>
+          <p class="lead">Con ella vinculas tus otros dispositivos y recuperas tus libros si pierdes este.</p>
+          ${seccion(1, 'Guárdala')}
+          <div class="key-box">${d.clave}</div>
+          <div class="actions">
+            <button type="button" class="btn-small" data-act="copiar">Copiar</button>
+            <button type="button" class="btn-small" data-act="archivo">Guardar en un archivo</button>
+          </div>
+          <p class="note">En tu gestor de contraseñas o apuntada en papel. Solo la tienes tú: si la pierdes y no te queda ningún dispositivo vinculado, no hay forma de recuperarla.</p>
+          <div class="actions"><button type="button" class="btn btn-solid wide" data-act="guardada">Ya la he guardado</button></div>
+        </main>`
+      }
+
+      function pOfertaPasskey(d) {
+        return `<main class="screen">
+          <h1 class="page-title">Entra más rápido</h1>
+          <p class="lead">Añade una passkey y entra en tus otros dispositivos con Face ID, la huella o el PIN, sin escribir la clave.</p>
+          ${seccion(1, 'Passkey')}
+          <div class="actions">
+            <button type="button" class="btn btn-solid" data-act="passkey-crear">Añadir passkey</button>
+            <button type="button" class="btn" data-act="principal">Ahora no</button>
+          </div>
+          <p class="note">Tu gestor de contraseñas (iCloud, Google…) la guarda y la lleva a tus otros dispositivos. Puedes añadirla más tarde.</p>
+        </main>`
+      }
+
+      function pVincular(d) {
+        return `<main class="screen">
+          ${volverSync}
+          <h1 class="page-title">Vincular</h1>
+          ${seccion(1, 'Con el otro dispositivo')}
+          <button type="button" class="btn btn-solid wide" data-act="escanear">Escanear QR</button>
+          <p class="note">En el otro dispositivo: Ajustes → Sincronizar dispositivos → Mostrar QR.</p>
+          ${seccion(2, 'Con el código o la clave')}
+          <div class="field-row">
+            <input data-campo="entrada" value="${esc(d.entrada)}" placeholder="7K2M-Q9XF o tu clave" autocomplete="off" spellcheck="false" aria-label="Código o clave" />
+            <button type="button" class="btn" data-act="canjear">Vincular</button>
+          </div>
+          ${d.error ? `<p class="error">${d.error}</p>` : ''}
+          <p class="note">El código de 8 caracteres que sale bajo el QR, o tu clave de 26.</p>
+          ${seccion(3, 'Con passkey')}
+          <button type="button" class="btn wide" data-act="passkey-entrar">Entrar con passkey</button>
+          <p class="note">${d.libros ? `Los ${n(d.libros)} libros de este dispositivo se juntan con los de tus otros dispositivos; los repetidos se funden en uno.` : ''}</p>
+        </main>`
+      }
+
+      function pUniendo(d) {
+        return `<main class="screen">
+          <h1 class="page-title">Vincular</h1>
+          ${seccion(1, 'Vinculando')}
+          <ol class="steps">
+            <li class="done">Dispositivo vinculado</li>
+            <li class="${d.paso >= 2 ? 'done' : ''}">Juntando bibliotecas<b class="num">${n(d.cuentaAntes ?? 0)} + ${n(d.librosAntes ?? d.libros)}</b></li>
+          </ol>
+          <span class="import-progress-bar"><i style="width:${d.paso >= 2 ? 100 : 45}%"></i></span>
+        </main>`
+      }
+
+      function pPrincipal(d) {
+        const servidor = d.cuenta
+        const [txt, cls] = estadoTexto(d)
+        const disp = [...servidor.dispositivos.entries()]
+        const codigo = servidor.codigo
+        const qrVivo = d.qr && codigo && !codigo.usado
+        const restante = codigo ? Math.max(0, Math.ceil((codigo.expira - Date.now()) / 1000)) : 0
+        const mmss = `${Math.floor(restante / 60)}:${String(restante % 60).padStart(2, '0')}`
+        const cf = d.confirmar
+
+        let qr = `<button type="button" class="btn btn-solid wide" data-act="qr">Mostrar QR</button>
+          <p class="note">En el otro dispositivo: Ajustes → Sincronizar dispositivos → Vincular este dispositivo.</p>`
+        if (qrVivo)
+          qr = `<div class="qr-panel">${qrSvg(codigo.codigo)}<div>
+              <p class="caps muted">O escribe el código</p>
+              <p class="qr-code" style="margin-top:8px">${codigo.codigo}</p>
+              <p class="note num">Caduca en ${mmss}. Sirve una sola vez.</p>
+              <button type="button" class="link-accent caps" data-act="qr-cerrar">Cerrar</button>
+            </div></div>`
+        else if (d.qr && codigo?.usado)
+          qr = `<p class="qr-done">✓ ${esc(codigo.usadoPor)} vinculado.</p>
+            <button type="button" class="link-accent caps" data-act="qr">Vincular otro</button>`
+
+        const filasDisp = disp
+          .map(([id, x]) => {
+            const yo = id === d.id
+            const pregunta = cf?.tipo === 'quitarDisp' && cf.id === id
+            return `<div class="setting-row"><span>${esc(x.nombre)}<small>${yo ? 'Este dispositivo' : `Usado ${hace(x.visto) || 'hace un rato'}`}</small></span>
+                ${yo ? '' : `<button type="button" class="btn-small" data-act="quitar-disp" data-id="${id}">Desvincular</button>`}</div>
+              ${
+                pregunta
+                  ? `<div class="confirm"><p>¿Desvincular «${esc(x.nombre)}»? Deja de sincronizarse; sus libros se quedan en él.</p>
+                      <div class="actions"><button type="button" class="btn btn-solid" data-act="quitar-disp-si" data-id="${id}">Desvincular</button><button type="button" class="btn" data-act="no">Cancelar</button></div></div>`
+                  : ''
+              }`
+          })
+          .join('')
+
+        const filasPk = servidor.passkeys.length
+          ? servidor.passkeys
+              .map(
+                (p, i) =>
+                  `<div class="setting-row"><span>${esc(p.nombre)}<small>Añadida ${p.fecha}</small></span><button type="button" class="btn-small" data-act="quitar-pk" data-i="${i}">Quitar</button></div>`,
+              )
+              .join('')
+          : '<p class="note" style="margin-top:0">Ninguna todavía.</p>'
+
+        const clave = d.conoceClave
+          ? `<div class="key-box ${d.verClave ? '' : 'masked'}">${d.verClave ? d.clave : '••••-••••-••••-••••-••••-••••-••'}</div>
+             <div class="actions">
+               <button type="button" class="btn-small" data-act="ver-clave">${d.verClave ? 'Ocultar' : 'Ver'}</button>
+               <button type="button" class="btn-small" data-act="copiar">Copiar</button>
+             </div>
+             <p class="note">Con ella vinculas otro dispositivo y recuperas tus libros. Guárdala fuera de este.</p>`
+          : `<p class="note" style="margin-top:0">Este dispositivo no conoce la clave: entró con un código o con passkey. Puedes verla en el dispositivo donde la creaste o crear una nueva.</p>`
+
+        const nueva =
+          cf?.tipo === 'nuevaClave'
+            ? `<div class="confirm"><p>La clave actual dejará de valer. Los dispositivos vinculados siguen igual.</p>
+                <div class="actions"><button type="button" class="btn btn-solid" data-act="nueva-clave-si">Crear clave nueva</button><button type="button" class="btn" data-act="no">Cancelar</button></div></div>`
+            : `<button type="button" class="link-accent caps" data-act="nueva-clave">Crear una clave nueva</button>`
+
+        const desvincular =
+          cf?.tipo === 'desvincular'
+            ? `<div class="confirm"><p>Este dispositivo deja de sincronizarse. ¿Qué hacemos con sus libros?</p>
+                <div class="actions" style="flex-direction:column">
+                  <button type="button" class="btn btn-solid" data-act="desvincular-si">Desvincular y dejar los libros aquí</button>
+                  <button type="button" class="btn danger" data-act="desvincular-borrar">Desvincular y borrarlos de aquí</button>
+                  <button type="button" class="btn" data-act="no">Cancelar</button>
+                </div></div>`
+            : `<button type="button" class="btn wide" data-act="desvincular">Desvincular este dispositivo</button>`
+
+        const borrar =
+          cf?.tipo === 'borrar'
+            ? `<div class="confirm danger-zone"><p><strong>Se borran del servidor todos tus libros, lecturas y ajustes, y se desvinculan todos los dispositivos.</strong> Los libros de cada dispositivo se quedan en él. No se puede deshacer.</p>
+                <div class="actions"><button type="button" class="btn btn-solid danger" data-act="borrar-si">Borrar mis datos del servidor</button><button type="button" class="btn" data-act="no">Cancelar</button></div></div>`
+            : `<button type="button" class="btn wide danger" data-act="borrar">Borrar mis datos del servidor</button>`
+
+        return `<main class="screen">
+          ${volverAjustes}
+          <h1 class="page-title">Sincronizar</h1>
+          <p class="sync-status ${cls}">${txt}${d.sinConexion || d.estado === 'sincronizando' ? '' : '<button type="button" class="btn-small" data-act="ahora">Sincronizar ahora</button>'}</p>
+          ${seccion(1, 'Vincular otro dispositivo')}
+          ${qr}
+          ${seccion(2, 'Dispositivos', disp.length)}
+          ${filasDisp}
+          ${seccion(3, 'Passkeys', servidor.passkeys.length)}
+          ${filasPk}
+          <div class="actions"><button type="button" class="btn-small" data-act="passkey-crear">+ Añadir passkey</button></div>
+          <p class="note">Para entrar en otro dispositivo con Face ID, la huella o el PIN, sin escribir la clave.</p>
+          ${seccion(4, 'Clave')}
+          ${clave}
+          ${nueva}
+          ${seccion(5, 'Dejar de sincronizar')}
+          ${desvincular}
+          <div style="height:8px"></div>
+          ${borrar}
+          <button type="button" class="link-accent caps" data-act="privacidad">Política de privacidad →</button>
+        </main>`
+      }
+
+      function pPrivacidad(d) {
+        return `<main class="screen privacy">
+          <nav class="subnav caps"><button type="button" class="link" data-act="volver-priv">← Volver</button></nav>
+          <h1 class="page-title">Privacidad</h1>
+          <p class="lead">Incipit es un diario personal: sin anuncios, sin analítica y sin red social.</p>
+          ${seccion(1, 'Sin sincronizar')}
+          <p>Todo se queda en este dispositivo. Para buscar libros, la app pregunta a Open Library, Wikidata, Wikipedia y la Biblioteca Nacional solo por lo que buscas (título, autor o ISBN).</p>
+          ${seccion(2, 'Con la sincronización activada')}
+          <p><strong>Se guarda:</strong></p>
+          <ul>
+            <li>tus libros, lecturas, notas y ajustes;</li>
+            <li>el hash de tu clave (nunca la clave);</li>
+            <li>la parte pública de tus passkeys;</li>
+            <li>por cada dispositivo vinculado, su nombre («iPhone · Safari») y cuándo se usó por última vez.</li>
+          </ul>
+          <p><strong>No se guarda:</strong> email, nombre, teléfono ni tu dirección IP. Cloudflare la ve para frenar abusos (y Turnstile al crear la cuenta), pero Incipit no la guarda.</p>
+          ${seccion(3, 'Dónde')}
+          <p>En Cloudflare (base de datos D1, en Europa occidental). Cloudflare hace copias de seguridad automáticas que se borran solas a los 7 días.</p>
+          ${seccion(4, 'Tus datos son tuyos')}
+          <p>Puedes exportarlo todo cuando quieras (Ajustes → Exportar copia). <strong>Borrar tus datos del servidor</strong> (Ajustes → Sincronizar dispositivos) los borra al momento; de las copias automáticas desaparecen en 7 días.</p>
+          ${seccion(5, 'Contacto')}
+          <p>En GitHub (Ajustes → Sugerencias y errores).</p>
+          <p class="note">Actualizada el 23 de diciembre de 2026.</p>
+        </main>`
+      }
+
+      function pantalla(d) {
+        if (d.pantalla === 'biblioteca') return pBiblioteca(d)
+        if (d.pantalla === 'ajustes') return pAjustes(d)
+        if (d.pantalla === 'privacidad') return pPrivacidad(d)
+        // sync
+        if (d.vinculado && d.cuenta) {
+          if (d.sub === 'clave') return pClave(d)
+          if (d.sub === 'oferta') return pOfertaPasskey(d)
+          if (d.sub === 'uniendo') return pUniendo(d)
+          return pPrincipal(d)
+        }
+        if (d.sub === 'creando') return pCreando(d)
+        if (d.sub === 'vincular' || d.sub === 'escaneando') return pVincular(d)
+        return pSyncSinCuenta(d)
+      }
+
+      function extras(d) {
+        let html = ''
+        if (d.sub === 'escaneando') {
+          const c = otro(d).cuenta?.codigo
+          const leyendo = c && !c.usado && otro(d).qr
+          html += `<div class="camara">
+            <div class="camara-visor"><div class="camara-marco ${leyendo ? 'leyendo' : ''}">${leyendo ? qrSvg(c.codigo) : ''}</div></div>
+            <div class="camara-pie">${leyendo ? 'QR encontrado…' : 'Apunta al QR del otro dispositivo.<br><span style="opacity:.65">En el otro teléfono, toca «Mostrar QR».</span>'}
+              <button type="button" class="btn" data-act="escanear-no">Cancelar</button></div>
+          </div>`
+        }
+        if (d.hoja === 'crear')
+          html += `<div class="hoja-fondo"><div class="hoja">
+            <div class="icono">I</div>
+            <h4>¿Guardar una passkey para incipit.jgalilea.workers.dev?</h4>
+            <p>Se guardará en el llavero de iCloud y estará en tus dispositivos con la misma cuenta de Apple.</p>
+            <button type="button" data-act="hoja-crear-si">Continuar</button>
+            <button type="button" class="sec" data-act="hoja-no">Cancelar</button>
+          </div></div>`
+        if (d.hoja === 'entrar') {
+          const hay = cuentaConPasskey()
+          html += `<div class="hoja-fondo"><div class="hoja">
+            <div class="icono">I</div>
+            ${
+              hay
+                ? `<h4>¿Iniciar sesión en incipit.jgalilea.workers.dev?</h4><p>Biblioteca de Incipit · passkey guardada en iCloud</p>
+                   <button type="button" data-act="hoja-entrar-si">Continuar con Face ID</button>`
+                : `<h4>No hay passkeys para este sitio</h4><p>Añádela desde un dispositivo ya vinculado (Ajustes → Sincronizar dispositivos).</p>`
+            }
+            <button type="button" class="sec" data-act="hoja-no">Cancelar</button>
+          </div></div>`
+        }
+        if (d.aviso) html += `<div class="toast-region"><div class="toast" role="status">${d.aviso}</div></div>`
+        return html
+      }
+
+      function pinta(d) {
+        const el = document.querySelector(`.pantalla[data-dev="${d.id}"]`)
+        const scroll = el.querySelector('.contenido')?.scrollTop ?? 0
+        const enSync = !['biblioteca'].includes(d.pantalla)
+        el.dataset.tema = tema
+        el.innerHTML = `
+          <div class="barra-estado"><span>9:41</span><span class="iconos"><i></i><i></i></span></div>
+          <div class="contenido">${pantalla(d)}</div>
+          <nav class="tabbar caps"><a ${enSync ? '' : ''} aria-current="page" data-act="biblioteca">Biblioteca</a><a>Buscar</a><a>Resumen</a></nav>
+          ${extras(d)}
+          <div class="indicador-inicio"></div>`
+        const c = el.querySelector('.contenido')
+        if (c && el.dataset.pantalla === d.pantalla + d.sub) c.scrollTop = scroll
+        el.dataset.pantalla = d.pantalla + d.sub
+        const fig = el.closest('figure')
+        fig.querySelector('[data-sin-conexion]').setAttribute('aria-pressed', String(d.sinConexion))
+      }
+
+      const pintaTodo = () => Object.values(D).forEach(pinta)
+
+      /* =============================================== acciones */
+      const avisoTimer = {}
+      function aviso(d, texto) {
+        d.aviso = texto
+        clearTimeout(avisoTimer[d.id])
+        avisoTimer[d.id] = setTimeout(() => ((d.aviso = null), pinta(d)), 3400)
+      }
+
+      const hoyCorto = () => new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
+
+      /** El dispositivo pierde la cuenta (desvinculado desde otro, o cuenta borrada). */
+      function pierde(d, estado) {
+        d.vinculado = false
+        d.cuenta = null
+        d.conoceClave = false
+        d.qr = false
+        d.confirmar = null
+        d.estado = estado
+        if (d.pantalla === 'sync') d.sub = 'intro'
+      }
+
+      /** Sube los cambios de este dispositivo (el motor real espera 2 s tras cada cambio; aquí, casi nada). */
+      function sube(d) {
+        const cuenta = d.cuenta
+        if (!d.vinculado || !cuenta) return
+        if (d.sinConexion) {
+          d.pendientes++
+          return
+        }
+        if (!cuenta.viva) return pierde(d, 'sinCuenta')
+        if (!cuenta.dispositivos.has(d.id)) return pierde(d, 'desvinculado')
+        d.estado = 'sincronizando'
+        pinta(d)
+        setTimeout(() => {
+          if (d.cuenta !== cuenta) return
+          // Gana el cambio más reciente (en la app, campo a campo).
+          if (d.progreso !== null && (d.cambio ?? 0) > cuenta.progreso.t) cuenta.progreso = { v: d.progreso, t: d.cambio }
+          d.visto = Math.max(d.visto, cuenta.progreso.t)
+          d.pendientes = 0
+          d.estado = 'listo'
+          d.ultima = Date.now()
+          cuenta.dispositivos.get(d.id).visto = Date.now()
+          pinta(d)
+        }, 700)
+      }
+
+      /** Baja lo nuevo (al volver al dispositivo, como al volver a la app). */
+      function baja(d) {
+        const cuenta = d.cuenta
+        if (!d.vinculado || !cuenta || d.sinConexion || d.estado === 'sincronizando') return
+        if (!cuenta.viva) return pierde(d, 'sinCuenta'), pinta(d)
+        if (!cuenta.dispositivos.has(d.id)) return pierde(d, 'desvinculado'), pinta(d)
+        cuenta.dispositivos.get(d.id).visto = Date.now()
+        const nuevo = cuenta.progreso.t > d.visto || cuenta.libros !== d.libros
+        if (!nuevo) {
+          d.ultima = Date.now()
+          return
+        }
+        d.estado = 'sincronizando'
+        pinta(d)
+        setTimeout(() => {
+          if (d.cuenta !== cuenta) return
+          if (cuenta.progreso.t > (d.cambio ?? 0)) {
+            d.flash = d.progreso !== cuenta.progreso.v
+            d.progreso = cuenta.progreso.v
+          }
+          d.visto = Math.max(d.visto, cuenta.progreso.t)
+          d.libros = cuenta.libros
+          d.estado = 'listo'
+          d.ultima = Date.now()
+          pinta(d)
+          setTimeout(() => ((d.flash = false), pinta(d)), 1200)
+        }, 600)
+      }
+
+      function vincula(d, como, cuenta) {
+        cuenta.dispositivos.set(d.id, { nombre: d.disp, visto: Date.now() })
+        d.cuenta = cuenta
+        d.conoceClave = como === 'clave'
+        d.clave = d.conoceClave ? cuenta.clave : null
+        d.vinculado = true
+        d.estado = 'listo'
+        d.pantalla = 'sync'
+        d.sub = 'uniendo'
+        d.paso = 1
+        d.entrada = ''
+        d.error = ''
+        d.hoja = null
+        d.cuentaAntes = cuenta.libros
+        d.librosAntes = d.libros
+        pinta(d)
+        setTimeout(() => ((d.paso = 2), pinta(d)), 700)
+        setTimeout(() => {
+          // Los libros de la misma obra se funden: en el ejemplo, 4 de los de aquí ya estaban en la cuenta.
+          const repetidos = Math.min(4, d.libros)
+          cuenta.libros = d.cuentaAntes + d.librosAntes - repetidos
+          d.libros = cuenta.libros
+          if (d.progreso === null || cuenta.progreso.t >= (d.cambio ?? 0)) d.progreso = cuenta.progreso.v
+          d.visto = cuenta.progreso.t
+          d.ultima = Date.now()
+          d.sub = 'principal'
+          const extra = d.librosAntes ? ` y ${n(d.librosAntes)} de aquí (${repetidos} repetidos, fundidos en uno)` : ''
+          aviso(d, `Vinculado: ${n(d.cuentaAntes)} libros de la cuenta${extra}.`)
+          pinta(d)
+        }, 1600)
+      }
+
+      function crea(d) {
+        d.sub = 'creando'
+        d.paso = 0
+        const tic = () => {
+          d.paso++
+          pinta(d)
+          if (d.paso < 4) return setTimeout(tic, 550)
+          setTimeout(() => {
+            const cuenta = {
+              viva: true,
+              clave: nuevaClave(),
+              dispositivos: new Map([[d.id, { nombre: d.disp, visto: Date.now() }]]),
+              passkeys: [],
+              codigo: null,
+              progreso: { v: d.progreso ?? 0, t: Date.now() },
+              libros: d.libros,
+            }
+            cuentas.push(cuenta)
+            Object.assign(d, { cuenta, vinculado: true, conoceClave: true, clave: cuenta.clave, estado: 'listo' })
+            d.ultima = Date.now()
+            d.visto = cuenta.progreso.t
+            d.sub = 'clave'
+            pinta(d)
+          }, 400)
+        }
+        setTimeout(tic, 500)
+      }
+
+      function canjea(d) {
+        const v = limpia(d.entrada)
+        const vivas = cuentas.filter((c) => c.viva)
+        if (!v) return (d.error = 'Escribe el código o la clave.')
+        if (v.length === 8) {
+          const cuenta = vivas.find((c) => c.codigo && !c.codigo.usado && limpia(c.codigo.codigo) === v && c.codigo.expira > Date.now())
+          if (!cuenta) return (d.error = 'Ese código no vale o ha caducado. Pide uno nuevo en el otro dispositivo.')
+          cuenta.codigo.usado = true
+          cuenta.codigo.usadoPor = d.nombre
+          for (const x of Object.values(D)) if (x.cuenta === cuenta) pinta(x)
+          return vincula(d, 'codigo', cuenta)
+        }
+        if (v.length === 26) {
+          const cuenta = vivas.find((c) => limpia(c.clave) === v)
+          if (!cuenta) return (d.error = 'Esa clave no corresponde a ninguna cuenta.')
+          return vincula(d, 'clave', cuenta)
+        }
+        d.error = 'El código tiene 8 caracteres y la clave, 26.'
+      }
+
+      function accion(d, act, data) {
+        d.error = ''
+        const cuenta = d.cuenta
+        switch (act) {
+          case 'ajustes':
+            d.pantalla = 'ajustes'
+            break
+          case 'biblioteca':
+            d.pantalla = 'biblioteca'
+            break
+          case 'sync':
+            d.pantalla = 'sync'
+            if (!d.vinculado) d.sub = 'intro'
+            else if (!['clave', 'oferta', 'uniendo'].includes(d.sub)) d.sub = 'principal'
+            break
+          case 'intro':
+            d.sub = 'intro'
+            break
+          case 'privacidad':
+            d.antesPriv = d.pantalla
+            d.pantalla = 'privacidad'
+            break
+          case 'volver-priv':
+            d.pantalla = d.antesPriv || 'ajustes'
+            break
+          case 'menos':
+          case 'mas':
+            d.progreso = Math.max(0, Math.min(100, d.progreso + (act === 'mas' ? 5 : -5)))
+            d.cambio = Date.now()
+            sube(d)
+            break
+          case 'crear':
+            d.estado = 'reposo'
+            crea(d)
+            break
+          case 'copiar':
+            aviso(d, 'Clave copiada.')
+            break
+          case 'archivo':
+            aviso(d, 'Guardada en «clave-incipit.txt».')
+            break
+          case 'guardada':
+            d.sub = 'oferta'
+            break
+          case 'principal':
+            d.sub = 'principal'
+            break
+          case 'passkey-crear':
+            d.hoja = 'crear'
+            break
+          case 'hoja-crear-si':
+            cuenta.passkeys.push({ nombre: d.disp, fecha: hoyCorto() })
+            d.hoja = null
+            d.sub = 'principal'
+            aviso(d, 'Passkey añadida.')
+            break
+          case 'hoja-no':
+            d.hoja = null
+            break
+          case 'quitar-pk':
+            cuenta.passkeys.splice(Number(data.i), 1)
+            aviso(d, 'Passkey quitada. Bórrala también de tu gestor de contraseñas.')
+            break
+          case 'vincular':
+            d.sub = 'vincular'
+            break
+          case 'escanear':
+            d.sub = 'escaneando'
+            esperaQR(d)
+            break
+          case 'escanear-no':
+            d.sub = 'vincular'
+            break
+          case 'canjear':
+            canjea(d)
+            break
+          case 'passkey-entrar':
+            d.hoja = 'entrar'
+            break
+          case 'hoja-entrar-si':
+            return vincula(d, 'passkey', cuentaConPasskey())
+          case 'qr':
+            d.qr = true
+            cuenta.codigo = { codigo: nuevoCodigo(), expira: Date.now() + 10 * 60 * 1000, usado: false }
+            break
+          case 'qr-cerrar':
+            d.qr = false
+            break
+          case 'ver-clave':
+            d.verClave = !d.verClave
+            break
+          case 'nueva-clave':
+            d.confirmar = { tipo: 'nuevaClave' }
+            break
+          case 'nueva-clave-si':
+            cuenta.clave = nuevaClave()
+            Object.assign(d, { clave: cuenta.clave, conoceClave: true, verClave: true, confirmar: null })
+            // Los demás dispositivos que conocían la anterior la olvidan: ya no vale.
+            for (const x of Object.values(D)) if (x !== d && x.cuenta === cuenta) x.conoceClave = false
+            aviso(d, 'Clave nueva creada. Guárdala: la anterior ya no vale.')
+            break
+          case 'quitar-disp':
+            d.confirmar = { tipo: 'quitarDisp', id: data.id }
+            break
+          case 'quitar-disp-si':
+            cuenta.dispositivos.delete(data.id)
+            d.confirmar = null
+            aviso(d, `«${D[data.id].nombre}» desvinculado.`)
+            break
+          case 'desvincular':
+            d.confirmar = { tipo: 'desvincular' }
+            break
+          case 'desvincular-si':
+          case 'desvincular-borrar':
+            cuenta.dispositivos.delete(d.id)
+            pierde(d, 'reposo')
+            if (act === 'desvincular-borrar') {
+              d.libros = 0
+              d.progreso = null
+              aviso(d, 'Dispositivo desvinculado y vaciado.')
+            } else aviso(d, 'Dispositivo desvinculado. Tus libros siguen aquí.')
+            break
+          case 'borrar':
+            d.confirmar = { tipo: 'borrar' }
+            break
+          case 'borrar-si':
+            cuenta.viva = false
+            pierde(d, 'reposo')
+            aviso(d, 'Datos del servidor borrados. Tus libros siguen en este dispositivo.')
+            break
+          case 'no':
+            d.confirmar = null
+            break
+          case 'ahora':
+            sube(d)
+            setTimeout(() => baja(d), 750)
+            break
+        }
+        pinta(d)
+      }
+
+      /** El lector de QR mira cada poco si el otro teléfono enseña un QR. */
+      function esperaQR(d) {
+        const t = setInterval(() => {
+          if (d.sub !== 'escaneando') return clearInterval(t)
+          const o = otro(d)
+          const c = o.cuenta?.codigo
+          if (!c || c.usado || !o.qr || c.expira < Date.now()) return
+          clearInterval(t)
+          pinta(d)
+          setTimeout(() => {
+            if (d.sub !== 'escaneando') return
+            c.usado = true
+            c.usadoPor = d.nombre
+            pinta(o)
+            vincula(d, 'codigo', o.cuenta)
+          }, 1100)
+        }, 400)
+      }
+
+      /* =============================================== montaje */
+      document.getElementById('dispositivos').innerHTML = Object.values(D)
+        .map(
+          (d) => `<figure>
+            <div class="telefono" data-tel="${d.id}"><div class="pantalla" data-dev="${d.id}"></div></div>
+            <figcaption><b>${d.nombre}</b>${d.disp} · ${n(d.libros)} libros al empezar
+              <div class="ajuste-dispositivo"><button type="button" data-sin-conexion="${d.id}" aria-pressed="false">Sin conexión</button></div>
+            </figcaption>
+          </figure>`,
+        )
+        .join('')
+
+      const controles = document.getElementById('controles')
+      controles.innerHTML = ['claro', 'oscuro']
+        .map((t) => `<button type="button" data-tema="${t}" aria-pressed="${t === tema}">${t === 'claro' ? 'Claro' : 'Oscuro'}</button>`)
+        .join('')
+      controles.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-tema]')
+        if (!t) return
+        tema = t.dataset.tema
+        controles.querySelectorAll('[data-tema]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tema === tema)))
+        pintaTodo()
+      })
+
+      const zona = document.getElementById('dispositivos')
+      zona.addEventListener('click', (e) => {
+        const sc = e.target.closest('[data-sin-conexion]')
+        if (sc) {
+          const d = D[sc.dataset.sinConexion]
+          d.sinConexion = !d.sinConexion
+          if (!d.sinConexion && d.pendientes) sube(d)
+          else if (!d.sinConexion) baja(d)
+          return pinta(d)
+        }
+        const b = e.target.closest('[data-act]')
+        const tel = e.target.closest('[data-tel]')
+        if (b && tel) accion(D[tel.dataset.tel], b.dataset.act, b.dataset)
+      })
+      zona.addEventListener('input', (e) => {
+        const tel = e.target.closest('[data-tel]')
+        if (tel && e.target.dataset.campo) D[tel.dataset.tel][e.target.dataset.campo] = e.target.value
+      })
+      zona.addEventListener('keydown', (e) => {
+        const tel = e.target.closest('[data-tel]')
+        if (tel && e.key === 'Enter' && e.target.dataset.campo) accion(D[tel.dataset.tel], 'canjear', {})
+      })
+
+      // Volver a un dispositivo (tocarlo) es como volver a la app: baja lo nuevo.
+      // Después del clic, para no cambiar la pantalla debajo del dedo.
+      let pulsando = false
+      zona.addEventListener('pointerdown', () => (pulsando = true))
+      addEventListener('pointerup', (e) => {
+        pulsando = false
+        const tel = e.target.closest?.('[data-tel]')
+        if (tel) setTimeout(() => baja(D[tel.dataset.tel]), 0)
+      })
+
+      // El reloj del QR (cada segundo) y los «hace X» (cada 10 s) se actualizan solos.
+      let tic = 0
+      setInterval(() => {
+        tic++
+        if (pulsando) return
+        for (const d of Object.values(D)) {
+          if (d.pantalla !== 'sync' || !d.vinculado || d.confirmar || d.sub !== 'principal') continue
+          if (d.qr || tic % 10 === 0) pinta(d)
+        }
+      }, 1000)
+
+      document.getElementById('cab').outerHTML = I.cabecera(
+        'g-sincronizar.html',
+        'Boceto G · Fase 3',
+        'Sincronizar dispositivos',
+        'Cuenta sin email (una clave aleatoria), vincular con el QR, passkeys, dispositivos, desvincular y borrar la cuenta. Con los estilos de la app de verdad.',
+      )
+      pintaTodo()
+    </script>
+  </body>
+</html>

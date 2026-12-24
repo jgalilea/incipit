@@ -32,7 +32,9 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   que el historial muestre el cambio completo. La v1 queda archivada en la etiqueta `v1.0.0` y en la rama `v1`; GitHub
   Pages deja de actualizarse y sigue sirviendo la última v1. Para pasar los datos de la v1: exportar el JSON e importarlo
   (decidido el 21-12-2026).
-- **Despliegue:** Workers Builds conectado al repositorio. Cada push a `main` ejecuta `npm run build` y `npx cf deploy ./dist`.
+- **Despliegue:** Workers Builds conectado al repositorio. Cada push a `main` ejecuta `npm run build` y ~~`npx wrangler deploy`~~
+  **`npx cf deploy --prebuilt`** (cambiado el 24-12-2026, al unir la fase 3: el Worker tiene código y la build va a
+  `.cloudflare/output/`; Wrangler se configuraba solo como sitio estático).
 
 ## Diseño
 
@@ -124,6 +126,38 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   sin proxy. El despliegue sigue siendo solo de archivos. Se recuperaría con muchos usuarios o para esconder la clave de
   Google Books.
 
+## Cuentas y sincronización (fase 3)
+
+Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizacion.md](sincronizacion.md).
+
+- **Clave de la cuenta:** 26 caracteres sin letras que se confundan, en grupos de 4 («K7QF-2M9X-HB4T-…»). Es la cuenta y
+  la forma de recuperarla. El servidor solo guarda su hash.
+- **Vincular otro dispositivo:** con un **lector de QR dentro de la app** (en iPhone, los enlaces abren Safari y no la app
+  instalada), escribiendo el código o la clave, o con passkey. El QR lleva un código de un solo uso que caduca a los
+  10 minutos (detalle técnico: así una foto de la pantalla no da acceso para siempre).
+- **Si el dispositivo que se vincula ya tiene libros, se juntan** con los de la cuenta; los de la misma obra se funden
+  solos. No se pierde nada.
+- **Gana el último cambio de cada campo** (antes, «de cada registro»): si en el móvil cambias la nota y en el ordenador
+  las notas del mismo libro, se conservan los dos cambios.
+- **Boceto G** (`bocetos/g-sincronizar.html`), revisado por el usuario el 23-12-2026:
+  - **La interfaz no habla de «cuenta»** (pedido por el usuario: «crear cuenta» suena a usuario, email y contraseña). Se
+    dice «Activar la sincronización», «Ya sincronizo otro dispositivo», «Clave», «Dejar de sincronizar» y «Borrar mis
+    datos del servidor». Por dentro sigue habiendo una cuenta anónima.
+  - **Estado en la Biblioteca, siempre y discreto:** bajo la fecha, un cuadrado y una palabra («Sincronizado»,
+    «Sincronizando», «Sin conexión», «Desvinculado»). Solo si la sincronización está activada o se acaba de perder.
+  - **Desvincular este dispositivo** ofrece dos salidas: dejar los libros en él o borrarlos de él.
+  - Confirmaciones en el sitio (sin ventanas emergentes), como en Buscar.
+- **El enlace del QR (`/vincular#código`) pide confirmación** antes de vincular (23-12-2026, tras la revisión
+  independiente; pendiente de que el usuario lo vea): un enlace así lo puede mandar cualquiera y, sin preguntar, subía la
+  biblioteca a la cuenta de otro. El lector de QR de la app no pregunta.
+- **«Borrar los datos de este dispositivo»** (decidido con el usuario el 23-12-2026): en Ajustes → Tus datos, aparte de
+  la sincronización. Deja la app como recién instalada (libros, lecturas, notas, ajustes y cachés), con confirmación en el
+  sitio y un enlace para exportar antes. Si la sincronización está activa, antes desvincula el dispositivo: el servidor y
+  los otros dispositivos no cambian (necesita conexión para eso). No hay «borrar en todos los dispositivos»: para eso
+  están «Borrar mis datos del servidor» y este botón.
+- **Los datos sincronizados, en la Unión Europea** (decidido por el usuario el 23-12-2026): la base D1 `incipit` se creó
+  con jurisdicción UE. Lo dice la política de privacidad.
+
 ## Catálogo y ediciones
 
 - Fuentes: Open Library, Google Books (con nuestra clave), Wikipedia ES y Wikidata. Se cruzan por ISBN y se guardan en caché.
@@ -135,6 +169,39 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
   5. Con portada válida.
   6. Con ISBN-13 y número de páginas.
 - Si el usuario **fija una edición**, la app nunca la vuelve a cambiar.
+- **La app se presenta a Wikidata** con la cabecera `Api-User-Agent: Incipit/2.0 (https://github.com/jgalilea/incipit)`
+  (decidido con el usuario el 23-12-2026), como pide la política de Wikimedia (https://w.wiki/4wJS). Motivo: Wikimedia
+  bloqueó el Brave del ordenador del usuario (403, «Automated SPARQL traffic… is not permitted»), seguramente por el pico
+  de consultas del fallo de la fecha de corte; otro navegador del mismo equipo seguía funcionando. Identificarse no lo
+  levantó al momento. Si Wikidata no responde, Buscar lo dice, usa la saga de los libros guardados y no insiste. No se
+  escribió a Wikimedia (decisión del usuario).
+- **Plan B de Wikidata: a través del servidor si rechaza al navegador** (decidido con el usuario el 23-12-2026). Los
+  catálogos se siguen consultando desde el navegador de cada uno; solo si Wikidata lo rechaza (403/429, o sin respuesta
+  legible), lo que pide el usuario (Buscar, la ficha previa) va por `POST /api/wikidata` y se recuerda una hora (mientras,
+  no se insiste desde el navegador). Lo de fondo (completar la biblioteca) nunca va por el servidor: confirmado con el
+  usuario el 24-12-2026 («no queremos que bloqueen el servidor»); un navegador rechazado deja sus libros pendientes
+  hasta que Wikidata lo vuelva a aceptar, y el servidor ni acepta las consultas que solo hace lo de fondo. No cuentan
+  como rechazo un tiempo agotado (Wikidata va lenta) ni lo que el navegador corta al recargar la página. El servidor no es un
+  intermediario abierto: recibe el tipo de consulta y sus datos y la arma con las mismas funciones que la app
+  (`src/catalog/sparql.ts`), con 60 consultas por minuto y por IP, se presenta con el contacto de la app en el
+  User-Agent y no guarda ni registra lo consultado (lo dice la página de privacidad). Además, 600 consultas por minuto
+  entre todos y caché de un día en Cloudflare para las repetidas (segunda revisión independiente, 24-12-2026).
+- **Wikidata, lo menos posible** (pedido por el usuario el 24-12-2026: «trata de limitar esto al máximo; si es necesario,
+  pon un mensaje en la app mientras se usa Wikidata y va lenta»):
+  - Completar la biblioteca pregunta de 20 en 20 libros: una consulta para los que Wikidata enlaza con Open Library y,
+    para los demás, una con las obras de sus autores y otra con los datos de las encontradas por título (desde el
+    24-12-2026; antes, dos por libro). Un libro detrás de otro, como mucho una consulta de fondo cada 3 s, y si Wikidata
+    no responde o rechaza al navegador la pasada se para (y no vuelve a preguntar desde el navegador durante esa hora).
+    Un libro que no se pudo completar se reintenta como mucho una vez al día. Una biblioteca de 300 libros: unas 45
+    consultas en unos 3 minutos (antes del 24-12-2026, unas 650, varias por segundo).
+  - Vincular otro dispositivo no le pide nada a Wikidata: los libros llegan completados (prueba de extremo a extremo).
+  - Buscar pide las sagas 0,8 s después de los resultados, y no las pide si se sigue escribiendo.
+  - Avisos: en la Biblioteca, «Completando N libros con Wikidata… Va despacio a propósito» (desde 5 libros); en Buscar,
+    «Buscando las sagas en Wikidata, que va lenta…» si tardan más de 3 s.
+- **Nombres de autor en alfabeto latino, sin traducirlos** (decidido con el usuario el 23-12-2026: «quiero romanizar los
+  nombres pero no traducirlos al español; Leo Tolstoy se quedaría así»). Open Library da a muchos autores en su alfabeto
+  («Лев Толстой», «村上春樹»): se cambian por su nombre de Wikidata multilingüe o en inglés («Leo Tolstoy», «Haruki
+  Murakami») o, si no lo tiene, por el nombre personal de su ficha. Los que ya están en alfabeto latino no se tocan.
 - Si una sinopsis solo existe en inglés, se muestra en inglés con un botón «Traducir»: el traductor del navegador si lo hay y, si no, Workers AI con caché.
 
 ## Importación desde Goodreads
@@ -231,5 +298,21 @@ Detalles de implementación que no cambian ninguna decisión anterior. Se pueden
   - **BNE:** título y páginas de las ediciones de España. El título solo se acepta si la mayoría de sus palabras están en
     algún título conocido del libro (a veces el ISBN apunta a otro libro).
   - La saga escrita a mano no la cambia nadie. Si una fuente falla por la red, se reintenta en otra pasada.
+  - **Open Library, respaldo de la saga** (decidido con el usuario el 24-12-2026, tras proponer él «Open Library siempre y
+    Wikidata de respaldo»; medido en analisis.md §9). Open Library ya es la fuente de título, autores, ediciones,
+    portadas, año, ISBN y editorial; Wikidata solo completa. En las sagas se queda **Wikidata primero**: el campo «series»
+    de Open Library mezcla sagas con colecciones de editorial y como fuente principal acertaba menos de lo que fallaba.
+    Si Wikidata ya respondió y no trae saga, vale la de las ediciones de Open Library que repitan al menos dos (con
+    número ≤ 20, sin colecciones), con `seriesSource: openlibrary`; si trae la saga sin número, el número de Open
+    Library si es la misma saga en alguna de sus etiquetas. La de Goodreads o la del usuario no se tocan, y una de Open
+    Library la sustituye después la de Wikidata aunque esté solo en inglés. Ninguna consulta nueva a Wikidata, y casi
+    nunca a Open Library: las ediciones suelen estar guardadas desde el emparejado (solo la primera página); si no
+    (copias importadas, libros sincronizados, caché de más de 30 días), se pide esa página. Solo para los libros que se completen desde ahora; los ya
+    completados no se repasan, ni siquiera con una pasada solo de Open Library (confirmado con el usuario el 24-12-2026:
+    «no hagas pasada a ninguna librería»).
+  - **Sinopsis: español primero** (confirmado con el usuario el 24-12-2026): el resumen de la Wikipedia en español si
+    existe; si no, la descripción de Open Library (casi siempre en inglés).
 - **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en
-  cada build en `dist/_headers`.
+  cada build en el `_headers` de los recursos estáticos (`.cloudflare/output/v1/workers/default/assets/_headers`). Desde
+  la fase 3 permite además Turnstile (`script-src` y `frame-src` de `challenges.cloudflare.com`) y la cámara de la propia
+  app (`Permissions-Policy: camera=(self)`) para el lector de QR.

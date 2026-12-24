@@ -5,6 +5,7 @@
  * ediciones en inglés). Las portadas son SVG generados (2:3).
  */
 import type { Page, Route } from '@playwright/test'
+import { buildSparql } from '../../src/catalog/sparql'
 
 interface Ed {
   key: string
@@ -16,6 +17,8 @@ interface Ed {
   covers?: number[]
   languages?: { key: string }[]
   physical_format?: string
+  /** Sagas o colecciones de la editorial, como las escribe Open Library. */
+  series?: string[]
 }
 
 interface W {
@@ -200,6 +203,37 @@ export const WORKS: W[] = [
       }),
     ],
   },
+  // Un autor en otro alfabeto, como lo da Open Library (en la búsqueda y en su ficha): «Лев Толстой».
+  {
+    id: 'OL12W',
+    title: 'Guerra y paz',
+    author: { key: '/authors/OL12A', name: 'Лев Толстой' },
+    year: 1869,
+    description: 'Rusia, 1805.',
+    editions: [
+      ed(121, {
+        title: 'Guerra y paz',
+        publishers: ['Alba'],
+        publish_date: '2021',
+        isbn_13: ['9788490657000'],
+        number_of_pages: 1800,
+        covers: [12001],
+      }),
+    ],
+  },
+  // Una saga que Wikidata no tiene: solo la traen las ediciones de Open Library (en inglés, y con una colección).
+  {
+    id: 'OL13W',
+    title: 'A Wizard of Earthsea',
+    author: { key: '/authors/OL13A', name: 'Ursula K. Le Guin' },
+    year: 1968,
+    description: 'Gavilán, aprendiz de mago en Terramar.',
+    editions: [
+      ed(131, { title: 'Un mago de Terramar', publishers: ['Minotauro'], publish_date: '2018', isbn_13: ['9788445005750'], covers: [13001], series: ['Minotauro ; 12'] }),
+      ed(132, { title: 'A Wizard of Earthsea', publishers: ['Clarion'], publish_date: '2012', isbn_13: ['9780547722023'], series: ['The Earthsea Cycle, #1'] }),
+      ed(133, { title: 'A Wizard of Earthsea', publishers: ['Puffin'], publish_date: '1971', isbn_13: ['9780140304770'], series: ['Earthsea Cycle #1'] }),
+    ],
+  },
   // Una saga con la misma obra repetida en Open Library (como «Juramentada»): la 2.ª no tiene enlace en Wikidata.
   ...(
     [
@@ -278,6 +312,20 @@ export const WIKIDATA: Record<
   },
 }
 
+/** Ids de Wikidata de algunos autores (en su ficha de Open Library, como `remote_ids.wikidata`). */
+export const AUTHOR_QIDS: Record<string, string> = { '/authors/OL6A': 'Q6000' }
+
+/** Obras de un autor sin enlace directo en Wikidata (se encuentran por autor y título) y sus datos. */
+export const BY_AUTHOR: Record<string, { label: string; details: (typeof WIKIDATA)[string] }[]> = {
+  Q6000: [
+    { label: 'Palabras radiantes', details: { item: 'Q9', series: { name: 'El archivo de las tormentas', es: true, n: '2', item: 'Q900' }, country: 'Estados Unidos' } },
+    { label: 'El ritmo de la guerra', details: { item: 'Q10', series: { name: 'El archivo de las tormentas', es: true, n: '4', item: 'Q900' }, country: 'Estados Unidos' } },
+  ],
+}
+
+/** Nombres de autores en Wikidata, por su id de Open Library (romanizados: multilingüe o inglés). */
+const AUTHOR_NAMES: Record<string, string> = { OL12A: 'Leo Tolstoy' }
+
 /** BNE simulada, por ISBN: corrige páginas (y el título, si hiciera falta). */
 export const BNE: Record<string, { title: string; pages: number; publisher: string; year: number }> = {
   '9788408163435': { title: 'La sombra del viento', pages: 569, publisher: 'Planeta', year: 2016 },
@@ -310,78 +358,122 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
   await page.route('https://query.wikidata.org/**', (route) => {
     const q = new URL(route.request().url()).searchParams.get('query') ?? ''
     log.urls.push(`wikidata ${q.slice(0, 80)}`)
-    const ent = (id: string) => ({ value: `http://www.wikidata.org/entity/${id}` })
-    // Todos los tomos de una saga.
-    const members = q.match(/ps:P179 wd:(Q\d+)/)
-    if (members && q.includes('?olid')) {
-      const tomos =
-        members[1] === 'Q900'
-          ? [
-              ['OL6W', 'El camino de los reyes', '1'],
-              ['OL9W', 'Palabras radiantes', '2'],
-              ['OL7W', 'Juramentada', '3'],
-              ['OL10W', 'El ritmo de la guerra', '4'],
-              ['OL11W', 'Palabras radiantes', '2'],
-            ]
-          : []
-      return json(route, {
-        results: {
-          bindings: tomos.map(([olid, t, n]) => ({ w: ent(`Q${olid}`), olid: { value: olid }, n: { value: n }, les: { value: t } })),
-        },
+    return json(route, wikidataAnswer(q))
+  })
+  // El plan B (Wikidata a través del servidor de Incipit): la misma respuesta, con la consulta que armaría el servidor.
+  await page.route('**/api/wikidata', (route) => {
+    const q = buildSparql(route.request().postDataJSON())
+    log.urls.push(`servidor wikidata ${(q ?? '').slice(0, 80)}`)
+    return q ? json(route, wikidataAnswer(q.replace(/\s+/g, ' '))) : json(route, { error: 'badRequest' }, 400)
+  })
+  await mockRest(page, log)
+  return log
+}
+
+/** La fila de detalles de una obra (saga, título, Wikipedia, país del autor). */
+function detailsRow(d: (typeof WIKIDATA)[string]): Record<string, { value: string }> {
+  const ent = (id: string) => ({ value: `http://www.wikidata.org/entity/${id}` })
+  const row: Record<string, { value: string }> = { w: ent(d.item), a: ent(`A${d.item}`), born: { value: d.country } }
+  if (d.es) row.es = { value: d.es }
+  if (d.wiki) row.wiki = { value: `https://es.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g, '_'))}` }
+  if (d.series)
+    Object.assign(row, {
+      s: ent(d.series.item ?? `S${d.item}`),
+      [d.series.es ? 'ses' : 'sen']: { value: d.series.name },
+      ...(d.series.n ? { n: { value: d.series.n } } : {}),
+    })
+  return row
+}
+
+/** Lo que respondería Wikidata a una consulta (con los datos de arriba). */
+function wikidataAnswer(q: string): { results: { bindings: unknown[] } } {
+  const ent = (id: string) => ({ value: `http://www.wikidata.org/entity/${id}` })
+  // Todos los tomos de una saga.
+  const members = q.match(/ps:P179 wd:(Q\d+)/)
+  if (members && q.includes('?olid')) {
+    const tomos =
+      members[1] === 'Q900'
+        ? [
+            ['OL6W', 'El camino de los reyes', '1'],
+            ['OL9W', 'Palabras radiantes', '2'],
+            ['OL7W', 'Juramentada', '3'],
+            ['OL10W', 'El ritmo de la guerra', '4'],
+            ['OL11W', 'Palabras radiantes', '2'],
+          ]
+        : []
+    return {
+      results: {
+        bindings: tomos.map(([olid, t, n]) => ({ w: ent(`Q${olid}`), olid: { value: olid }, n: { value: n }, les: { value: t } })),
+      },
+    }
+  }
+  // Segunda pasada de Buscar: por título y autor (para «Palabras radiantes», sin enlace directo).
+  const byTitle = q.match(/VALUES \(\?t \?au\) \{ (.+?) \} \?w/)
+  if (byTitle) {
+    const pairs = [...byTitle[1]!.matchAll(/\("([^"]+)"@(\w+) "([^"]+)"\)/g)].map((m) => ({ t: m[1]!, l: m[2]!, au: m[3]! }))
+    const bindings = pairs
+      .filter((p) => p.l === 'es' && TITLE_SERIES[`${p.t.toLowerCase()}|${p.au}`])
+      .map((p) => {
+        const sr = TITLE_SERIES[`${p.t.toLowerCase()}|${p.au}`]!
+        return { t: { value: p.t }, au: { value: p.au }, s: ent(sr.item), ses: { value: sr.name }, n: { value: sr.n } }
       })
-    }
-    // Segunda pasada de Buscar: por título y autor (para «Palabras radiantes», sin enlace directo).
-    const byTitle = q.match(/VALUES \(\?t \?au\) \{ (.+?) \} \?w/)
-    if (byTitle) {
-      const pairs = [...byTitle[1]!.matchAll(/\("([^"]+)"@(\w+) "([^"]+)"\)/g)].map((m) => ({ t: m[1]!, l: m[2]!, au: m[3]! }))
-      const bindings = pairs
-        .filter((p) => p.l === 'es' && TITLE_SERIES[`${p.t.toLowerCase()}|${p.au}`])
-        .map((p) => {
-          const sr = TITLE_SERIES[`${p.t.toLowerCase()}|${p.au}`]!
-          return { t: { value: p.t }, au: { value: p.au }, s: ent(sr.item), ses: { value: sr.name }, n: { value: sr.n } }
-        })
-      return json(route, { results: { bindings } })
-    }
-    // Saga de varios resultados de Buscar a la vez.
-    const many = q.match(/VALUES \?olid \{ ([^}]+) \}/)
-    if (many) {
-      const ids = [...many[1]!.matchAll(/"(OL\d+W)"/g)].map((m) => m[1]!)
-      const bindings = ids.flatMap((id) => {
-        const d = WIKIDATA[id]
-        if (!d?.series) return []
-        return [
-          {
-            olid: { value: id },
-            s: ent(d.series.item ?? `S${d.item}`),
-            [d.series.es ? 'ses' : 'sen']: { value: d.series.name },
-            ...(d.series.n ? { n: { value: d.series.n } } : {}),
-          },
-        ]
-      })
-      return json(route, { results: { bindings } })
-    }
-    const direct = q.match(/wdt:P648 "(OL\d+W)"/)
-    if (direct) {
-      const d = WIKIDATA[direct[1]!]
-      return json(route, { results: { bindings: d ? [{ w: ent(d.item) }] : [] } })
-    }
-    const values = q.match(/VALUES \?w \{ wd:(Q\d+) \}/)
-    if (values) {
-      const d = Object.values(WIKIDATA).find((x) => x.item === values[1])
-      if (!d) return json(route, { results: { bindings: [] } })
-      const row: Record<string, { value: string }> = { w: ent(d.item), a: ent(`A${d.item}`), born: { value: d.country } }
-      if (d.es) row.es = { value: d.es }
-      if (d.wiki) row.wiki = { value: `https://es.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g, '_'))}` }
-      if (d.series)
-        Object.assign(row, {
+    return { results: { bindings } }
+  }
+  // Nombres romanizados de autores, por su id de Open Library.
+  if (q.includes('?a wdt:P648 ?olid')) {
+    const ids = [...q.matchAll(/"(OL\d+A)"/g)].map((m) => m[1]!)
+    const bindings = ids.filter((id) => AUTHOR_NAMES[id]).map((id) => ({ olid: { value: id }, en: { value: AUTHOR_NAMES[id]! } }))
+    return { results: { bindings } }
+  }
+  // Lo de una obra para varias a la vez (la cola de completar, de 20 en 20).
+  if (q.includes('?w wdt:P648 ?olid .') && q.includes('schema:about')) {
+    const ids = [...q.matchAll(/"(OL\d+W)"/g)].map((m) => m[1]!)
+    return { results: { bindings: ids.filter((id) => WIKIDATA[id]).map((id) => ({ olid: { value: id }, ...detailsRow(WIKIDATA[id]!) })) } }
+  }
+  // Saga de varios resultados de Buscar a la vez.
+  const many = q.match(/VALUES \?olid \{ ([^}]+) \}/)
+  if (many) {
+    const ids = [...many[1]!.matchAll(/"(OL\d+W)"/g)].map((m) => m[1]!)
+    const bindings = ids.flatMap((id) => {
+      const d = WIKIDATA[id]
+      if (!d?.series) return []
+      return [
+        {
+          olid: { value: id },
           s: ent(d.series.item ?? `S${d.item}`),
           [d.series.es ? 'ses' : 'sen']: { value: d.series.name },
           ...(d.series.n ? { n: { value: d.series.n } } : {}),
-        })
-      return json(route, { results: { bindings: [row] } })
+        },
+      ]
+    })
+    return { results: { bindings } }
+  }
+  const direct = q.match(/wdt:P648 "(OL\d+W)"/)
+  if (direct) {
+    const d = WIKIDATA[direct[1]!]
+    return { results: { bindings: d ? [{ w: ent(d.item) }] : [] } }
+  }
+  // Los datos de uno o varios elementos.
+  const values = q.match(/VALUES \?w \{ ((?:wd:Q\d+ ?)+) \}/)
+  if (values) {
+    const items = [...values[1]!.matchAll(/wd:(Q\d+)/g)].map((m) => m[1]!)
+    const all = [...Object.values(WIKIDATA), ...Object.values(BY_AUTHOR).flat().map((x) => x.details)]
+    return { results: { bindings: items.flatMap((item) => all.filter((d) => d.item === item).slice(0, 1).map(detailsRow)) } }
+  }
+  // Las obras de unos autores, con sus títulos (para las que no tienen enlace directo).
+  const authors = q.match(/VALUES \?a \{ ((?:wd:Q\d+ ?)+) \} \?w wdt:P50 \?a/)
+  if (authors) {
+    const qids = [...authors[1]!.matchAll(/wd:(Q\d+)/g)].map((m) => m[1]!)
+    return {
+      results: {
+        bindings: qids.flatMap((a) => (BY_AUTHOR[a] ?? []).map((x) => ({ a: ent(a), w: ent(x.details.item), l: { value: x.label } }))),
+      },
     }
-    return json(route, { results: { bindings: [] } })
-  })
+  }
+  return { results: { bindings: [] } }
+}
+
+async function mockRest(page: Page, log: CatalogLog): Promise<void> {
   await page.route('https://es.wikipedia.org/api/rest_v1/page/summary/**', (route) => {
     const title = decodeURIComponent(route.request().url().split('/summary/')[1]!).replace(/_/g, ' ')
     const d = Object.values(WIKIDATA).find((x) => x.wiki === title)
@@ -472,7 +564,10 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
     m = p.match(/^\/authors\/(OL\d+A)\.json$/)
     if (m) {
       const w = WORKS.find((x) => x.author.key === `/authors/${m![1]}`)
-      return w ? json(route, { name: w.author.name, alternate_names: w.author.alternate_names ?? [] }) : json(route, {}, 404)
+      const qid = AUTHOR_QIDS[`/authors/${m[1]}`]
+      return w
+        ? json(route, { name: w.author.name, alternate_names: w.author.alternate_names ?? [], ...(qid ? { remote_ids: { wikidata: qid } } : {}) })
+        : json(route, {}, 404)
     }
     m = p.match(/^\/isbn\/(\d+)\.json$/)
     if (m) {
@@ -484,5 +579,4 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
     }
     return json(route, { error: 'notfound' }, 404)
   })
-  return log
 }

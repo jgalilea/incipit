@@ -3,22 +3,26 @@ import { db } from '../db/db'
 import type { Book } from '../lib/model'
 import { bneByIsbn } from './bne'
 import { enrichBook, enrichment, wikidataForWork } from './enrich'
-import { getAuthor, getWork } from './openLibrary'
-import { findWikidata, type WikidataInfo } from './wikidata'
+import { getAuthor, getEditions, getWork, type OLEdition } from './openLibrary'
+import { findWikidata, latinAuthorNames, type WikidataInfo } from './wikidata'
 
 // Ninguna fuente de verdad: Wikidata, la BNE y Open Library simuladas.
-vi.mock('./wikidata', () => ({ findWikidata: vi.fn() }))
+vi.mock('./wikidata', () => ({ findWikidata: vi.fn(), latinAuthorNames: vi.fn(async () => new Map()) }))
 vi.mock('./bne', async (importOriginal) => ({ ...(await importOriginal<typeof import('./bne')>()), bneByIsbn: vi.fn() }))
 vi.mock('./openLibrary', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./openLibrary')>()),
   getWork: vi.fn(),
   getAuthor: vi.fn(),
+  getEditions: vi.fn(),
 }))
 
 const wd = vi.mocked(findWikidata)
 const bne = vi.mocked(bneByIsbn)
 const work = vi.mocked(getWork)
 const author = vi.mocked(getAuthor)
+const editions = vi.mocked(getEditions)
+/** Ediciones de Open Library con su campo «series». */
+const eds = (...series: string[]): OLEdition[] => series.map((s, i) => ({ key: `/books/OL${i}M`, series: [s] }))
 
 const book = (o: Partial<Book> = {}): Book => ({
   id: 'b1',
@@ -54,6 +58,8 @@ beforeEach(async () => {
   bne.mockResolvedValue(null)
   work.mockResolvedValue({ key: '/works/OL1W', title: 'The Final Empire', authors: [{ author: { key: '/authors/OL1A' } }] })
   author.mockResolvedValue({ name: 'Brandon Sanderson', remote_ids: { wikidata: 'Q370827' } })
+  editions.mockResolvedValue([])
+  vi.mocked(latinAuthorNames).mockResolvedValue(new Map())
 })
 
 describe('la obra en Wikidata', () => {
@@ -65,13 +71,28 @@ describe('la obra en Wikidata', () => {
       ['Q370827'],
       ['El imperio final', 'The Final Empire'],
       expect.objectContaining({ persist: true }),
+      false,
     )
   })
 
-  it('un autor que falla no impide buscar la obra', async () => {
+  it('un autor que falla no impide buscar la obra; si no sale, es un fallo (se reintentará), no «no está»', async () => {
     author.mockRejectedValue(new Error('500'))
-    await wikidataForWork('OL1W', [])
-    expect(wd).toHaveBeenCalledWith('OL1W', [], ['The Final Empire'], expect.anything())
+    wd.mockResolvedValue(info())
+    expect(await wikidataForWork('OL1W', [])).toEqual(info())
+    expect(wd).toHaveBeenCalledWith('OL1W', [], ['The Final Empire'], expect.anything(), false)
+    wd.mockResolvedValue(null)
+    await expect(wikidataForWork('OL1W', [])).rejects.toThrow(/autor/)
+    // Sin enlace directo y sin ningún id de autor por el fallo: tampoco es «no está».
+    await expect(wikidataForWork('OL1W', [], {}, true)).rejects.toThrow(/autor/)
+    const { failed } = await enrichment(book())
+    expect(failed).toBe(true)
+  })
+
+  it('si Open Library falla con la obra, el libro queda pendiente (no completado sin Wikidata)', async () => {
+    work.mockRejectedValue(new Error('503'))
+    const { failed } = await enrichment(book(), {}, new Map())
+    expect(failed).toBe(true)
+    expect(wd).not.toHaveBeenCalled()
   })
 })
 
@@ -215,5 +236,149 @@ describe('completar y guardar', () => {
     expect(await enrichBook('b1')).toBe(false)
     expect(await enrichBook('nada')).toBe(false)
     expect(wd).not.toHaveBeenCalled()
+  })
+})
+
+describe('autores en otro alfabeto', () => {
+  it('se romanizan con los de su obra (sin traducir); los latinos no se tocan', async () => {
+    author.mockResolvedValue({ name: 'Фёдор Достоевский', personal_name: 'Fyodor Mikhaylovich Dostoyevsky' })
+    vi.mocked(latinAuthorNames).mockResolvedValue(new Map([['OL1A', 'Fyodor Dostoyevsky']]))
+    const { patch } = await enrichment(book({ authors: ['Фёдор Достоевский', 'Juan López-Morillas'] }))
+    expect(patch.authors).toEqual(['Fyodor Dostoyevsky', 'Juan López-Morillas'])
+    // Sin nada que romanizar, ni se pregunta.
+    vi.mocked(latinAuthorNames).mockClear()
+    expect((await enrichment(book())).patch.authors).toBeUndefined()
+    expect(latinAuthorNames).not.toHaveBeenCalled()
+  })
+
+  it('si no hay nombre romanizado, se quedan como estaban', async () => {
+    author.mockResolvedValue({ name: 'Фёдор Достоевский' })
+    const { patch } = await enrichment(book({ authors: ['Фёдор Достоевский'] }))
+    expect(patch.authors).toBeUndefined()
+  })
+})
+
+describe('con lo ya traído de Wikidata para varias obras (la cola)', () => {
+  it('si la obra está, no se vuelve a preguntar; si no, solo por autor y título', async () => {
+    const known = new Map([['OL1W', info({ series: { item: 'Q1', name: 'Nacidos de la bruma', spanish: true, index: '1' } })]])
+    const { patch } = await enrichment(book(), {}, known)
+    expect(patch).toMatchObject({ series: 'Nacidos de la bruma', seriesIndex: '1' })
+    expect(wd).not.toHaveBeenCalled()
+    await enrichment(book({ workId: 'OL2W' }), {}, known)
+    expect(wd).toHaveBeenCalledTimes(1)
+    expect(wd.mock.calls[0]![4]).toBe(true)
+  })
+})
+
+describe('si romanizar falla', () => {
+  it('el libro queda pendiente (no se da por completado con el nombre en cirílico)', async () => {
+    author.mockResolvedValue({ name: 'Фёдор Достоевский' })
+    vi.mocked(latinAuthorNames).mockRejectedValue(new Error('Wikidata respondió 403'))
+    const { patch, failed } = await enrichment(book({ authors: ['Фёдор Достоевский'] }))
+    expect(failed).toBe(true)
+    expect(patch.authors).toBeUndefined()
+  })
+})
+
+describe('reloj del dispositivo atrasado', () => {
+  it('lo completado no queda antes de las fechas de corte (no se repasa en cada apertura)', async () => {
+    const { needsEnrichment, ENRICH_FIX, AUTHORS_FIX } = await import('./enrichState')
+    await db.books.put(book())
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    try {
+      await enrichBook('b1')
+    } finally {
+      vi.useRealTimers()
+    }
+    const saved = (await db.books.get('b1'))!
+    expect(saved.enrichedAt).toBeGreaterThan(Math.max(ENRICH_FIX, AUTHORS_FIX))
+    expect(needsEnrichment(saved)).toBe(false)
+  })
+})
+
+describe('una obra ya buscada que no está en Wikidata', () => {
+  it('no se vuelve a preguntar por ella al completar el libro', async () => {
+    const { patch, failed } = await enrichment(book(), {}, new Map([['OL1W', null]]))
+    expect(wd).not.toHaveBeenCalled()
+    expect(failed).toBe(false)
+    expect(patch.series).toBeUndefined()
+  })
+})
+
+describe('la saga de Open Library, de respaldo (decidido con el usuario el 24-12-2026)', () => {
+  it('si Wikidata no tiene la obra, vale la saga que repiten dos ediciones', async () => {
+    editions.mockResolvedValue(eds('Empire of the Vampire #1', 'Empire of the Vampire, #1'))
+    const { patch } = await enrichment(book({ match: { state: 'matched' } }))
+    expect(patch).toMatchObject({ series: 'Empire of the Vampire', seriesIndex: '1', seriesSource: 'openlibrary' })
+    // Las ediciones salen de lo guardado al emparejar (con persist), solo la primera página.
+    expect(editions).toHaveBeenCalledWith('OL1W', expect.objectContaining({ persist: true, max: 200 }))
+  })
+
+  it('también si Wikidata tiene la obra pero no su saga', async () => {
+    wd.mockResolvedValue(info())
+    editions.mockResolvedValue(eds('Twilight -- bk. 2', 'Twilight #2'))
+    expect((await enrichment(book())).patch).toMatchObject({ series: 'Twilight', seriesIndex: '2', seriesSource: 'openlibrary' })
+  })
+
+  it('Wikidata manda: con su saga, ni se miran las ediciones', async () => {
+    wd.mockResolvedValue(info({ series: { item: 'Q1', name: 'Nacidos de la bruma', spanish: true, index: '1' } }))
+    editions.mockResolvedValue(eds('Mistborn #1', 'Mistborn #1'))
+    expect((await enrichment(book())).patch).toMatchObject({ series: 'Nacidos de la bruma', seriesSource: 'wikidata' })
+    expect(editions).not.toHaveBeenCalled()
+  })
+
+  it('la de Goodreads o la del usuario no se tocan', async () => {
+    editions.mockResolvedValue(eds('Mistborn #1', 'Mistborn #1'))
+    expect((await enrichment(book({ series: 'Nacidos de la bruma', seriesIndex: '1', seriesSource: 'goodreads' }))).patch.series).toBeUndefined()
+    expect((await enrichment(book({ series: 'Mi saga', seriesSource: 'manual' }))).patch.series).toBeUndefined()
+    expect(editions).not.toHaveBeenCalled()
+  })
+
+  it('si Wikidata no respondió, no se usa (se espera a otra pasada: Wikidata primero)', async () => {
+    wd.mockRejectedValue(new Error('red'))
+    editions.mockResolvedValue(eds('Twilight #2', 'Twilight #2'))
+    const { patch, failed } = await enrichment(book())
+    expect(failed).toBe(true)
+    expect(patch.series).toBeUndefined()
+  })
+
+  it('una saga de Open Library la sustituye después la de Wikidata, aunque esté solo en inglés', async () => {
+    wd.mockResolvedValue(info({ series: { item: 'Q1', name: 'The Twilight Saga', spanish: false, index: '2' } }))
+    const { patch } = await enrichment(book({ series: 'Twilight', seriesIndex: '2', seriesSource: 'openlibrary' }))
+    expect(patch).toMatchObject({ series: 'The Twilight Saga', seriesSource: 'wikidata' })
+  })
+
+  it('el número que falta en Wikidata, solo si Open Library nombra la misma saga (en cualquier idioma)', async () => {
+    const otori = { item: 'Q1', name: 'Leyendas de los Otori', spanish: true, labels: ['Leyendas de los Otori', 'Tales of the Otori'] }
+    wd.mockResolvedValue(info({ series: otori }))
+    editions.mockResolvedValue(eds('Tales of the Otori, #2', 'Tales of the Otori #2'))
+    expect((await enrichment(book())).patch).toMatchObject({ series: 'Leyendas de los Otori', seriesIndex: '2', seriesSource: 'wikidata' })
+    // Otra saga (Wikidata dice Cosmere; Open Library, Mistborn): su número no vale.
+    wd.mockResolvedValue(info({ series: { item: 'Q2', name: 'Cosmere', spanish: true, labels: ['Cosmere'] } }))
+    editions.mockResolvedValue(eds('Mistborn #1', 'Mistborn #1'))
+    const { patch } = await enrichment(book())
+    expect(patch).toMatchObject({ series: 'Cosmere', seriesSource: 'wikidata' })
+    expect(patch.seriesIndex).toBeUndefined()
+  })
+
+  it('si las ediciones fallan, se sigue sin saga y sin marcar fallo (es solo un respaldo)', async () => {
+    editions.mockRejectedValue(new Error('red'))
+    const { patch, failed } = await enrichment(book())
+    expect(failed).toBe(false)
+    expect(patch.series).toBeUndefined()
+  })
+
+  it('el número de una saga de Open Library no pasa a otra saga de Wikidata («Mistborn · 1» no es «Cosmere · 1»)', async () => {
+    wd.mockResolvedValue(info({ series: { item: 'Q2', name: 'Cosmere', spanish: true, labels: ['Cosmere'] } }))
+    const { patch } = await enrichment(book({ series: 'Mistborn', seriesIndex: '1', seriesSource: 'openlibrary' }))
+    expect(patch).toMatchObject({ series: 'Cosmere', seriesSource: 'wikidata' })
+    expect('seriesIndex' in patch && patch.seriesIndex === undefined).toBe(true)
+    // Si es la misma saga con otro nombre, el número se queda.
+    wd.mockResolvedValue(info({ series: { item: 'Q3', name: 'Crepúsculo', spanish: true, labels: ['Crepúsculo', 'The Twilight Saga'] } }))
+    expect((await enrichment(book({ series: 'Twilight', seriesIndex: '2', seriesSource: 'openlibrary' }))).patch).toMatchObject({
+      series: 'Crepúsculo',
+      seriesIndex: '2',
+    })
   })
 })

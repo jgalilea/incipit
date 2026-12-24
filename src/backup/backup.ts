@@ -155,7 +155,7 @@ async function importV2(b: Backup, today: IsoDate): Promise<BackupResult> {
   const res: BackupResult = { added: 0, updated: 0, skipped: 0, toMatch: 0, invalid: 0 }
   // Todo pasa por la limpieza (sanitize.ts): una copia dañada o preparada no puede romper la app.
   const books = b.books.map((x) => sanitizeBook(x, today))
-  const readings = b.readings.map(sanitizeReading)
+  const readings = b.readings.map((x) => sanitizeReading(x))
   res.invalid = books.filter((x) => !x).length + readings.filter((x) => !x).length
   await db.transaction('rw', db.books, db.readings, db.settings, async () => {
     for (const book of books) {
