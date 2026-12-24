@@ -29,6 +29,8 @@ export type SparqlRequest =
   | { kind: 'details'; item: string }
   /** Lo mismo para varias obras de Open Library a la vez, por su enlace (completar la biblioteca de 20 en 20). */
   | { kind: 'detailsForWorks'; works: string[] }
+  /** Lo mismo para varios elementos de Wikidata (las obras sin enlace, encontradas por autor y título). */
+  | { kind: 'detailsForItems'; items: string[] }
   /** La saga de varias obras de Open Library a la vez (la lista de Buscar). */
   | { kind: 'seriesForWorks'; works: string[] }
   /** La saga por título y autor, para las obras sin enlace. */
@@ -78,6 +80,11 @@ const DETAILS = (item: string) => `SELECT ?w ?es ?s ?ses ?smul ?sen ?n ?wiki ?a 
   VALUES ?w { wd:${item} }
   ${DETAILS_BODY}
 }`
+/** Por varios elementos de Wikidata a la vez. */
+const DETAILS_FOR_ITEMS = (items: string[]) => `SELECT ?w ?es ?s ?ses ?smul ?sen ?n ?wiki ?a ?born ?citizen WHERE {
+  VALUES ?w { ${items.map((q) => `wd:${q}`).join(' ')} }
+  ${DETAILS_BODY}
+}`
 /** Por varias obras de Open Library: la misma consulta, con ?olid para saber de cuál es cada fila. */
 const DETAILS_FOR_WORKS = (works: string[]) => `SELECT ?olid ?w ?es ?s ?ses ?smul ?sen ?n ?wiki ?a ?born ?citizen WHERE {
   VALUES ?olid { ${works.map((id) => `"${id}"`).join(' ')} }
@@ -95,12 +102,16 @@ export function buildSparql(req: unknown): string | null {
     case 'worksOfAuthors': {
       const authors = list(r.authors, isQid, 10)
       return authors
-        ? `SELECT ?w ?l WHERE { VALUES ?a { ${authors.map((q) => `wd:${q}`).join(' ')} } ?w wdt:P50 ?a . ?w rdfs:label ?l
+        ? `SELECT ?a ?w ?l WHERE { VALUES ?a { ${authors.map((q) => `wd:${q}`).join(' ')} } ?w wdt:P50 ?a . ?w rdfs:label ?l
        FILTER(lang(?l) IN ("es","en","fr","de","it","pt","ja","ru")) } LIMIT 4000`
         : null
     }
     case 'details':
       return isQid(r.item) ? DETAILS(r.item) : null
+    case 'detailsForItems': {
+      const items = list(r.items, isQid, SPARQL_LIMITS.details)
+      return items ? DETAILS_FOR_ITEMS(items) : null
+    }
     case 'detailsForWorks': {
       const works = list(r.works, isOlWork, SPARQL_LIMITS.details)
       return works ? DETAILS_FOR_WORKS(works) : null

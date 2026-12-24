@@ -185,11 +185,13 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
   entre todos y caché de un día en Cloudflare para las repetidas (segunda revisión independiente, 24-12-2026).
 - **Wikidata, lo menos posible** (pedido por el usuario el 24-12-2026: «trata de limitar esto al máximo; si es necesario,
   pon un mensaje en la app mientras se usa Wikidata y va lenta»):
-  - Completar la biblioteca pregunta de 20 en 20 libros con una sola consulta (los que Wikidata enlaza con Open Library);
-    solo los demás, uno a uno por autor y título. Un libro detrás de otro, como mucho una consulta de fondo cada 3 s, y si
-    Wikidata no responde o rechaza al navegador la pasada se para (y no vuelve a preguntar desde el navegador durante esa
-    hora). Un libro que no se pudo completar se reintenta como mucho una vez al día. Una biblioteca de 300 libros: unas 125 consultas en unos 7 minutos (antes,
-    unas 650, varias por segundo).
+  - Completar la biblioteca pregunta de 20 en 20 libros: una consulta para los que Wikidata enlaza con Open Library y,
+    para los demás, una con las obras de sus autores y otra con los datos de las encontradas por título (desde el
+    24-12-2026; antes, dos por libro). Un libro detrás de otro, como mucho una consulta de fondo cada 3 s, y si Wikidata
+    no responde o rechaza al navegador la pasada se para (y no vuelve a preguntar desde el navegador durante esa hora).
+    Un libro que no se pudo completar se reintenta como mucho una vez al día. Una biblioteca de 300 libros: unas 45
+    consultas en unos 3 minutos (antes del 24-12-2026, unas 650, varias por segundo).
+  - Vincular otro dispositivo no le pide nada a Wikidata: los libros llegan completados (prueba de extremo a extremo).
   - Buscar pide las sagas 0,8 s después de los resultados, y no las pide si se sigue escribiendo.
   - Avisos: en la Biblioteca, «Completando N libros con Wikidata… Va despacio a propósito» (desde 5 libros); en Buscar,
     «Buscando las sagas en Wikidata, que va lenta…» si tardan más de 3 s.

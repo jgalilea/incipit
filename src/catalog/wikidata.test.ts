@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/db'
-import { authorCountries, findWikidata, pickSeries, resetWikidataRoute, seriesByTitle, seriesForWorks, seriesMembers, wikidataForWorks, wikipediaSummary } from './wikidata'
+import { authorCountries, findWikidata, pickSeries, resetWikidataRoute, seriesByTitle, seriesForWorks, seriesMembers, wikidataByAuthors, wikidataForWorks, wikipediaSummary } from './wikidata'
 import { resetSlots } from './openLibrary'
 
 type Row = Record<string, { value: string } | undefined>
@@ -384,5 +384,38 @@ describe('varias obras a la vez (completar la biblioteca de 20 en 20)', () => {
     await findWikidata('OL1W', ['Q5'], ['Dune'], {}, true)
     expect(queries.some((x) => x.includes('wdt:P648 "OL1W"'))).toBe(false)
     expect(queries).toHaveLength(2)
+  })
+})
+
+describe('obras sin enlace, de varias a la vez (por autor y título)', () => {
+  it('autores de 5 en 5, cada obra con su autor y su título, y los datos de todas en una consulta', async () => {
+    const { queries } = serve((query) => {
+      if (query.includes('wdt:P50 ?a') && query.includes('rdfs:label ?l'))
+        return [
+          { a: q('Q1'), w: q('Q100'), l: v('Nada') },
+          // El mismo título de otro autor no vale para la obra de Q1.
+          { a: q('Q2'), w: q('Q200'), l: v('Nada') },
+          { a: q('Q2'), w: q('Q201'), l: v('Primera memoria') },
+        ]
+      if (query.includes('VALUES ?w { wd:'))
+        return [
+          { w: q('Q100'), es: v('Nada'), a: q('Q1'), born: v('España') },
+          { w: q('Q201'), es: v('Primera memoria'), a: q('Q2'), born: v('España') },
+        ]
+      return []
+    })
+    const authors = (n: number) => Array.from({ length: n }, (_, i) => `Q${i + 1}`)
+    const map = await wikidataByAuthors([
+      { workId: 'OL1W', authorQids: ['Q1'], titles: ['Nada'] },
+      { workId: 'OL2W', authorQids: ['Q2'], titles: ['Primera memoria'] },
+      { workId: 'OL3W', authorQids: authors(7), titles: ['No está'] },
+    ])
+    expect(map.get('OL1W')).toMatchObject({ item: 'Q100', titleEs: 'Nada' })
+    expect(map.get('OL2W')).toMatchObject({ item: 'Q201', titleEs: 'Primera memoria' })
+    expect(map.get('OL3W')).toBeNull()
+    // 7 autores distintos: dos consultas de obras (5 + 2) y una de datos para las dos encontradas.
+    expect(queries.filter((x) => x.includes('rdfs:label ?l'))).toHaveLength(2)
+    expect(queries.filter((x) => x.includes('VALUES ?w { wd:'))).toHaveLength(1)
+    expect(queries).toHaveLength(3)
   })
 })

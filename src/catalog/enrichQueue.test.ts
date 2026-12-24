@@ -9,13 +9,22 @@ import type { Book } from '../lib/model'
 import { enrichBook } from './enrich'
 import { getEnrichPending, subscribeEnrichPending } from './enrichProgress'
 import { queueTiming, RETRY_AFTER, startEnrichment } from './enrichQueue'
-import { wikidataForWorks } from './wikidata'
+import { wikidataByAuthors, wikidataForWorks } from './wikidata'
 
-vi.mock('./enrich', () => ({ enrichBook: vi.fn(async (id: string) => (await db.books.update(id, { enrichedAt: Date.now() }), true)) }))
+vi.mock('./enrich', () => ({
+  enrichBook: vi.fn(async (id: string) => (await db.books.update(id, { enrichedAt: Date.now() }), true)),
+  authorQidsOf: vi.fn(async (workId: string) => ({ qids: [`Q${workId.slice(2, -1)}`], title: 'Obra' })),
+}))
 const rejected = vi.hoisted(() => ({ now: false }))
-vi.mock('./wikidata', () => ({ WORKS_PER_QUERY: 20, wikidataForWorks: vi.fn(async () => new Map()), wikidataRejected: () => rejected.now }))
+vi.mock('./wikidata', () => ({
+  WORKS_PER_QUERY: 20,
+  wikidataForWorks: vi.fn(async () => new Map()),
+  wikidataByAuthors: vi.fn(async (works: { workId: string }[]) => new Map(works.map((w) => [w.workId, null]))),
+  wikidataRejected: () => rejected.now,
+}))
 
 const batch = vi.mocked(wikidataForWorks)
+const byAuthors = vi.mocked(wikidataByAuthors)
 const enrich = vi.mocked(enrichBook)
 
 const book = (i: number): Book =>
@@ -41,6 +50,9 @@ beforeEach(async () => {
   await db.delete()
   await db.open()
   vi.clearAllMocks()
+  // Lo que cada prueba cambia de las simulaciones no pasa a la siguiente.
+  enrich.mockImplementation(async (id: string) => (await db.books.update(id, { enrichedAt: Date.now() }), true))
+  batch.mockImplementation(async () => new Map())
   rejected.now = false
   queueTiming.pauseMs = 0
   await db.books.bulkPut(Array.from({ length: 45 }, (_, i) => book(i + 1)))
@@ -123,5 +135,19 @@ describe('cola de completar', () => {
       vi.unstubAllGlobals()
     }
     expect(enrich).toHaveBeenCalledTimes(2)
+  })
+
+  it('las obras sin enlace directo, todas juntas por autor y título (una llamada por tanda, no dos consultas por libro)', async () => {
+    // De cada tanda de 20, Wikidata enlaza 15; las otras 5 van juntas.
+    batch.mockImplementation(async (works: string[]) => new Map(works.slice(0, 15).map((w) => [w, { item: 'Q1', countries: [] }])))
+    await startEnrichment()
+    // Tandas de 20, 20 y 5: en las dos primeras quedan 5 sin enlace; en la última, ninguna.
+    expect(byAuthors.mock.calls.map((c) => c[0].length)).toEqual([5, 5])
+    expect(byAuthors.mock.calls[0]![0][0]).toMatchObject({ authorQids: [expect.stringMatching(/^Q\d+$/)], titles: expect.arrayContaining(['Obra']) })
+    expect(byAuthors.mock.calls.every((c) => c[1]?.background === true)).toBe(true)
+    // Cada libro recibe lo encontrado (o null: ya buscado y no está), sin volver a preguntar.
+    const last = enrich.mock.calls[0]!
+    expect(last[2]).toBeInstanceOf(Map)
+    expect([...(last[2] as Map<string, unknown>).values()].some((v) => v === null)).toBe(true)
   })
 })

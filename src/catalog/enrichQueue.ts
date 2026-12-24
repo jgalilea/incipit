@@ -5,8 +5,9 @@
  *
  * Lo más despacio posible con Wikidata (pedido por el usuario el 24-12-2026,
  * después de que Wikimedia bloqueara su Brave por «tráfico automático»):
- * - de 20 en 20 libros, una sola consulta para todos los que Wikidata enlaza con
- *   Open Library; solo los que no, una a una (por autor y título);
+ * - de 20 en 20 libros: una consulta para todos los que Wikidata enlaza con Open
+ *   Library y, para los demás, otra con las obras de sus autores y otra con los datos
+ *   de las encontradas por título (antes, dos consultas por libro);
  * - un libro detrás de otro, y lo de fondo con Wikidata como mucho una consulta
  *   cada 3 s (src/catalog/openLibrary.ts);
  * - si Wikidata no responde o rechaza al navegador, la pasada se para y se deja para otra;
@@ -16,10 +17,11 @@
  */
 import { db } from '../db/db'
 import type { Book } from '../lib/model'
-import { enrichBook } from './enrich'
+import { authorQidsOf, enrichBook } from './enrich'
 import { setEnrichPending } from './enrichProgress'
 import { needsEnrichment } from './enrichState'
-import { wikidataForWorks, wikidataRejected, WORKS_PER_QUERY } from './wikidata'
+import { wikidataByAuthors, wikidataForWorks, wikidataRejected, WORKS_PER_QUERY } from './wikidata'
+import { splitTitle } from './text'
 import type { WikidataInfo } from './wikidata'
 
 let running: Promise<void> | null = null
@@ -68,10 +70,22 @@ async function run(): Promise<void> {
     chunk.forEach((b) => tried.add(b.id))
     setEnrichPending(queue.length + chunk.length)
     const works = chunk.map((b) => b.workId).filter((w): w is string => !!w)
-    let known: Map<string, WikidataInfo> | undefined
+    let known: Map<string, WikidataInfo | null> | undefined
     if (works.length) {
       try {
         known = await wikidataForWorks(works, { background: true })
+        // Las que no tienen enlace directo, todas juntas por autor y título.
+        const unlinked = chunk.filter((b) => b.workId && !known!.has(b.workId))
+        if (unlinked.length) {
+          const byAuthor = await Promise.all(
+            unlinked.map(async (b) => {
+              const { qids, title } = await authorQidsOf(b.workId!, { background: true }).catch(() => ({ qids: [] as string[], title: undefined }))
+              const titles = [b.title, b.match?.sourceTitle ? splitTitle(b.match.sourceTitle).title : '', title ?? ''].filter(Boolean)
+              return { workId: b.workId!, authorQids: qids, titles }
+            }),
+          )
+          for (const [w, info] of await wikidataByAuthors(byAuthor, { background: true })) known.set(w, info)
+        }
       } catch {
         // Wikidata no responde (o rechaza): se deja para otra pasada, sin insistir con estos ni con los demás.
         return

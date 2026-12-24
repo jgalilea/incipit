@@ -297,6 +297,17 @@ export const WIKIDATA: Record<
   },
 }
 
+/** Ids de Wikidata de algunos autores (en su ficha de Open Library, como `remote_ids.wikidata`). */
+export const AUTHOR_QIDS: Record<string, string> = { '/authors/OL6A': 'Q6000' }
+
+/** Obras de un autor sin enlace directo en Wikidata (se encuentran por autor y título) y sus datos. */
+export const BY_AUTHOR: Record<string, { label: string; details: (typeof WIKIDATA)[string] }[]> = {
+  Q6000: [
+    { label: 'Palabras radiantes', details: { item: 'Q9', series: { name: 'El archivo de las tormentas', es: true, n: '2', item: 'Q900' }, country: 'Estados Unidos' } },
+    { label: 'El ritmo de la guerra', details: { item: 'Q10', series: { name: 'El archivo de las tormentas', es: true, n: '4', item: 'Q900' }, country: 'Estados Unidos' } },
+  ],
+}
+
 /** Nombres de autores en Wikidata, por su id de Open Library (romanizados: multilingüe o inglés). */
 const AUTHOR_NAMES: Record<string, string> = { OL12A: 'Leo Tolstoy' }
 
@@ -427,10 +438,22 @@ function wikidataAnswer(q: string): { results: { bindings: unknown[] } } {
     const d = WIKIDATA[direct[1]!]
     return { results: { bindings: d ? [{ w: ent(d.item) }] : [] } }
   }
-  const values = q.match(/VALUES \?w \{ wd:(Q\d+) \}/)
+  // Los datos de uno o varios elementos.
+  const values = q.match(/VALUES \?w \{ ((?:wd:Q\d+ ?)+) \}/)
   if (values) {
-    const d = Object.values(WIKIDATA).find((x) => x.item === values[1])
-    return { results: { bindings: d ? [detailsRow(d)] : [] } }
+    const items = [...values[1]!.matchAll(/wd:(Q\d+)/g)].map((m) => m[1]!)
+    const all = [...Object.values(WIKIDATA), ...Object.values(BY_AUTHOR).flat().map((x) => x.details)]
+    return { results: { bindings: items.flatMap((item) => all.filter((d) => d.item === item).slice(0, 1).map(detailsRow)) } }
+  }
+  // Las obras de unos autores, con sus títulos (para las que no tienen enlace directo).
+  const authors = q.match(/VALUES \?a \{ ((?:wd:Q\d+ ?)+) \} \?w wdt:P50 \?a/)
+  if (authors) {
+    const qids = [...authors[1]!.matchAll(/wd:(Q\d+)/g)].map((m) => m[1]!)
+    return {
+      results: {
+        bindings: qids.flatMap((a) => (BY_AUTHOR[a] ?? []).map((x) => ({ a: ent(a), w: ent(x.details.item), l: { value: x.label } }))),
+      },
+    }
   }
   return { results: { bindings: [] } }
 }
@@ -526,7 +549,10 @@ async function mockRest(page: Page, log: CatalogLog): Promise<void> {
     m = p.match(/^\/authors\/(OL\d+A)\.json$/)
     if (m) {
       const w = WORKS.find((x) => x.author.key === `/authors/${m![1]}`)
-      return w ? json(route, { name: w.author.name, alternate_names: w.author.alternate_names ?? [] }) : json(route, {}, 404)
+      const qid = AUTHOR_QIDS[`/authors/${m[1]}`]
+      return w
+        ? json(route, { name: w.author.name, alternate_names: w.author.alternate_names ?? [], ...(qid ? { remote_ids: { wikidata: qid } } : {}) })
+        : json(route, {}, 404)
     }
     m = p.match(/^\/isbn\/(\d+)\.json$/)
     if (m) {

@@ -273,6 +273,46 @@ export async function wikidataForWorks(workIds: string[], opts: FetchOptions = {
   return out
 }
 
+/**
+ * Las obras sin enlace directo, de varias a la vez (completar la biblioteca): una consulta para las obras
+ * de todos sus autores (de 5 en 5 autores) y otra para los datos de las que se encuentren por título. Antes
+ * eran dos consultas por libro. Devuelve, por obra de Open Library, lo encontrado o null si no está.
+ */
+export async function wikidataByAuthors(
+  works: { workId: string; authorQids: string[]; titles: string[] }[],
+  opts: FetchOptions = {},
+): Promise<Map<string, WikidataInfo | null>> {
+  const out = new Map<string, WikidataInfo | null>()
+  const qids = [...new Set(works.flatMap((w) => w.authorQids.filter((q) => /^Q\d+$/.test(q))))]
+  const rows: Binding[] = []
+  for (let i = 0; i < qids.length; i += 5) rows.push(...(await ask({ kind: 'worksOfAuthors', authors: qids.slice(i, i + 5) }, opts)))
+  const itemOf = new Map<string, string>()
+  for (const w of works) {
+    const wanted = new Set(w.titles.map(normalize).filter(Boolean))
+    const authors = new Set(w.authorQids)
+    const row = rows.find((r) => authors.has(qid(r.a?.value) ?? '') && wanted.has(normalize(r.l?.value ?? '')))
+    const item = qid(row?.w?.value)
+    if (item && /^Q\d+$/.test(item)) itemOf.set(w.workId, item)
+    else out.set(w.workId, null)
+  }
+  const items = [...new Set(itemOf.values())]
+  const byItem = new Map<string, WikidataInfo>()
+  for (let i = 0; i < items.length; i += WORKS_PER_QUERY) {
+    const found = await ask({ kind: 'detailsForItems', items: items.slice(i, i + WORKS_PER_QUERY) }, opts)
+    const grouped = new Map<string, Binding[]>()
+    for (const r of found) {
+      const w = qid(r.w?.value)
+      if (w) grouped.set(w, [...(grouped.get(w) ?? []), r])
+    }
+    for (const [w, list] of grouped) {
+      const info = parseDetails(list)
+      if (info) byItem.set(w, info)
+    }
+  }
+  for (const [workId, item] of itemOf) out.set(workId, byItem.get(item) ?? null)
+  return out
+}
+
 /** Resumen del artículo de la Wikipedia en español (su primer apartado). */
 export async function wikipediaSummary(title: string, opts: FetchOptions = {}): Promise<string | null> {
   const res = await catalogFetch<{ extract?: string; type?: string }>(

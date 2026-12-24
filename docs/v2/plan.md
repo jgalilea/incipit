@@ -233,6 +233,9 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
   cada 3 s como mucho, sagas de Buscar al dejar de escribir y avisos cuando va lenta (ver [decisiones.md](decisiones.md)).
 - [x] **Segunda revisión independiente** (24-12-2026): un fallo crítico (lo recortado al recibir hacía que la
   sincronización no acabara) y varios medios, arreglados con sus pruebas (ver [sincronizacion.md](sincronizacion.md)).
+- [x] **Wikidata, más eficiente** (24-12-2026): las obras sin enlace también van agrupadas al completar; pruebas de
+  extremo a extremo de lo que se pide a Wikidata (completar, vincular, navegador rechazado) y de la nota con salto de
+  línea. Alternativas medidas en [analisis.md](analisis.md) §9.
 - [ ] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt`.
 - [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
 

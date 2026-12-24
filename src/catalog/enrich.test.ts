@@ -277,3 +277,12 @@ describe('reloj del dispositivo atrasado', () => {
     expect(needsEnrichment(saved)).toBe(false)
   })
 })
+
+describe('una obra ya buscada que no está en Wikidata', () => {
+  it('no se vuelve a preguntar por ella al completar el libro', async () => {
+    const { patch, failed } = await enrichment(book(), {}, new Map([['OL1W', null]]))
+    expect(wd).not.toHaveBeenCalled()
+    expect(failed).toBe(false)
+    expect(patch.series).toBeUndefined()
+  })
+})

@@ -247,6 +247,23 @@ Sin clave responde 429 (cuota a cero), igual que el 20-12-2026. **Pendiente de m
   API pública. Descartadas por ahora.
 
 
+### Alternativas a Wikidata para las sagas (24-12-2026, pregunta del usuario)
+
+Tras el bloqueo de Wikimedia al Brave del usuario («tráfico SPARQL automático»):
+- **La API normal de Wikidata (MediaWiki), en vez de SPARQL:** probada. Una búsqueda `haswbstatement:P648=…|P648=…`
+  encuentra varias obras por su id de Open Library a la vez, `wbgetentities` trae saga y tomo, título en español y
+  artículo de la Wikipedia, y admite peticiones del navegador con `Api-User-Agent`. Pero devuelve todas las
+  propiedades de cada elemento (156 KB para 4 obras) y el país del autor pide tres viajes más (autor → lugar → país):
+  del orden de MB por cada 20 libros, frente a decenas de KB de una consulta SPARQL. Descartado mientras el volumen
+  de SPARQL sea tan bajo como ahora.
+- **Open Library (campo `series` de las ediciones):** medido con la biblioteca real (respuestas en caché). De 140
+  libros de saga según Goodreads, Open Library trae esa saga en 71 (51 %), otra cosa en 26 (colecciones de la
+  editorial, o el nombre en otro idioma) y nada en 43. Útil como apoyo, no como sustituto.
+- **Goodreads:** la exportación ya trae la saga en el título (`seriesSource: goodreads`), pero solo al importar.
+- **BNE (campos 490/830 del MARC):** sin medir. Suele traer la colección de la editorial más que la saga.
+- **Google Books:** pendiente de clave (ver arriba). **ISFDB:** solo ciencia ficción y fantasía.
+- **País del autor:** sin alternativa razonable a Wikidata.
+
 ## 10. Auditoría de código, seguridad y rendimiento (23-12-2026)
 
 Revisión de todo `src/` (con un subagente de solo lectura) más mediciones propias. Sin XSS (el Markdown se convierte en

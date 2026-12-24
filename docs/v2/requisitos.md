@@ -171,6 +171,13 @@ Además:
 
 - «Vuelve a lanzar un revisor externo y corrige y mejora lo que encuentre.»
 
+## Ronda 16 — No ser bloqueados (24-12-2026)
+
+- «¿Podemos hacer más cosas para no ser bloqueados? Entiendo que bloquea por IP de cliente, así que no es tan
+  problemático para la web general como para el usuario final.»
+- «Lo más demandante para Wikidata son las importaciones y las sincronizaciones iniciales: ¿podemos mejorar su
+  eficiencia?» «¿Hay alternativas o plan C a Wikidata?» «Crea tests e2e.»
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

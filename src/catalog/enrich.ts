@@ -20,8 +20,8 @@ import { latinAuthorsOfWork, romanizeWith } from './authors'
 import { isLatinName } from '../lib/names'
 import { AUTHORS_FIX, ENRICH_FIX } from './enrichState'
 
-/** La obra en Wikidata a partir de la de Open Library (con sus autores). */
-export async function wikidataForWork(workId: string, titles: string[], opts: FetchOptions = {}, notLinked = false): Promise<WikidataInfo | null> {
+/** Los ids de Wikidata de los autores de una obra (vienen en sus fichas de Open Library) y su título. */
+export async function authorQidsOf(workId: string, opts: FetchOptions = {}): Promise<{ qids: string[]; title?: string }> {
   const o = { persist: true, ...opts }
   const work = await getWork(workId, o)
   const keys = (work?.authors ?? [])
@@ -29,7 +29,14 @@ export async function wikidataForWork(workId: string, titles: string[], opts: Fe
     .filter((k): k is string => !!k)
     .slice(0, 3)
   const authors = await Promise.all(keys.map((k) => getAuthor(k, o).catch(() => null)))
-  const qids = authors.map((a) => a?.remote_ids?.wikidata).filter((q): q is string => !!q)
+  return { qids: authors.map((a) => a?.remote_ids?.wikidata).filter((q): q is string => !!q), title: work?.title }
+}
+
+/** La obra en Wikidata a partir de la de Open Library (con sus autores). */
+export async function wikidataForWork(workId: string, titles: string[], opts: FetchOptions = {}, notLinked = false): Promise<WikidataInfo | null> {
+  const o = { persist: true, ...opts }
+  const { qids, title } = await authorQidsOf(workId, o)
+  const work = { title }
   // Sin enlace directo y sin ids de sus autores, no hay forma de encontrarla: ni se pregunta.
   if (notLinked && !qids.length) return null
   return findWikidata(workId, qids, [...titles, work?.title ?? ''], o, notLinked)
@@ -39,8 +46,11 @@ export async function wikidataForWork(workId: string, titles: string[], opts: Fe
 export async function enrichment(
   book: Book,
   opts: FetchOptions = {},
-  /** Lo que ya se trajo de Wikidata para varias obras a la vez (la cola, de 20 en 20): sin volver a preguntar. */
-  known?: Map<string, WikidataInfo>,
+  /**
+   * Lo que ya se trajo de Wikidata para varias obras a la vez (la cola, de 20 en 20): sin volver a preguntar.
+   * Una obra con null es que ya se buscó (también por autor y título) y no está.
+   */
+  known?: Map<string, WikidataInfo | null>,
 ): Promise<{ patch: Partial<Book>; wd: WikidataInfo | null; failed: boolean }> {
   const titles = [book.title, book.match?.sourceTitle ? splitTitle(book.match.sourceTitle).title : ''].filter(Boolean)
   // Un fallo de red no es «no está»: se marca para volver a intentarlo otro día.
@@ -55,7 +65,7 @@ export async function enrichment(
     !book.workId
       ? null
       : known?.has(book.workId)
-        ? known.get(book.workId)!
+        ? (known.get(book.workId) ?? null)
         : // Si ya se preguntó por ella con las demás y no salió, no tiene enlace directo: solo por autor y título.
           soft(wikidataForWork(book.workId, titles, opts, !!known)),
     book.isbn && isSpanishIsbn(book.isbn) ? soft(bneByIsbn(book.isbn, opts)) : null,
@@ -96,7 +106,7 @@ export async function enrichment(
 }
 
 /** Completa un libro y lo guarda. Devuelve si cambió algo. */
-export async function enrichBook(bookId: string, opts: FetchOptions = {}, known?: Map<string, WikidataInfo>): Promise<boolean> {
+export async function enrichBook(bookId: string, opts: FetchOptions = {}, known?: Map<string, WikidataInfo | null>): Promise<boolean> {
   const book = await db.books.get(bookId)
   if (!book || book.deleted) return false
   const { patch, wd, failed } = await enrichment(book, opts, known)
