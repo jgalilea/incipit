@@ -184,6 +184,12 @@ Además:
   que bloqueen el servidor.»
 - ¿Repasar los libros ya completados con el respaldo de Open Library? «No hagas pasada a ninguna librería.»
 
+## Ronda 17 — Reorganizar las fases que quedan (25-12-2026)
+
+- «Vamos a reestructurar las dos fases que quedan. La siguiente debe tener el escáner de ISBN, estadísticas avanzadas,
+  temáticas/géneros, ediciones de países de habla hispana, traducir sinopsis. Última fase: rendimiento, arreglos y resto
+  de cosas.»
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

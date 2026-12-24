@@ -111,7 +111,7 @@ en inglés. Hay que medir, con la biblioteca real y el mismo método que la prue
 
 - [ ] **Google Books** (pendiente: hace falta una clave propia; sin clave da cuota agotada): ediciones españolas, portadas y, sobre todo,
   **sinopsis en español**. Medir cobertura y calidad, y el consumo frente a la cuota de 1.000 consultas al día. La clave
-  iría como secreto del Worker. Si compensa, adelantar a la fase 2 el respaldo previsto en la fase 4.
+  iría como secreto del Worker. Si compensa, adelantar a la fase 2 el respaldo previsto (hoy, en la fase 5).
 - [x] **BNE** (datos.bne.es): catálogo oficial español. Fiabilidad, velocidad, CORS y qué datos da (títulos y editoriales
   de las ediciones españolas; sin portadas ni sinopsis).
 - [x] **Wikidata y Wikipedia en español:** título en español, saga y orden, país del autor (lo necesita el resumen) y
@@ -248,29 +248,17 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
 
 ---
 
-## Fase 4 — Pulido y extras (cuando apetezca)
+## Fase 4 — Escáner, géneros, estadísticas, ediciones hispanas y traducción
 
-- [ ] **Google Books** con nuestra clave como secreto del Worker, solo como respaldo: ediciones españolas y portadas que faltan en Open Library. Ojo con la cuota de 1.000 consultas al día.
-- [ ] **Traducción de sinopsis:** botón «Traducir» (traductor del navegador; si no lo hay, Workers AI con caché).
-- [ ] Escáner de ISBN con la cámara (sin decidir).
-- [ ] Cómics y manga, si algún día interesan.
-- [ ] Email con enlace mágico, si algún día hay dominio propio.
-- [ ] Rendimiento con bibliotecas grandes (listas virtualizadas).
-- ~~Descubrir libros por temáticas~~: pasa a la fase 5, porque necesita los mismos datos de géneros.
-- [ ] **Ediciones de otros países de habla hispana** en Ajustes (México, Argentina…; hoy solo España). Pedido el
-  22-12-2026 y aplazado aquí.
+Reorganizada con el usuario el 25-12-2026: junta lo que antes estaba repartido entre la fase 4 («cuando apetezca») y
+la fase 5 (géneros y estadísticas, pedida el 23-12-2026). Los géneros van antes que las estadísticas, el resumen y las
+temáticas, porque los necesitan.
 
----
+**Terminada cuando:** el usuario añade un libro escaneando su ISBN con el móvil, cada libro tiene sus géneros en español
+(automáticos y corregibles a mano), el resumen y las estadísticas los usan y él las ve en el móvil, puede elegir otro
+país de habla hispana para las ediciones y traducir una sinopsis.
 
-## Fase 5 — Géneros y estadísticas avanzadas
-
-Pedido por el usuario el 23-12-2026 (al cerrar la fase 3). No hace falta esperar a la fase 4, que es «cuando apetezca»:
-el orden lo decide el usuario. Los géneros van primero porque las estadísticas, el resumen y las temáticas los necesitan.
-
-**Terminada cuando:** cada libro tiene sus géneros en español (automáticos y corregibles a mano), el resumen y las
-estadísticas los usan, y el usuario ve sus estadísticas nuevas en el móvil.
-
-### 5.1 Datos de géneros
+### 4.1 Datos de géneros
 Hoy no hay géneros: el libro no tiene ese campo. De Open Library se guardan los temas de la obra (`works.subjects`, hasta
 20), pero no se usan. **Medido con la biblioteca real (23-12-2026):** 206 de 275 obras emparejadas traen temas (75 %),
 unos 12 por obra y 2.029 distintos, muy sucios (inglés, francés y español mezclados; «new york times bestseller»,
@@ -287,15 +275,15 @@ unos 12 por obra y 2.029 distintos, muy sucios (inglés, francés y español mez
   cambia nadie, como la saga.
 - [ ] Completar en segundo plano los libros que ya hay (como con Wikidata y la BNE).
 
-### 5.2 Géneros en la app
+### 4.2 Géneros y temáticas en la app
 - [ ] Mostrarlos en la ficha y filtrar los estantes por género.
 - [ ] En el **resumen**: los géneros más leídos del periodo; decidir con un boceto si también van en la imagen (dentro
   de las plantillas que hay o en una nueva de géneros).
-- [ ] **Descubrir libros por temáticas** (pedido el 23-12-2026, antes en la fase 4): explorar por temas (fantasía, novela
+- [ ] **Descubrir libros por temáticas** (pedido el 23-12-2026): explorar por temas (fantasía, novela
   negra, historia…) y buscar por temática, además de por título, autor o ISBN. Fuentes posibles: las materias de Open
   Library (`/subjects`) y los géneros de Wikidata. Diseñarlo con un boceto.
 
-### 5.3 Estadísticas avanzadas
+### 4.3 Estadísticas avanzadas
 Referencia (búsqueda del 23-12-2026): **StoryGraph** enseña gratis gráficos por estado de ánimo, ritmo, número de
 páginas (menos de 300, de 300 a 499, más de 500) y género, y estadísticas de los pendientes; tocar un trozo de un gráfico
 lista sus libros. Su suscripción *Plus* añade **filtros** (un periodo libre, ficción o no ficción, una etiqueta, un
@@ -317,11 +305,38 @@ reseñar; aquí, sin red social, solo podría marcarlos cada uno en sus libros (
   - comparar dos periodos (año contra año).
 - [ ] Construirlo con pruebas (la lógica, en `src/lib/stats.ts`, como la del resumen).
 
+
+### 4.4 Escáner de ISBN
+- [ ] Añadir un libro escaneando el código de barras (EAN-13) con la cámara del móvil. El lector de QR de la fase 3 ya usa
+  la cámara (`Permissions-Policy: camera=(self)`): reutilizarlo. Decidir con un boceto dónde va (Buscar, el botón de
+  añadir) y qué pasa si el ISBN no está en Open Library (la BNE, alta a mano con el ISBN puesto).
+
+### 4.5 Ediciones de otros países de habla hispana
+- [ ] En Ajustes, elegir el país de las ediciones (México, Argentina…; hoy solo España). Pedido el 22-12-2026. Afecta a
+  cómo se elige la edición principal (hoy, ISBN 978-84 y editoriales de España) y a la BNE (solo ISBN de España).
+
+### 4.6 Traducir sinopsis
+- [ ] Botón «Traducir» en las sinopsis que no estén en español (las de Open Library, casi siempre en inglés): el
+  traductor del navegador si lo hay; si no, Workers AI con caché. Decidir con el usuario si se usa Workers AI (gasta del
+  plan gratuito y pasa por el servidor).
+
+---
+
+## Fase 5 — Rendimiento, arreglos y resto
+
+Lo que quede, sin orden fijo (reorganizada con el usuario el 25-12-2026):
+- [ ] Rendimiento con bibliotecas grandes (listas virtualizadas) y lo que salga de medir.
+- [ ] Arreglos de lo que salga del uso diario.
+- [ ] **Google Books** con nuestra clave como secreto del Worker, solo como respaldo: ediciones españolas y portadas que
+  faltan en Open Library. Ojo con la cuota de 1.000 consultas al día.
+- [ ] Cómics y manga, si algún día interesan.
+- [ ] Email con enlace mágico, si algún día hay dominio propio.
+
 ---
 
 ## Pendiente de decidir o de recibir del usuario
 
-- Escáner de ISBN (fase 4).
-- Fase 5: qué fuentes de géneros, la lista de géneros y qué estadísticas entran (con bocetos).
+- Fase 4: qué fuentes de géneros, la lista de géneros, qué estadísticas entran, dónde va el escáner de ISBN y si se usa
+  Workers AI para traducir (con bocetos).
 - Subir y desplegar: siempre preguntando antes (un push a `main` es producción: Workers Builds lo despliega).
 - Cierre de la fase 1: que el usuario confirme que usa a diario la app instalada con su biblioteca real.
