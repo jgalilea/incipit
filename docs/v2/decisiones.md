@@ -306,7 +306,8 @@ Detalles de implementación que no cambian ninguna decisión anterior. Se pueden
     Library si es la misma saga en alguna de sus etiquetas. La de Goodreads o la del usuario no se tocan, y una de Open
     Library la sustituye después la de Wikidata aunque esté solo en inglés. Sin consultas nuevas: las ediciones ya se
     guardaron al emparejar (solo la primera página). Solo para los libros que se completen desde ahora; los ya
-    completados no se repasan (sería volver a preguntar a Wikidata por toda la biblioteca).
+    completados no se repasan, ni siquiera con una pasada solo de Open Library (confirmado con el usuario el 24-12-2026:
+    «no hagas pasada a ninguna librería»).
   - **Sinopsis: español primero** (confirmado con el usuario el 24-12-2026): el resumen de la Wikipedia en español si
     existe; si no, la descripción de Open Library (casi siempre en inglés).
 - **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en

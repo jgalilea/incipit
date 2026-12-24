@@ -182,6 +182,7 @@ Además:
   Library de respaldo, y sinopsis en español primero.
 - ¿Completar los libros por el servidor si Wikidata bloquea al navegador? «No, no debería ir por servidor, no queremos
   que bloqueen el servidor.»
+- ¿Repasar los libros ya completados con el respaldo de Open Library? «No hagas pasada a ninguna librería.»
 
 ## Ronda 9 — Cierre de la sesión
 
