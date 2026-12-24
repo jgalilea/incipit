@@ -3,6 +3,8 @@
  * Library (decidido con el usuario el 22-12-2026; medido en analisis.md §9):
  *  - Wikidata: saga y número (nombre en español si existe), país del autor,
  *    título en español y artículo de la Wikipedia en español.
+ *  - Open Library (sus ediciones, ya guardadas al emparejar): la saga si
+ *    Wikidata no la tiene, o su número si Wikidata no lo trae (olSeries.ts).
  *  - BNE: título y páginas de las ediciones de España, más fiables que los de
  *    Open Library.
  * Todo es opcional: si una fuente falla o no tiene el libro, se sigue igual.
@@ -13,7 +15,8 @@ import type { Book } from '../lib/model'
 import { toWork } from './apply'
 import { bneByIsbn, bneTitleFits } from './bne'
 import { isSpanishIsbn } from './language'
-import { getAuthor, getWork, type FetchOptions } from './openLibrary'
+import { getAuthor, getEditions, getWork, type FetchOptions } from './openLibrary'
+import { sameSeries, seriesFromEditions } from './olSeries'
 import { splitTitle } from './text'
 import { findWikidata, type WikidataInfo } from './wikidata'
 import { latinAuthorsOfWork, romanizeWith } from './authors'
@@ -93,14 +96,29 @@ export async function enrichment(
     // Siempre se sustituyen (aunque vengan vacíos): los antiguos podían estar mal (ver enrichState.ts).
     patch.countries = wd.countries
     // La saga que escribió el usuario no se toca. La de Wikidata manda si está en
-    // español; si solo está en inglés, se queda la de Goodreads si la había.
-    if (wd.series && book.seriesSource !== 'manual' && (wd.series.spanish || !book.series)) {
+    // español; si solo está en inglés, se queda la de Goodreads si la había (la de
+    // Open Library no: es el respaldo).
+    if (wd.series && book.seriesSource !== 'manual' && (wd.series.spanish || !book.series || book.seriesSource === 'openlibrary')) {
       patch.series = wd.series.name
       patch.seriesIndex = wd.series.index ?? book.seriesIndex
       patch.seriesSource = 'wikidata'
     }
     // Sin edición en el catálogo, el título en español de la obra es mejor que el de Goodreads.
     if (!book.editionId && book.language === 'es' && wd.titleEs && !patch.title) patch.title = wd.titleEs
+  }
+
+  // Respaldo de Open Library, solo con la respuesta de Wikidata (si no respondió, se espera a otra pasada).
+  const series = patch.series ?? book.series
+  const fromWikidata = patch.seriesSource === 'wikidata' || (!patch.seriesSource && book.seriesSource === 'wikidata')
+  const noSeries = !series && book.seriesSource !== 'manual'
+  const noIndex = !!wd?.series && fromWikidata && !(patch.seriesIndex ?? book.seriesIndex)
+  if (book.workId && !failed && (noSeries || noIndex)) {
+    // Las ediciones ya se guardaron al emparejar el libro: casi nunca hace falta pedirlas.
+    const editions = await getEditions(book.workId, { persist: true, ...opts, max: 200 }).catch(() => [])
+    const ol = seriesFromEditions(editions)
+    if (ol && noSeries) Object.assign(patch, { series: ol.name, seriesIndex: ol.index, seriesSource: 'openlibrary' })
+    // El número, solo si es la misma saga (Open Library la nombra a menudo en inglés: «Tales of the Otori»).
+    else if (ol && noIndex && sameSeries(ol.name, wd!.series!.labels ?? [wd!.series!.name])) patch.seriesIndex = ol.index
   }
   return { patch, wd, failed }
 }

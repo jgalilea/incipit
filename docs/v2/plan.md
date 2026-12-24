@@ -236,6 +236,8 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
 - [x] **Wikidata, más eficiente** (24-12-2026): las obras sin enlace también van agrupadas al completar; pruebas de
   extremo a extremo de lo que se pide a Wikidata (completar, vincular, navegador rechazado) y de la nota con salto de
   línea. Alternativas medidas en [analisis.md](analisis.md) §9.
+- [x] **Saga de Open Library de respaldo** (24-12-2026): si Wikidata no tiene la saga (o su número), la de las ediciones
+  de Open Library que repitan al menos dos (`src/catalog/olSeries.ts`). Pruebas de lógica y de extremo a extremo.
 - [ ] Unir `fase-3` con `main` y cambiar el comando de Workers Builds a `npx cf deploy --prebuilt`.
 - [ ] Que el usuario vincule su móvil con otro dispositivo y lo use (condición de «terminada»).
 

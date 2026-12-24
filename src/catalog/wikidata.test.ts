@@ -104,7 +104,7 @@ describe('la obra en Wikidata', () => {
     expect(info).toEqual({
       item: 'Q2778373',
       titleEs: 'El imperio final',
-      series: { item: 'Q268100', name: 'Nacidos de la bruma', spanish: true, index: '1' },
+      series: { item: 'Q268100', name: 'Nacidos de la bruma', spanish: true, index: '1', labels: ['Nacidos de la bruma'] },
       countries: ['Estados Unidos'],
       wikipediaEs: 'El imperio final (novela)',
     })

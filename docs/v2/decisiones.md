@@ -295,6 +295,18 @@ Detalles de implementación que no cambian ninguna decisión anterior. Se pueden
   - **BNE:** título y páginas de las ediciones de España. El título solo se acepta si la mayoría de sus palabras están en
     algún título conocido del libro (a veces el ISBN apunta a otro libro).
   - La saga escrita a mano no la cambia nadie. Si una fuente falla por la red, se reintenta en otra pasada.
+  - **Open Library, respaldo de la saga** (decidido con el usuario el 24-12-2026, tras proponer él «Open Library siempre y
+    Wikidata de respaldo»; medido en analisis.md §9). Open Library ya es la fuente de título, autores, ediciones,
+    portadas, año, ISBN y editorial; Wikidata solo completa. En las sagas se queda **Wikidata primero**: el campo «series»
+    de Open Library mezcla sagas con colecciones de editorial y como fuente principal acertaba menos de lo que fallaba.
+    Si Wikidata ya respondió y no trae saga, vale la de las ediciones de Open Library que repitan al menos dos (con
+    número ≤ 20, sin colecciones), con `seriesSource: openlibrary`; si trae la saga sin número, el número de Open
+    Library si es la misma saga en alguna de sus etiquetas. La de Goodreads o la del usuario no se tocan, y una de Open
+    Library la sustituye después la de Wikidata aunque esté solo en inglés. Sin consultas nuevas: las ediciones ya se
+    guardaron al emparejar (solo la primera página). Solo para los libros que se completen desde ahora; los ya
+    completados no se repasan (sería volver a preguntar a Wikidata por toda la biblioteca).
+  - **Sinopsis: español primero** (confirmado con el usuario el 24-12-2026): el resumen de la Wikipedia en español si
+    existe; si no, la descripción de Open Library (casi siempre en inglés).
 - **Seguridad:** CSP estricta sin scripts de terceros (el único script en línea, el del tema, va por hash), generada en
   cada build en el `_headers` de los recursos estáticos (`.cloudflare/output/v1/workers/default/assets/_headers`). Desde
   la fase 3 permite además Turnstile (`script-src` y `frame-src` de `challenges.cloudflare.com`) y la cámara de la propia

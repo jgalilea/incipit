@@ -259,6 +259,17 @@ Tras el bloqueo de Wikimedia al Brave del usuario («tráfico SPARQL automático
 - **Open Library (campo `series` de las ediciones):** medido con la biblioteca real (respuestas en caché). De 140
   libros de saga según Goodreads, Open Library trae esa saga en 71 (51 %), otra cosa en 26 (colecciones de la
   editorial, o el nombre en otro idioma) y nada en 43. Útil como apoyo, no como sustituto.
+  - **Como fuente principal** (pregunta del usuario: «usar Open Library siempre y Wikidata de respaldo»), tomando la
+    primera serie con número que no se repita en libros de otros autores: de los 140 libros de saga acierta 31, pone
+    otra saga o una colección en 48 y nada en 61; y de los 135 sin saga, se la inventa a 40. Con reglas más estrictas
+    (sin colecciones, tomo ≤ 20, la misma saga con otro número en otro libro del autor): 35 bien, 28 mal, 36 inventadas.
+    Descartado: el usuario eligió Wikidata primero y Open Library de respaldo.
+  - **Como respaldo** (lo que hace la app desde el 24-12-2026, `src/catalog/olSeries.ts`, medido con su código): solo
+    vale una saga con número de tomo (≤ 20), que no sea una colección y que repitan al menos dos ediciones de la obra.
+    De las 163 obras sin saga en Wikidata (42 con saga en Goodreads), pone 6 bien (2 con el nombre en inglés: «Empire
+    of the Vampire», «Earthsea Cycle») y 1 colección, «Ave fénix», que se añadió a la lista de colecciones. De las 20
+    con saga de Wikidata sin número, completa el número de 5, solo si Open Library nombra la misma saga en alguna de
+    sus etiquetas («Tales of the Otori» = «Leyendas de los Otori»); con otra saga (Cosmere frente a Mistborn), no.
 - **Goodreads:** la exportación ya trae la saga en el título (`seriesSource: goodreads`), pero solo al importar.
 - **BNE (campos 490/830 del MARC):** sin medir. Suele traer la colección de la editorial más que la saga.
 - **Google Books:** pendiente de clave (ver arriba). **ISFDB:** solo ciencia ficción y fantasía.

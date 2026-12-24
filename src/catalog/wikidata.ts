@@ -150,6 +150,8 @@ export interface WikidataSeries {
   /** Nombre en español (si no, el inglés). */
   spanish: boolean
   index?: string
+  /** Todas sus etiquetas (español, multilingüe, inglés): para reconocerla con otro nombre en Open Library. */
+  labels?: string[]
 }
 
 export interface WikidataInfo {
@@ -207,7 +209,8 @@ export function parseDetails(rows: Binding[]): WikidataInfo | null {
     wiki ??= r.wiki?.value
     const s = qid(r.s?.value)
     const label = seriesName(r)
-    if (s && label && !series.has(s)) series.set(s, { item: s, ...label, index: r.n?.value })
+    const labels = [r.ses?.value, r.smul?.value, r.sen?.value].filter((l): l is string => !!l)
+    if (s && label && !series.has(s)) series.set(s, { item: s, ...label, index: r.n?.value, labels })
   }
   return {
     item: qid(rows[0]!.w?.value)!,

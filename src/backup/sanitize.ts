@@ -134,7 +134,7 @@ export function sanitizeBook(v: unknown, today: IsoDate, m: SanitizeMode = {}): 
     goodreadsFormat: t(v.goodreadsFormat, 60),
     match: match(v.match, m),
     isComic: flag(v.isComic, m),
-    seriesSource: oneOf(v.seriesSource, ['goodreads', 'wikidata', 'manual'] as const),
+    seriesSource: oneOf(v.seriesSource, ['goodreads', 'wikidata', 'openlibrary', 'manual'] as const),
     countries: Array.isArray(v.countries) ? strings(v.countries, 10, 80, m) : undefined,
     enrichedAt: int(v.enrichedAt, 0, Number.MAX_SAFE_INTEGER),
     dataReviewed: flag(v.dataReviewed, m),

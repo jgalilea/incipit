@@ -329,6 +329,8 @@ export interface OLEdition {
   languages?: { key: string }[]
   physical_format?: string
   edition_name?: string
+  /** Sagas o colecciones de la editorial, a mano («Tales of the Otori, #1», «Booket»). */
+  series?: string[]
   works?: { key: string }[]
 }
 

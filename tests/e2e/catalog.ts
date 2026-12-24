@@ -17,6 +17,8 @@ interface Ed {
   covers?: number[]
   languages?: { key: string }[]
   physical_format?: string
+  /** Sagas o colecciones de la editorial, como las escribe Open Library. */
+  series?: string[]
 }
 
 interface W {
@@ -217,6 +219,19 @@ export const WORKS: W[] = [
         number_of_pages: 1800,
         covers: [12001],
       }),
+    ],
+  },
+  // Una saga que Wikidata no tiene: solo la traen las ediciones de Open Library (en inglés, y con una colección).
+  {
+    id: 'OL13W',
+    title: 'A Wizard of Earthsea',
+    author: { key: '/authors/OL13A', name: 'Ursula K. Le Guin' },
+    year: 1968,
+    description: 'Gavilán, aprendiz de mago en Terramar.',
+    editions: [
+      ed(131, { title: 'Un mago de Terramar', publishers: ['Minotauro'], publish_date: '2018', isbn_13: ['9788445005750'], covers: [13001], series: ['Minotauro ; 12'] }),
+      ed(132, { title: 'A Wizard of Earthsea', publishers: ['Clarion'], publish_date: '2012', isbn_13: ['9780547722023'], series: ['The Earthsea Cycle, #1'] }),
+      ed(133, { title: 'A Wizard of Earthsea', publishers: ['Puffin'], publish_date: '1971', isbn_13: ['9780140304770'], series: ['Earthsea Cycle #1'] }),
     ],
   },
   // Una saga con la misma obra repetida en Open Library (como «Juramentada»): la 2.ª no tiene enlace en Wikidata.

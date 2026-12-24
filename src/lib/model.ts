@@ -99,7 +99,7 @@ export interface Book extends Syncable {
   /** Cómic o manga detectado al importar. */
   isComic?: boolean
   /** De dónde sale la saga: la que escribe el usuario no la cambia nadie. */
-  seriesSource?: 'goodreads' | 'wikidata' | 'manual'
+  seriesSource?: 'goodreads' | 'wikidata' | 'openlibrary' | 'manual'
   /** Países de los autores, en español (Wikidata): los usa el resumen anual. */
   countries?: string[]
   /** Cuándo se completó con Wikidata y la BNE (si falta, está pendiente). */
