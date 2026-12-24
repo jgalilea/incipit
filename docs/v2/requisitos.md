@@ -180,6 +180,8 @@ Además:
 - «En realidad deberíamos usar Open Library siempre y Wikidata como respaldo para los datos que no vengan en Open
   Library o que sean incorrectos o incompletos.» Medido con su biblioteca, eligió: sagas de Wikidata primero con Open
   Library de respaldo, y sinopsis en español primero.
+- ¿Completar los libros por el servidor si Wikidata bloquea al navegador? «No, no debería ir por servidor, no queremos
+  que bloqueen el servidor.»
 
 ## Ronda 9 — Cierre de la sesión
 

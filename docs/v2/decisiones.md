@@ -178,7 +178,9 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
 - **Plan B de Wikidata: a través del servidor si rechaza al navegador** (decidido con el usuario el 23-12-2026). Los
   catálogos se siguen consultando desde el navegador de cada uno; solo si Wikidata lo rechaza (403/429, o sin respuesta
   legible), lo que pide el usuario (Buscar, la ficha previa) va por `POST /api/wikidata` y se recuerda una hora (mientras,
-  no se insiste desde el navegador). Lo de fondo (completar la biblioteca) nunca va por el servidor. El servidor no es un
+  no se insiste desde el navegador). Lo de fondo (completar la biblioteca) nunca va por el servidor: confirmado con el
+  usuario el 24-12-2026 («no queremos que bloqueen el servidor»); un navegador rechazado deja sus libros pendientes
+  hasta que Wikidata lo vuelva a aceptar. El servidor no es un
   intermediario abierto: recibe el tipo de consulta y sus datos y la arma con las mismas funciones que la app
   (`src/catalog/sparql.ts`), con 60 consultas por minuto y por IP, se presenta con el contacto de la app en el
   User-Agent y no guarda ni registra lo consultado (lo dice la página de privacidad). Además, 600 consultas por minuto
