@@ -1,4 +1,5 @@
 import { formatDateDots, MONTHS, today as todayOf } from '../lib/dates'
+import { byMainGenre, genreName } from '../lib/genres'
 import type { Book } from '../lib/model'
 import { SEASONS, seasonName, type Period, type Summary } from '../lib/stats'
 import type { ExportCover, ExportData } from './render'
@@ -14,6 +15,13 @@ const HEADINGS: Record<Exclude<Period['kind'], 'season'>, string> = {
 }
 
 const heading = (p: Period) => (p.kind === 'season' ? `Mi ${SEASONS[p.season].toLowerCase()} en libros` : HEADINGS[p.kind])
+const genreHeading = (p: Period) => (p.kind === 'range' || p.kind === 'all' ? 'Mis géneros' : heading(p).replace('en libros', 'en géneros'))
+
+/** El titular de la plantilla «Géneros»: el que más (o los dos que empatan arriba). */
+export function genreTitle(genres: { name: string; count: number }[]): string {
+  const top = genres.filter((g) => g.count === genres[0]?.count).map((g) => g.name.toLowerCase())
+  return top.length > 2 ? 'Un poco de todo' : `Sobre todo, ${top.join(' y ')}`
+}
 
 /** Etiqueta corta del periodo para la imagen. */
 export function exportPeriodLabel(p: Period, s: Summary): string {
@@ -27,7 +35,8 @@ export function exportPeriodLabel(p: Period, s: Summary): string {
     case 'range':
       return `${formatDateDots(s.from)} — ${formatDateDots(s.to)}`
     case 'all':
-      return `Desde ${s.from.slice(0, 4)}`
+      // Sin ninguna lectura con fecha no hay año de inicio que decir.
+      return s.books && !s.dated ? 'Siempre' : `Desde ${s.from.slice(0, 4)}`
   }
 }
 
@@ -58,11 +67,20 @@ export function exportData(s: Summary, p: Period, favorite?: Book, today: string
   // Portadas de cada fila del calendario: lo terminado en ese mes (o año).
   const byKey = new Map<string, ExportCover[]>()
   for (const e of s.entries) {
-    const key = bs[0]?.key.length === 4 ? e.reading.end!.slice(0, 4) : e.reading.end!.slice(0, 7)
+    // Las de fecha desconocida no van en ningún mes.
+    if (!e.reading.end) continue
+    const key = bs[0]?.key.length === 4 ? e.reading.end.slice(0, 4) : e.reading.end.slice(0, 7)
     byKey.set(key, [...(byKey.get(key) ?? []), cover(e.book)])
   }
   const end = s.to < today ? s.to : today
+  const genres = byMainGenre([...new Map(s.entries.map((e) => [e.book.id, e.book])).values()]).map((g) => ({
+    name: genreName(g.id),
+    count: g.books.length,
+  }))
   return {
+    genreHeading: genreHeading(p),
+    genreTitle: genreTitle(genres),
+    genres,
     heading: heading(p),
     period: exportPeriodLabel(p, s),
     books: s.books,
@@ -79,6 +97,6 @@ export function exportData(s: Summary, p: Period, favorite?: Book, today: string
       { label: 'Relecturas', value: num(s.rereads) },
     ],
     // Con el periodo en curso, hasta hoy.
-    footer: `${formatDateDots(s.from).slice(0, 5)} — ${formatDateDots(end).slice(0, 5)}.${end.slice(0, 4)}`,
+    footer: s.books && !s.dated ? '' : `${formatDateDots(s.from).slice(0, 5)} — ${formatDateDots(end).slice(0, 5)}.${end.slice(0, 4)}`,
   }
 }

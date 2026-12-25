@@ -1,6 +1,6 @@
 /**
  * Despliegue en Cloudflare: un solo Worker sirve la PWA (recursos estáticos) y
- * la API de cuentas y sincronización (worker/, en /api/*). Diseño en
+ * la API de cuentas y sincronización, el plan B de Wikidata y la traducción (worker/, en /api/*). Diseño en
  * docs/v2/sincronizacion.md.
  *
  * - La build (`npm run build`, con el plugin de Cloudflare para Vite) deja la
@@ -36,6 +36,11 @@ export default defineConfig({
       WIKIDATA_LIMIT: bindings.rateLimit({ namespace: '1003', simple: { limit: 60, period: 60 } }),
       // …y 600 por minuto entre todos (por centro de datos): muchas IP no pueden cargar a Wikidata en nombre de Incipit.
       WIKIDATA_GLOBAL_LIMIT: bindings.rateLimit({ namespace: '1004', simple: { limit: 600, period: 60 } }),
+      // Traducir sinopsis (worker/translate.ts). En local no se usa (respuesta simulada).
+      AI: bindings.ai(),
+      // Traducciones: 10 por minuto y por IP, y 60 entre todos (la IA gratuita tiene un cupo diario).
+      TRANSLATE_LIMIT: bindings.rateLimit({ namespace: '1005', simple: { limit: 10, period: 60 } }),
+      TRANSLATE_GLOBAL_LIMIT: bindings.rateLimit({ namespace: '1006', simple: { limit: 60, period: 60 } }),
       // Clave secreta del widget de Turnstile (crear cuenta).
       TURNSTILE_SECRET: bindings.secret(),
     },

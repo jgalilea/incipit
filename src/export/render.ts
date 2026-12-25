@@ -28,13 +28,14 @@ export interface ExportCover {
   coverId?: number
 }
 
-export type Template = 'e' | 'tipo' | 'muro' | 'cal'
+export type Template = 'e' | 'tipo' | 'muro' | 'cal' | 'gen'
 
 export const TEMPLATES: Record<Template, string> = {
   e: 'Completa',
   tipo: 'Tipográfica',
   muro: 'Muro',
   cal: 'Calendario',
+  gen: 'Géneros',
 }
 
 export interface ExportData {
@@ -49,6 +50,10 @@ export interface ExportData {
   bestMonth?: string
   stats: { label: string; value: string }[]
   footer: string
+  /** La plantilla «Géneros»: cabecera, titular y libros por género principal, de más a menos. */
+  genreHeading: string
+  genreTitle: string
+  genres: { name: string; count: number }[]
 }
 
 /** Una portada cargada (o null si no hay o falla: se dibuja la tipográfica). */
@@ -197,6 +202,7 @@ export async function renderSummary(
   if (template === 'tipo') return renderTipo(data, format, accent)
   if (template === 'muro') return renderMuro(data, format, accent, loadCover, onProgress)
   if (template === 'cal') return renderCal(data, format, accent, loadCover, onProgress)
+  if (template === 'gen') return renderGen(data, format, accent)
   return renderE(data, format, accent, loadCover, onProgress)
 }
 
@@ -318,7 +324,8 @@ async function renderE(
   // Lo de abajo (meses, datos, pie) tiene altura fija; el mosaico ocupa lo que sobra.
   const statRows = L.grid === 2 ? 2 : 1
   const statsH = 12 + statRows * (7 + L.statSize + 4 + 8 + 8)
-  const monthsH = 10 + 10 + 6 + L.bars
+  // Sin ninguna lectura con fecha no hay barras: las portadas ocupan su sitio.
+  const monthsH = data.months.length ? 10 + 10 + 6 + L.bars : 0
   const footH = 8 + 11
   const bottomH = monthsH + statsH + footH + pb
   const mosaicH = H - y - bottomH - L.gapS
@@ -345,29 +352,31 @@ async function renderE(
 
   // Páginas por mes
   // En periodos largos, las barras van por año.
-  const byYear = /^\d{4}$/.test(data.rows[0]?.label ?? '')
-  caps(byYear ? 'Páginas por año' : 'Páginas por mes', px, y + 8, 8.5, 'left', 0.85)
-  if (data.bestMonth) caps(`${byYear ? 'Mejor año' : 'Mejor mes'} · ${data.bestMonth}`, W - px, y + 8, 8.5, 'right', 0.85)
-  y += 16
-  const max = Math.max(1, ...data.months.map((x) => x.pages))
-  const best = data.months.reduce((b, x, i) => (x.pages > (data.months[b]?.pages ?? -1) ? i : b), 0)
-  const cols = data.months.length
-  const colGap = 4
-  const colW = (innerW - (cols - 1) * colGap) / cols
-  const baseY = y + L.bars - 10
-  data.months.forEach((mo, i) => {
-    const x = px + i * (colW + colGap)
-    const h = mo.pages ? Math.max(2, (mo.pages / max) * L.barMax) : 2
-    ctx.fillStyle = i === best && mo.pages ? ink : withAlpha(ink, 0.5)
-    ctx.fillRect(x, baseY - h, colW, h)
-    ctx.fillStyle = ink
-    font(700, 8)
-    ctx.textAlign = 'center'
-    ctx.fillText(mo.letter, x + colW / 2, baseY + 9)
-    if (i === best && mo.pages && L.figure) ctx.fillText(mo.pages.toLocaleString('es-ES'), x + colW / 2, baseY - h - 4)
-    ctx.textAlign = 'left'
-  })
-  y += L.bars + 6
+  if (data.months.length) {
+    const byYear = /^\d{4}$/.test(data.rows[0]?.label ?? '')
+    caps(byYear ? 'Páginas por año' : 'Páginas por mes', px, y + 8, 8.5, 'left', 0.85)
+    if (data.bestMonth) caps(`${byYear ? 'Mejor año' : 'Mejor mes'} · ${data.bestMonth}`, W - px, y + 8, 8.5, 'right', 0.85)
+    y += 16
+    const max = Math.max(1, ...data.months.map((x) => x.pages))
+    const best = data.months.reduce((b, x, i) => (x.pages > (data.months[b]?.pages ?? -1) ? i : b), 0)
+    const cols = data.months.length
+    const colGap = 4
+    const colW = (innerW - (cols - 1) * colGap) / cols
+    const baseY = y + L.bars - 10
+    data.months.forEach((mo, i) => {
+      const x = px + i * (colW + colGap)
+      const h = mo.pages ? Math.max(2, (mo.pages / max) * L.barMax) : 2
+      ctx.fillStyle = i === best && mo.pages ? ink : withAlpha(ink, 0.5)
+      ctx.fillRect(x, baseY - h, colW, h)
+      ctx.fillStyle = ink
+      font(700, 8)
+      ctx.textAlign = 'center'
+      ctx.fillText(mo.letter, x + colW / 2, baseY + 9)
+      if (i === best && mo.pages && L.figure) ctx.fillText(mo.pages.toLocaleString('es-ES'), x + colW / 2, baseY - h - 4)
+      ctx.textAlign = 'left'
+    })
+    y += L.bars + 6
+  }
 
   // Datos
   rule(px, y, innerW, 2, ink)
@@ -443,7 +452,7 @@ async function renderTipo(data: ExportData, format: ExportFormat, accent: Accent
   }
   const lineH = T.line + 14
   const favH = fav ? 10 + 12 + favLines.length * favSize * 1.02 + 6 : 0
-  const barsH = T.bars ? T.bars + 14 : 0
+  const barsH = T.bars && data.rows.length ? T.bars + 14 : 0
 
   // La cifra, tan grande como quepa a lo ancho y en el alto que queda libre.
   const numTop = pad + 26
@@ -462,7 +471,7 @@ async function renderTipo(data: ExportData, format: ExportFormat, accent: Accent
 
   // De abajo arriba: barras, favorito y las tres líneas.
   let y = H - pad
-  if (T.bars) {
+  if (barsH) {
     const max = Math.max(1, ...data.rows.map((r) => r.pages))
     const gap = 4
     const colW = (innerW - (data.rows.length - 1) * gap) / data.rows.length
@@ -697,6 +706,105 @@ async function renderCal(
   font(800, 11, -0.04)
   ctx.textAlign = 'right'
   ctx.fillText('incipit', W - px, H - pb)
+  ctx.textAlign = 'left'
+  return canvas
+}
+
+/* ----------------------------------------------------------- géneros */
+
+const GEN = {
+  '916': { title: 58, rows: [30, 23, 18], pad: 14 },
+  '45': { title: 48, rows: [26, 20, 16], pad: 10 },
+  '11': { title: 38, rows: [21, 17, 14], pad: 8 },
+} as const
+
+/** Alto de una fila: la letra, el filete y el aire. */
+const genRowHeight = (size: number, pad: number) => size + pad
+/** Encoger las filas más que esto ya no se lee: las que no quepan se resumen. */
+const GEN_MIN_SCALE = 0.62
+
+/**
+ * Cuántas filas de géneros caben en `available` y a qué escala: primero se encogen (hasta
+ * `GEN_MIN_SCALE`) y, si aún no caben, se dejan las primeras y una línea con las que faltan.
+ */
+export function genreRows(count: number, format: ExportFormat, available: number): { shown: number; scale: number } {
+  const { rows, pad } = GEN[format]
+  const height = (n: number) =>
+    Array.from({ length: n }, (_, i) => genRowHeight(rows[Math.min(i, rows.length - 1)]!, pad)).reduce((a, b) => a + b, 0)
+  const scale = Math.min(1, available / Math.max(1, height(count)))
+  if (scale >= GEN_MIN_SCALE) return { shown: count, scale }
+  // La línea de «y n más» ocupa como una fila de las pequeñas.
+  const more = genRowHeight(rows[2], pad)
+  let shown = count - 1
+  while (shown > 1 && (height(shown) + more) * GEN_MIN_SCALE > available) shown--
+  return { shown, scale: Math.min(1, available / (height(shown) + more)) }
+}
+
+/** Sobre el acento: un titular con el género principal y, abajo, cada género con sus libros. */
+async function renderGen(data: ExportData, format: ExportFormat, accent: AccentId): Promise<HTMLCanvasElement> {
+  const { canvas, ctx, W, H } = await setup(format)
+  const { font, caps } = textTools(ctx)
+  const colors = accentById(accent).light
+  const L = GEN[format]
+  const pad = 20
+  const innerW = W - 2 * pad
+  ctx.fillStyle = colors.fill
+  ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = colors.on
+
+  caps(data.genreHeading, pad, pad + 8)
+  caps(data.period, W - pad, pad + 8, 8.5, 'right')
+  ctx.fillRect(pad, pad + 14, innerW, 1)
+
+  // El titular, en tres líneas como mucho y sin que ninguna palabra se salga.
+  let size: number = L.title
+  let lines: string[] = []
+  for (; size > 18; size -= 1) {
+    font(800, size, -0.055)
+    lines = wrap(ctx, data.genreTitle, innerW, 99)
+    if (lines.length <= 3 && lines.every((l) => ctx.measureText(l).width <= innerW)) break
+  }
+  let y = pad + 24 + size * 0.8
+  for (const line of lines) {
+    ctx.fillText(line, pad - size * 0.02, y)
+    y += size * 0.95
+  }
+
+  const footY = H - pad
+  const bottom = footY - 22
+  const { shown, scale } = genreRows(data.genres.length, format, bottom - (y - size * 0.95 + 18))
+  const rest = data.genres.length - shown
+  const sizes = data.genres.slice(0, shown).map((_, i) => L.rows[Math.min(i, L.rows.length - 1)]! * scale)
+  const moreSize = rest ? L.rows[2] * scale : 0
+  // Pegadas abajo: el hueco que sobra queda entre el titular y la lista.
+  let top = bottom - sizes.reduce((a, s) => a + genRowHeight(s, L.pad * scale), 0) - (rest ? genRowHeight(moreSize, L.pad * scale) : 0)
+  data.genres.slice(0, shown).forEach((g, i) => {
+    const h = genRowHeight(sizes[i]!, L.pad * scale)
+    ctx.fillRect(pad, top, innerW, i ? 1 : 2)
+    let s = sizes[i]!
+    font(700, s, -0.035)
+    const count = g.count.toLocaleString('es-ES')
+    const countW = ctx.measureText(count).width
+    // Un nombre largo se encoge hasta caber (no se corta).
+    while (s > 8 && ctx.measureText(g.name).width > innerW - countW - 12) font(700, (s -= 0.5), -0.035)
+    const base = top + h / 2 + sizes[i]! * 0.35
+    ctx.fillText(g.name, pad, base)
+    font(700, sizes[i]!, -0.035)
+    ctx.textAlign = 'right'
+    ctx.fillText(count, W - pad, base)
+    ctx.textAlign = 'left'
+    top += h
+  })
+  if (rest) {
+    ctx.fillRect(pad, top, innerW, 1)
+    font(700, moreSize, -0.02)
+    ctx.fillText(rest === 1 ? 'y un género más' : `y ${rest} géneros más`, pad, top + genRowHeight(moreSize, L.pad * scale) / 2 + moreSize * 0.35)
+  }
+
+  caps(`${data.books.toLocaleString('es-ES')} ${data.books === 1 ? 'libro' : 'libros'}`, pad, footY)
+  font(800, 11, -0.04)
+  ctx.textAlign = 'right'
+  ctx.fillText('incipit', W - pad, footY)
   ctx.textAlign = 'left'
   return canvas
 }

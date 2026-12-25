@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bneTitleFits, parseMarc } from './bne'
+import { authorName, bneTitleFits, parseMarc } from './bne'
 import { authorCountries, parseDetails, pickSeries } from './wikidata'
 
 const marc = (fields: string) =>
@@ -116,5 +116,32 @@ describe('BNE: XML más variado', () => {
     expect(parseMarc(xml)).toMatchObject({ title: 'Crónica de una muerte &lt;anunciada&gt;', pages: 137 })
     expect(unescape('&amp;lt;')).toBe('&lt;')
     expect(unescape('&#233;&#x00F1;&amp;')).toBe('éñ&')
+  })
+})
+
+describe('BNE: géneros y materias', () => {
+  it('junta todos los campos 655 y 653', () => {
+    const xml = marc(
+      df('245', { a: 'Origen' }) +
+        df('655', { a: 'Novelas policiacas' }) +
+        df('655', { a: 'Novelas de suspense' }) +
+        df('653', { a: 'Inteligencia artificial', b: 'no' }),
+    )
+    expect(parseMarc(xml)!.genres).toEqual(['Novelas policiacas', 'Novelas de suspense', 'Inteligencia artificial'])
+  })
+
+  it('sin ellos no hay campo', () => {
+    expect(parseMarc(marc(df('245', { a: 'Origen' })))!.genres).toBeUndefined()
+  })
+})
+
+describe('BNE: autor', () => {
+  it('el campo 100 se da la vuelta: «Vidal, Inés» es «Inés Vidal»', () => {
+    expect(authorName('Vidal, Inés,')).toBe('Inés Vidal')
+    expect(authorName('Tolkien, J. R. R.')).toBe('J. R. R. Tolkien')
+    expect(authorName('García Márquez, Gabriel (1927-2014).')).toBe('Gabriel García Márquez')
+    expect(authorName('Platón.')).toBe('Platón')
+    expect(authorName(undefined)).toBeUndefined()
+    expect(parseMarc(marc(df('100', { a: 'Vidal, Inés,' }) + df('245', { a: 'La casa vacía /' })))).toMatchObject({ author: 'Inés Vidal' })
   })
 })

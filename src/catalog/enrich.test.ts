@@ -2,12 +2,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/db'
 import type { Book } from '../lib/model'
 import { bneByIsbn } from './bne'
-import { enrichBook, enrichment, wikidataForWork } from './enrich'
+import { enrichBook, enrichment, restoreAutoGenres, wikidataForWork } from './enrich'
 import { getAuthor, getEditions, getWork, type OLEdition } from './openLibrary'
-import { findWikidata, latinAuthorNames, type WikidataInfo } from './wikidata'
+import { findWikidata, latinAuthorNames, wikidataForWorks, wikidataGenres, type WikidataInfo } from './wikidata'
 
 // Ninguna fuente de verdad: Wikidata, la BNE y Open Library simuladas.
-vi.mock('./wikidata', () => ({ findWikidata: vi.fn(), latinAuthorNames: vi.fn(async () => new Map()) }))
+vi.mock('./wikidata', () => ({
+  findWikidata: vi.fn(),
+  latinAuthorNames: vi.fn(async () => new Map()),
+  wikidataForWorks: vi.fn(async () => new Map()),
+  wikidataGenres: vi.fn(async (items: string[]) => new Map(items.map((q) => [q, []]))),
+}))
 vi.mock('./bne', async (importOriginal) => ({ ...(await importOriginal<typeof import('./bne')>()), bneByIsbn: vi.fn() }))
 vi.mock('./openLibrary', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./openLibrary')>()),
@@ -100,7 +105,7 @@ describe('lo que aportan las fuentes', () => {
   it('la BNE pone su título (si encaja), sus páginas, y el año y la editorial solo si faltan', async () => {
     bne.mockResolvedValue({ title: 'El imperio final', pages: 688, year: 2008, publisher: 'Ediciones B' })
     const { patch, failed } = await enrichment(book({ year: 2016 }))
-    expect(patch).toEqual({ title: 'El imperio final', pages: 688, publisher: 'Ediciones B' })
+    expect(patch).toEqual({ title: 'El imperio final', pages: 688, publisher: 'Ediciones B', genres: { ids: [], source: 'auto' } })
     expect(failed).toBe(false)
     // Solo se envía el ISBN.
     expect(bne).toHaveBeenCalledWith('9788466658898', {})
@@ -195,7 +200,7 @@ describe('completar y guardar', () => {
   })
 
   it('si no aporta nada nuevo, devuelve false pero marca que ya se completó', async () => {
-    await db.books.put(book({ countries: ['Estados Unidos'] }))
+    await db.books.put(book({ countries: ['Estados Unidos'], genres: { ids: [], source: 'auto' } }))
     wd.mockResolvedValue(info())
     expect(await enrichBook('b1')).toBe(false)
     expect((await db.books.get('b1'))!.enrichedAt).toBeGreaterThan(0)
@@ -380,5 +385,151 @@ describe('la saga de Open Library, de respaldo (decidido con el usuario el 24-12
       series: 'Crepúsculo',
       seriesIndex: '2',
     })
+  })
+})
+
+describe('lo escrito a mano', () => {
+  it('completar no cambia esos campos (la BNE), tampoco si se escriben mientras se pregunta', async () => {
+    bne.mockResolvedValue({ title: 'El imperio final', pages: 999, publisher: 'Ediciones B', year: 2008 })
+    await db.books.put(book({ manualTitle: true, manualPages: true, pages: 111 }))
+    await enrichBook('b1')
+    expect(await db.books.get('b1')).toMatchObject({ title: 'Imperio final', pages: 111, publisher: 'Ediciones B' })
+    await db.books.put(book({ pages: 111 }))
+    bne.mockImplementation(async () => {
+      await db.books.update('b1', { pages: 222, manualPages: true })
+      return { title: 'El imperio final', pages: 999 }
+    })
+    await enrichBook('b1')
+    expect(await db.books.get('b1')).toMatchObject({ title: 'El imperio final', pages: 222 })
+  })
+})
+
+describe('géneros al completar', () => {
+  const genresQuery = vi.mocked(wikidataGenres)
+  const withGenres = (...labels: string[]) => genresQuery.mockImplementation(async (items) => new Map(items.map((q) => [q, labels])))
+  beforeEach(() => {
+    wd.mockResolvedValue(info())
+    genresQuery.mockImplementation(async (items) => new Map(items.map((q) => [q, []])))
+  })
+  const saved = async () => (await db.books.get('b1'))!
+
+  it('junta Wikidata, la BNE (si el título encaja) y los temas de Open Library', async () => {
+    withGenres('literatura fantástica')
+    bne.mockResolvedValue({ title: 'El imperio final', genres: ['Novelas de aventuras'] })
+    work.mockResolvedValue({ key: '/works/OL1W', title: 'The Final Empire', subjects: ['Young adult fiction', 'Juvenile fiction'] })
+    await db.books.put(book())
+    await enrichBook('b1')
+    expect((await saved()).genres).toEqual({ ids: ['fantasy', 'adventure', 'youngAdult'], source: 'auto' })
+    // La consulta del género, una y con el elemento de la obra.
+    expect(genresQuery.mock.calls.map((c) => c[0])).toEqual([['Q2778373']])
+  })
+
+  it('los de la BNE no valen si su título es de otro libro', async () => {
+    bne.mockResolvedValue({ title: 'Casa', genres: ['Novelas de terror'] })
+    await db.books.put(book())
+    await enrichBook('b1')
+    expect((await saved()).genres).toEqual({ ids: [], source: 'auto' })
+  })
+
+  it('si falla el género de Wikidata se guardan los de las demás y el libro queda pendiente', async () => {
+    withGenres()
+    work.mockResolvedValue({ key: '/works/OL1W', title: 'The Final Empire', subjects: ['Fantasy', 'Fantasy fiction'] })
+    genresQuery.mockRejectedValue(new Error('403'))
+    await db.books.put(book())
+    await enrichBook('b1')
+    expect((await saved()).genres).toEqual({ ids: ['fantasy'], source: 'auto' })
+    expect((await saved()).enrichedAt).toBeUndefined()
+    // Y se apunta el intento: la cola no vuelve a preguntar hasta dentro de un día.
+    expect(Object.keys((await db.meta.get('enrichTried'))!.value as object)).toHaveLength(1)
+  })
+
+  it('igual si falla la BNE o la ficha de la obra; vacío con una fuente caída no se guarda', async () => {
+    bne.mockRejectedValueOnce(new Error('500'))
+    await db.books.put(book())
+    await enrichBook('b1')
+    expect((await saved()).genres).toBeUndefined()
+    work.mockRejectedValue(new Error('503'))
+    await enrichBook('b1')
+    expect((await saved()).genres).toBeUndefined()
+    expect((await saved()).enrichedAt).toBeUndefined()
+  })
+
+  it('un libro sin géneros por un fallo no hereda el de la saga; unos parciales no quitan los que había', async () => {
+    work.mockResolvedValue({ key: '/works/OL1W', title: 'The Final Empire' })
+    for (const id of ['b2', 'b3']) await db.books.put({ ...book({ series: 'Saga', genres: { ids: ['scifi'], source: 'auto' } }), id, workId: undefined })
+    bne.mockRejectedValue(new Error('500'))
+    await db.books.put(book({ series: 'Saga' }))
+    await enrichBook('b1')
+    expect((await saved()).genres).toBeUndefined()
+
+    work.mockResolvedValue({ key: '/works/OL1W', title: 'The Final Empire', subjects: ['Fantasy', 'Fantasy fiction'] })
+    await db.books.put(book({ genres: { ids: ['fantasy', 'youngAdult'], source: 'auto' } }))
+    await enrichBook('b1')
+    expect((await saved()).genres).toEqual({ ids: ['fantasy', 'youngAdult'], source: 'auto' })
+  })
+
+  it('los puestos a mano no se tocan, ni si se ponen mientras se pregunta', async () => {
+    await db.books.put(book({ genres: { ids: ['horror'], source: 'manual' } }))
+    withGenres('literatura fantástica')
+    await enrichBook('b1')
+    expect((await saved()).genres).toEqual({ ids: ['horror'], source: 'manual' })
+    expect(genresQuery).not.toHaveBeenCalled()
+
+    await db.books.put(book())
+    genresQuery.mockImplementation(async (items) => {
+      await db.books.update('b1', { genres: { ids: ['humor'], source: 'manual' } })
+      return new Map(items.map((q) => [q, ['literatura fantástica']]))
+    })
+    await enrichBook('b1')
+    expect((await saved()).genres).toEqual({ ids: ['humor'], source: 'manual' })
+  })
+
+  it('un libro ya completado antes (repaso de autores o países) no pide géneros', async () => {
+    withGenres('literatura fantástica')
+    await db.books.put(book({ enrichedAt: 1 }))
+    await enrichBook('b1')
+    expect((await saved()).genres).toBeUndefined()
+    expect(genresQuery).not.toHaveBeenCalled()
+  })
+
+  it('sin nada en las fuentes, hereda el principal de la saga si dos tomos coinciden, también los completados antes que ellos', async () => {
+    const tome = (id: string, ids: ('fantasy' | 'scifi')[]) =>
+      book({ id, workId: `OL${id}W`, series: 'Otori', genres: { ids, source: 'auto' }, enrichedAt: 1 })
+    await db.books.bulkPut([tome('t1', ['fantasy']), tome('t2', ['scifi']), tome('vacio', []), book({ series: 'Otori' })])
+    await enrichBook('b1')
+    // Solo uno de cada: no coinciden.
+    expect((await saved()).genres).toEqual({ ids: [], source: 'auto' })
+    await db.books.put(tome('t3', ['fantasy']))
+    await db.books.put(book({ series: 'Otori' }))
+    await enrichBook('b1')
+    expect((await saved()).genres).toEqual({ ids: ['fantasy'], source: 'auto' })
+    expect((await db.books.get('vacio'))!.genres).toEqual({ ids: ['fantasy'], source: 'auto' })
+  })
+
+  it('«Volver a los automáticos» busca solo los géneros', async () => {
+    withGenres('literatura fantástica')
+    bne.mockResolvedValue({ title: 'El imperio final', pages: 999 })
+    vi.mocked(wikidataForWorks).mockResolvedValue(new Map([['OL1W', info()]]))
+    await db.books.put(book({ genres: { ids: ['horror'], source: 'manual' }, pages: 672, enrichedAt: 1 }))
+    expect(await restoreAutoGenres('b1')).not.toBeNull()
+    expect(await saved()).toMatchObject({ genres: { ids: ['fantasy'], source: 'auto' }, pages: 672, title: 'Imperio final', enrichedAt: 1 })
+  })
+
+  it('«Volver a los automáticos» usa las fuentes que respondan y deja el libro pendiente', async () => {
+    vi.mocked(wikidataForWorks).mockRejectedValue(new Error('403'))
+    work.mockResolvedValue({ key: '/works/OL1W', title: 'The Final Empire', subjects: ['Fantasy', 'Fantasy fiction'] })
+    await db.books.put(book({ genres: { ids: ['horror'], source: 'manual' }, enrichedAt: 1 }))
+    expect(await restoreAutoGenres('b1')).not.toBeNull()
+    expect((await saved()).genres).toEqual({ ids: ['fantasy'], source: 'auto' })
+    expect((await saved()).enrichedAt).toBeUndefined()
+  })
+
+  it('«Volver a los automáticos» solo falla, sin cambiar nada, si no responde ninguna fuente', async () => {
+    vi.mocked(wikidataForWorks).mockRejectedValue(new Error('403'))
+    work.mockRejectedValue(new Error('503'))
+    bne.mockRejectedValue(new Error('500'))
+    await db.books.put(book({ genres: { ids: ['horror'], source: 'manual' }, enrichedAt: 1 }))
+    await expect(restoreAutoGenres('b1')).rejects.toThrow('503')
+    expect(await saved()).toMatchObject({ genres: { ids: ['horror'], source: 'manual' }, enrichedAt: 1 })
   })
 })

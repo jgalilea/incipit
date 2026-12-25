@@ -315,3 +315,23 @@ describe('fundir duplicados', () => {
     expect((await db.books.get(old.id))!.status).toBe('toRead')
   })
 })
+
+describe('géneros al cambiar de obra', () => {
+  const genres = { ids: ['scifi' as const], source: 'auto' as const }
+
+  it('los automáticos de la obra anterior no se quedan; los puestos a mano, sí; en la misma obra, se mantienen', async () => {
+    await db.books.bulkPut([
+      book({ id: 'auto', workId: 'OL9W', genres }),
+      book({ id: 'manual', workId: 'OL8W', genres: { ids: ['horror'], source: 'manual' } }),
+    ])
+    await applyMatch('auto', result())
+    expect((await db.books.get('auto'))!.genres).toBeUndefined()
+    await db.books.delete('auto')
+    await applyMatch('manual', result())
+    expect((await db.books.get('manual'))!.genres).toEqual({ ids: ['horror'], source: 'manual' })
+    await db.books.clear()
+    await db.books.put(book({ id: 'misma', workId: 'OL1W', genres }))
+    await applyMatch('misma', result())
+    expect((await db.books.get('misma'))!.genres).toEqual(genres)
+  })
+})

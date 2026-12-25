@@ -28,6 +28,13 @@ export const ENRICH_FIX = Date.UTC(2026, 11, 23, 11, 0)
  */
 export const AUTHORS_FIX = Date.UTC(2026, 11, 23, 20, 50)
 
+/**
+ * ¿Hay que buscarle géneros al completarlo? Solo en los que aún no se han completado nunca (o han
+ * cambiado de obra o edición): sin pasada por los que ya lo estaban (decidido con el usuario el
+ * 25-12-2026), y nunca en los que los tienen puestos a mano.
+ */
+export const wantsGenres = (b: Book): boolean => !b.enrichedAt && b.genres?.source !== 'manual'
+
 export function needsEnrichment(b: Book): boolean {
   if (b.deleted || !(b.workId || b.isbn) || b.match?.state === 'pending') return false
   if (!b.enrichedAt) return true

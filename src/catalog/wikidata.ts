@@ -4,6 +4,7 @@
  *  - Saga y número de tomo, con el nombre de la saga en español si existe.
  *  - Título de la obra en español.
  *  - País del autor (lo necesita el resumen anual).
+ *  - Género de la obra (solo de fondo).
  *  - Su artículo de la Wikipedia en español (sinopsis en español).
  *
  * Se llega a la obra por su «Open Library ID» (P648) y, si no lo tiene, por el
@@ -16,7 +17,7 @@
  */
 import { db } from '../db/db'
 import { catalogFetch, CatalogError, type FetchOptions } from './openLibrary'
-import { buildSparql, sparqlUrl, WIKIDATA_AGENT, WORKS_OF_AUTHORS_LIMIT, type SparqlRequest } from './sparql'
+import { buildSparql, SPARQL_LIMITS, sparqlUrl, WIKIDATA_AGENT, WORKS_OF_AUTHORS_LIMIT, type SparqlRequest } from './sparql'
 import { normalize } from './text'
 import { isLatinName } from '../lib/names'
 
@@ -335,6 +336,25 @@ export async function wikidataByAuthors(
     }
   }
   for (const [workId, item] of itemOf) out.set(workId, byItem.get(item) ?? null)
+  return out
+}
+
+/**
+ * El género (P136) de varios elementos, en español o, si no tiene, en inglés: un elemento sin
+ * género sale con la lista vacía. De 50 en 50. Solo de fondo (el servidor ni acepta la consulta):
+ * si Wikidata rechaza al navegador, lanza y se deja para otra pasada.
+ */
+export async function wikidataGenres(items: string[], opts: FetchOptions = {}): Promise<Map<string, string[]>> {
+  const ids = [...new Set(items.filter((q) => /^Q\d+$/.test(q)))]
+  const out = new Map<string, string[]>(ids.map((q) => [q, []]))
+  for (let i = 0; i < ids.length; i += SPARQL_LIMITS.genres) {
+    const rows = await ask({ kind: 'genres', items: ids.slice(i, i + SPARQL_LIMITS.genres) }, { persist: true, ...opts, background: true })
+    for (const r of rows) {
+      const label = r.es?.value ?? r.en?.value ?? r.mul?.value
+      const list = out.get(qid(r.w?.value) ?? '')
+      if (label && list && !list.includes(label)) list.push(label)
+    }
+  }
   return out
 }
 

@@ -3,7 +3,7 @@
  *
  * Solo recibe `/api/*` (`runWorkerFirst` en cloudflare.config.ts); la PWA la
  * sirven los recursos estáticos. Usa solo `Request`, `Response`, Web Crypto y
- * D1, así que las pruebas lo ejecutan en Node (worker/test).
+ * D1 (y Workers AI para traducir sinopsis), así que las pruebas lo ejecutan en Node (worker/test).
  */
 import { accountDevices, accountInfo, createAccount, createLinkCode, deleteAccount, deleteSession, loginWithKey, loginWithLinkCode, logout, rotateKey } from './auth'
 import type { ApiErrorCode } from '../src/sync/protocol'
@@ -13,6 +13,7 @@ import { login, loginOptions, register, registerOptions, removePasskey } from '.
 import { ensureSchema } from './schema'
 import { type Ctx, createCtx } from './session'
 import { sync } from './sync'
+import { translateProxy } from './translate'
 import { wikidataProxy } from './wikidata'
 
 type Handler = (ctx: Ctx, param: string) => Promise<Response>
@@ -36,6 +37,7 @@ const ROUTES: [string, string, Handler][] = [
   ['DELETE', '/api/sessions/:id', deleteSession],
   ['POST', '/api/sync', sync],
   ['POST', '/api/wikidata', wikidataProxy],
+  ['POST', '/api/translate', translateProxy],
 ]
 
 function route(method: string, path: string): { handler: Handler; param: string } | null {
@@ -76,8 +78,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const match = route(request.method, ctx.url.pathname)
     if (!match) throw new ApiError('notFound')
     if (request.method !== 'GET') checkWriteRequest(request, ctx.url)
-    // El plan B de Wikidata no usa la base de datos.
-    if (match.handler !== wikidataProxy) await ensureSchema(env.DB)
+    // El plan B de Wikidata y la traducción no usan la base de datos.
+    if (match.handler !== wikidataProxy && match.handler !== translateProxy) await ensureSchema(env.DB)
     const res = await match.handler(ctx, match.param)
     for (const cookie of ctx.setCookies) res.headers.append('Set-Cookie', cookie)
     return res

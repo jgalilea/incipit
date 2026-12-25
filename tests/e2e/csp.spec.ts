@@ -4,13 +4,25 @@
  * recursos estáticos como en producción: la prueba comprueba que la cabecera
  * llega y que el navegador no bloquea nada.
  */
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { mockOpenLibrary } from './catalog'
 
 // Donde deja la build los recursos estáticos que sube `cf deploy`.
 const headers = readFileSync(new URL('../../.cloudflare/output/v1/workers/default/assets/_headers', import.meta.url), 'utf8')
 const csp = headers.match(/Content-Security-Policy: (.+)/)![1]!
+
+const storedSettings = (page: Page) =>
+  page.evaluate(async () => {
+    const req = indexedDB.open('incipit')
+    const db: IDBDatabase = await new Promise((r) => (req.onsuccess = () => r(req.result)))
+    const stored: unknown = await new Promise((r) => {
+      const q = db.transaction('settings').objectStore('settings').get('settings')
+      q.onsuccess = () => r(q.result)
+    })
+    db.close()
+    return stored ?? null
+  })
 
 test('sin violaciones de la CSP en los flujos principales', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-21T10:00:00+01:00'))
@@ -30,6 +42,8 @@ test('sin violaciones de la CSP en los flujos principales', async ({ page }) => 
   expect(res!.headers()['permissions-policy']).toBe('camera=(self), microphone=(), geolocation=(), interest-cohort=()')
   await page.getByRole('radio', { name: 'Rojo' }).click()
   await page.getByRole('button', { name: 'Oscuro' }).click()
+  // Se guarda en segundo plano: se espera a que estén los dos antes de recargar.
+  await expect.poll(() => storedSettings(page)).toMatchObject({ accent: 'red', theme: 'dark' })
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.getByRole('link', { name: 'Buscar' }).click()

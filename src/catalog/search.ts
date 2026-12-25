@@ -3,16 +3,19 @@
  */
 import { addBook, updateBook } from '../db/repo'
 import { db } from '../db/db'
+import { loadSettings } from '../db/settings'
 import type { Book, IsoDate, Status } from '../lib/model'
-import { applyMatch } from './apply'
+import { applyMatch, editionFields } from './apply'
 import { enrichBook } from './enrich'
 import { checkCover } from './covers'
-import { originalLanguage, pickMainEdition, writtenLanguage } from './edition'
+import { themeKeeps } from './themes'
+import { originalLanguage, pickMainEdition, toEdition, writtenLanguage, type Candidate } from './edition'
 import type { MatchResult } from './match'
-import { getAuthor, getEditions, getWork, idOf, searchWorks, searchWorksByIds, type FetchOptions, type OLSearchDoc } from './openLibrary'
+import { exploreWorks, getAuthor, getEditions, getWork, idOf, searchWorks, searchWorksByIds, type FetchOptions, type OLSearchDoc } from './openLibrary'
 import { cleanTitle, splitTitle } from './text'
 import { romanize } from './authors'
 import { isLatinName } from '../lib/names'
+import type { GenreId } from '../lib/genres'
 
 export interface SearchHit {
   workId: string
@@ -66,6 +69,53 @@ export async function romanizeHits(hits: SearchHit[], opts: FetchOptions = {}): 
     .filter((h): h is SearchHit => !!h)
 }
 
+/** Con menos de estos libros nuevos, se pide la página siguiente sin que haga falta tocar nada… */
+export const EXPLORE_MIN = 12
+/** …pero nunca más de estas peticiones por toque. */
+export const EXPLORE_REQUESTS = 3
+
+export interface Explored {
+  hits: SearchHit[]
+  /** Desde dónde pedir la próxima vez: según lo que devolvió el servidor, no según lo que se quedó. */
+  offset: number
+  /** El servidor ya no tiene más. */
+  done: boolean
+}
+
+/**
+ * Los siguientes libros de un tema desde `offset`, ya filtrados (themes.ts) y sin los de `skip`
+ * (Open Library repite a veces una obra entre páginas). Si una petición posterior falla pero ya
+ * hay algo, se devuelve eso.
+ */
+export async function explore(
+  genre: GenreId,
+  opts: FetchOptions & { offset?: number; skip?: Iterable<string> } = {},
+): Promise<Explored> {
+  const have = new Set(opts.skip)
+  const hits: SearchHit[] = []
+  let offset = opts.offset ?? 0
+  let done = false
+  for (let request = 0; request < EXPLORE_REQUESTS && !done && hits.length < EXPLORE_MIN; request++) {
+    let page
+    try {
+      page = await exploreWorks(genre, { ...opts, offset })
+    } catch (e) {
+      if (hits.length && !opts.signal?.aborted) break
+      throw e
+    }
+    offset += page.count
+    done = !page.count || offset >= page.total
+    for (const doc of page.docs) {
+      if (!themeKeeps(genre, doc.subject ?? [])) continue
+      const hit = toHit(doc)
+      if (have.has(hit.workId)) continue
+      have.add(hit.workId)
+      hits.push(hit)
+    }
+  }
+  return { hits, offset, done }
+}
+
 export async function search(q: string, opts: FetchOptions & { offset?: number } = {}) {
   const { total, docs } = await searchWorks(q, { ...opts, limit: 20 })
   return { total, hits: docs.map(toHit) }
@@ -86,10 +136,11 @@ export async function resolveWork(workId: string, language: Book['language'] = '
   const authors = await romanize(entries, o)
   const editions = await getEditions(workId, o)
   const original = originalLanguage(editions)
-  let main = await pickMainEdition(editions, language === 'original' ? (writtenLanguage(editions) ?? original ?? 'eng') : 'spa', checkCover)
+  const { country } = await loadSettings()
+  let main = await pickMainEdition(editions, language === 'original' ? (writtenLanguage(editions) ?? original ?? 'eng') : 'spa', checkCover, country)
   let fellBackToOriginal = false
   if (!main && language === 'es' && original) {
-    main = await pickMainEdition(editions, original, checkCover)
+    main = await pickMainEdition(editions, original, checkCover, country)
     fellBackToOriginal = !!main
   }
   return { found: true, workId, work, authors, via: 'search', confidence: 'high', main, language: undefined, fellBackToOriginal, editions }
@@ -114,8 +165,12 @@ export async function addFromSearch(
      * lista decía la saga y la ficha no). Completarlo después la confirma o la mejora.
      */
     series?: { name: string; index?: string }
+    /** La edición escaneada: es la que se guarda (fijada), aunque aún no haya llegado la obra entera. */
+    edition?: Candidate
   } = {},
 ): Promise<Book> {
+  const scanned = opts.edition
+  const scannedLanguage = scanned?.language && scanned.language !== 'spa' ? ('original' as const) : undefined
   // Comprobar y dar de alta en la misma transacción: un doble toque no crea dos libros.
   const { book, existed } = await db.transaction('rw', db.books, db.readings, async () => {
     const existing = (await db.books.where('workId').equals(hit.workId).toArray()).find((b) => !b.deleted)
@@ -130,6 +185,9 @@ export async function addFromSearch(
         workId: hit.workId,
         source: 'search',
         ...(opts.series ? { series: opts.series.name, seriesIndex: opts.series.index, seriesSource: 'wikidata' as const } : {}),
+        ...(scanned
+          ? { ...editionFields(scanned, hit.workId), editionPinned: true, ...(scannedLanguage ? { language: scannedLanguage } : {}) }
+          : {}),
       },
       status,
       today,
@@ -138,6 +196,17 @@ export async function addFromSearch(
   })
   if (existed) return book
   const complete = (id: string) => void enrichBook(id).catch(() => undefined)
+  if (scanned) {
+    await db.editions.put(toEdition(scanned.edition, hit.workId))
+    const apply = async (m: MatchResult) =>
+      applyMatch(book.id, { ...m, main: scanned, fellBackToOriginal: scannedLanguage === 'original' }, { reviewed: true })
+    if (resolved) complete(await apply(resolved))
+    else
+      void resolveWork(hit.workId)
+        .then(async (m) => m && complete(await apply(m)))
+        .catch(() => undefined)
+    return (await db.books.get(book.id)) ?? book
+  }
   if (resolved) {
     const id = await applyMatch(book.id, resolved, { reviewed: true })
     if (opts.pinned) await updateBook(id, { editionPinned: true })

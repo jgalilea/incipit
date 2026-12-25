@@ -13,6 +13,12 @@ export interface Env {
   WIKIDATA_LIMIT?: RateLimit
   /** 600 consultas por minuto en total (por centro de datos): Wikidata a través del servidor. */
   WIKIDATA_GLOBAL_LIMIT?: RateLimit
+  /** Workers AI, para traducir sinopsis (worker/translate.ts). En local no se usa. */
+  AI?: { run(model: string, inputs: unknown): Promise<unknown> }
+  /** 10 traducciones por minuto y por IP. */
+  TRANSLATE_LIMIT?: RateLimit
+  /** 60 traducciones por minuto en total (por centro de datos). */
+  TRANSLATE_GLOBAL_LIMIT?: RateLimit
   /**
    * Secreto de Turnstile. Sin él no se pueden crear cuentas (falla cerrado). El
    * valor `local-bypass` solo vale en localhost: es para desarrollo y pruebas.

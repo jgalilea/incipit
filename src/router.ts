@@ -10,8 +10,9 @@ export type Route =
   | { name: 'library' }
   | { name: 'shelf'; status: Status }
   | { name: 'book'; id: string }
-  | { name: 'search'; q?: string }
-  | { name: 'manual' }
+  /** `theme`: el género que se está explorando (sin nada escrito). Lo comprueba Buscar. */
+  | { name: 'search'; q?: string; theme?: string }
+  | { name: 'manual'; isbn?: string }
   | { name: 'settings' }
   /** Ajustes → «Sincronizar dispositivos». `link`: se llegó leyendo el QR con la cámara del sistema. */
   | { name: 'sync'; link?: boolean }
@@ -44,8 +45,15 @@ export function parse(path: string, search = ''): Route {
   if (!a) return { name: 'library' }
   if (a === 'estante' && b && SHELF_SLUGS[b]) return { name: 'shelf', status: SHELF_SLUGS[b] }
   if (a === 'libro' && b) return { name: 'book', id: b }
-  if (a === 'buscar') return { name: 'search', q: new URLSearchParams(search).get('q') ?? undefined }
-  if (a === 'nuevo') return { name: 'manual' }
+  if (a === 'buscar') {
+    const params = new URLSearchParams(search)
+    const theme = params.get('tema')
+    return { name: 'search', q: params.get('q') ?? undefined, ...(theme ? { theme } : {}) }
+  }
+  if (a === 'nuevo') {
+    const isbn = new URLSearchParams(search).get('isbn')
+    return isbn && /^\d{13}$/.test(isbn) ? { name: 'manual', isbn } : { name: 'manual' }
+  }
   if (a === 'ajustes' && b === 'sincronizar') return { name: 'sync' }
   if (a === 'ajustes') return { name: 'settings' }
   // El QR de vinculación lleva /vincular#CÓDIGO: el código va en el fragmento, que no llega al servidor.
@@ -67,9 +75,10 @@ export function href(route: Route): string {
     case 'book':
       return `/libro/${encodeURIComponent(route.id)}`
     case 'search':
-      return route.q ? `/buscar?q=${encodeURIComponent(route.q)}` : '/buscar'
+      if (route.q) return `/buscar?q=${encodeURIComponent(route.q)}`
+      return route.theme ? `/buscar?tema=${encodeURIComponent(route.theme)}` : '/buscar'
     case 'manual':
-      return '/nuevo'
+      return route.isbn ? `/nuevo?isbn=${route.isbn}` : '/nuevo'
     case 'settings':
       return '/ajustes'
     case 'sync':

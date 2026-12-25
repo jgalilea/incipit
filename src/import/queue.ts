@@ -8,14 +8,17 @@
  * Sin conexión, espera a que vuelva.
  */
 import { db } from '../db/db'
+import { loadSettings } from '../db/settings'
 import { stamp } from '../db/repo'
-import { applyMatch, editionFields } from '../catalog/apply'
+import { applyMatch, editionFields, switchEdition } from '../catalog/apply'
 import { checkCover } from '../catalog/covers'
 import { originalLanguage, writtenLanguage, publisherKey, rankEditions } from '../catalog/edition'
 import { matchBook } from '../catalog/match'
-import { getEditions } from '../catalog/openLibrary'
+import { CatalogError, getEditions } from '../catalog/openLibrary'
 import { normalize } from '../catalog/text'
 import { startEnrichment } from '../catalog/enrichQueue'
+import { withoutManual } from '../lib/manual'
+import { automatic } from '../sync/clocks'
 import type { Book } from '../lib/model'
 
 const WORKERS = 4
@@ -69,12 +72,13 @@ export async function processBook(book: Book): Promise<void> {
         seriesIndex: book.seriesIndex,
         workId: book.workId,
         language: book.language,
+        country: (await loadSettings()).country,
       },
       // De fondo: una importación grande no deja a Buscar sin sitio (src/catalog/openLibrary.ts).
       { background: true },
     )
     if (out.found) {
-      await applyMatch(book.id, out)
+      await applyMatch(book.id, out, { automatic: true })
     } else {
       await setMatch(book.id, { state: 'notFound' })
     }
@@ -89,7 +93,7 @@ export async function processBook(book: Book): Promise<void> {
 async function setMatch(id: string, match: Partial<NonNullable<Book['match']>>): Promise<void> {
   await db.transaction('rw', db.books, async () => {
     const b = await db.books.get(id)
-    if (b) await db.books.put({ ...b, match: { ...b.match!, ...match }, updatedAt: stamp() })
+    if (b) await db.books.put(automatic({ ...b, match: { ...b.match!, ...match }, updatedAt: stamp() }))
   })
 }
 
@@ -99,11 +103,15 @@ async function setMatch(id: string, match: Partial<NonNullable<Book['match']>>):
  * editorial, pero solo entre ediciones casi tan buenas como la elegida (sin
  * perder país, portada ni formato): unificar no puede empeorar un tomo.
  * Usa las ediciones ya guardadas en caché: no hace consultas nuevas.
+ *
+ * El que cambia de edición queda sin completar, para que se pregunte a la BNE por la nueva (si falla,
+ * se reintenta como cualquier otro). Con `keepCompleted` no: quien llama lo pregunta él (recountry.ts).
  */
-export async function unifySeries(seriesKeys?: Set<string>): Promise<void> {
+export async function unifySeries(seriesKeys?: Set<string>, opts: { onlySpanish?: boolean; keepCompleted?: boolean } = {}): Promise<void> {
   const books = (await db.books.where('deleted').equals(0).toArray()).filter(
-    (b) => b.series && b.workId && !b.editionPinned && b.match?.state === 'matched',
+    (b) => b.series && b.workId && !b.editionPinned && b.match?.state === 'matched' && !(opts.onlySpanish && b.language === 'original'),
   )
+  const { country } = await loadSettings()
   const groups = new Map<string, Book[]>()
   for (const b of books) {
     const key = normalize(b.series!)
@@ -114,9 +122,16 @@ export async function unifySeries(seriesKeys?: Set<string>): Promise<void> {
     if (volumes.length < 2) continue
     const near = new Map<string, ReturnType<typeof rankEditions>>()
     for (const v of volumes) {
-      const editions = await getEditions(v.workId!, { persist: true })
+      // Uno que falla se queda como está y no detiene a los demás (sin conexión, sí se para todo).
+      let editions: Awaited<ReturnType<typeof getEditions>>
+      try {
+        editions = await getEditions(v.workId!, { persist: true })
+      } catch (e) {
+        if (e instanceof CatalogError && (e.kind === 'offline' || e.kind === 'aborted')) throw e
+        continue
+      }
       const lang = v.language === 'original' ? (writtenLanguage(editions) ?? originalLanguage(editions) ?? 'eng') : 'spa'
-      const ranked = rankEditions(editions, lang)
+      const ranked = rankEditions(editions, lang, country)
       // Las portadas que ya se sabe que no valen pierden sus puntos.
       for (const c of ranked) {
         const id = c.edition.covers?.[0]
@@ -144,8 +159,10 @@ export async function unifySeries(seriesKeys?: Set<string>): Promise<void> {
       // segundos (comprobación de portadas) y el usuario o el enriquecimiento haber cambiado el libro.
       await db.transaction('rw', db.books, async () => {
         const cur = await db.books.get(v.id)
-        if (!cur || cur.deleted || cur.editionPinned || cur.workId !== v.workId || cur.editionId !== v.editionId) return
-        await db.books.put({ ...cur, ...editionFields(pick, v.workId!), updatedAt: stamp() })
+        if (!cur || cur.deleted || cur.editionPinned || cur.workId !== v.workId || cur.editionId !== v.editionId || cur.series !== v.series) return
+        const fields = switchEdition(cur, editionFields(pick, v.workId!))
+        const next = { ...cur, ...withoutManual(cur, fields), ...(opts.keepCompleted ? {} : { enrichedAt: undefined }), updatedAt: stamp() }
+        await db.books.put(automatic(next))
       })
     }
   }

@@ -68,6 +68,14 @@ async function resumeMatching() {
   } else await resumeEnrichment()
 }
 
+/** «También los que tengo» (cambio de país) a medias: se sigue. */
+async function resumeCountry() {
+  if (await db.meta.get('countryJob')) {
+    const { resumeCountryJob } = await import('./import/recountry')
+    void resumeCountryJob()
+  }
+}
+
 /** Libros sin completar con Wikidata y la BNE (los que ya había, si falló la red o si hay que repasarlos). */
 async function resumeEnrichment() {
   if ((await db.books.where('deleted').equals(0).filter(needsEnrichment).count()) > 0) {
@@ -108,9 +116,9 @@ function Screen({ route }: { route: Route }) {
     case 'book':
       return <BookDetail key={route.id} id={route.id} />
     case 'search':
-      return <Search key={route.q ?? ''} initial={route.q} />
+      return <Search key={route.q ?? ''} initial={route.q} initialTheme={route.theme} />
     case 'manual':
-      return <ManualAdd />
+      return <ManualAdd key={route.isbn ?? ''} isbn={route.isbn} />
     case 'settings':
       return <Settings />
     case 'sync':
@@ -163,11 +171,15 @@ function Shell() {
     // Lo que quedó a medio guardar al cerrarse la app (notas, progreso), y la importación donde se quedó.
     void applyPending().catch(() => undefined)
     void resumeMatching()
+    void resumeCountry()
     // Sincronización en segundo plano (solo hace peticiones si este dispositivo está vinculado).
     // El motor se carga aparte: no hace falta para pintar la Biblioteca.
     void import('./sync/engine').then((m) => m.initSync()).catch(() => undefined)
     preloadScreens()
-    const onOnline = () => void resumeMatching()
+    const onOnline = () => {
+      void resumeMatching()
+      void resumeCountry()
+    }
     window.addEventListener('online', onOnline)
     // Que el navegador no borre los datos para liberar espacio.
     void navigator.storage?.persist?.()

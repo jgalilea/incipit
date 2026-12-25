@@ -70,6 +70,7 @@ describe('lo que llega de otro dispositivo llega tal cual (segunda revisión, 24
         seriesSource: 'manual',
         editionPinned: true,
         language: 'original',
+        genres: { ids: ['scifi', 'fantasy'], source: 'manual' },
       }),
       'read',
       TODAY,

@@ -8,10 +8,13 @@ import { wikidataForWork } from '../../catalog/enrich'
 import { wikipediaSummary, type WikidataInfo, type WikidataSeries } from '../../catalog/wikidata'
 import { STATUSES, type Status } from '../../lib/model'
 import { STATUS_LABEL, t } from '../../strings'
+import { editionsText, searchText } from '../../searchStrings'
 import { Cover } from '../../ui/Cover'
 import { CloseButton } from '../../ui/CloseButton'
 import { Link } from '../../ui/TabBar'
 import { Description } from '../../ui/Description'
+import { Translatable } from '../../ui/Translatable'
+import { toWork } from '../../catalog/apply'
 import { EditionList } from '../book/EditionPicker'
 
 /**
@@ -30,12 +33,15 @@ export function HitPreview({
   onSeries,
   knownSeries,
   onClose,
+  scanned,
 }: {
+  /** La edición que se ha escaneado: es la que se guardará. */
+  scanned?: Candidate
   hit: SearchHit
   /** Si ya se añadió desde aquí: el detalle sigue abierto con la confirmación. */
   added?: Status
-  /** `pinned`: la edición la eligió el usuario aquí. */
-  onAdd: (status: Status, resolved: MatchResult | null, pinned: boolean) => void
+  /** `pinned`: la edición la eligió el usuario aquí; `edition`: la escaneada. */
+  onAdd: (status: Status, resolved: MatchResult | null, pinned: boolean, edition?: Candidate) => void
   onOpen: () => void
   onUndo: () => void
   /** Avisa de la edición que se guardaría, para que la cabecera del resultado muestre la misma. */
@@ -52,7 +58,7 @@ export function HitPreview({
   const [addHeight, setAddHeight] = useState<number | null>(null)
   const [resolved, setResolved] = useState<MatchResult | null | undefined>(undefined)
   // Edición elegida aquí, antes de añadir (si no, la automática).
-  const [picked, setPicked] = useState<Candidate | null>(null)
+  const [picked, setPicked] = useState<Candidate | null>(scanned ?? null)
   const [picking, setPicking] = useState(false)
   // Wikidata: saga y sinopsis en español (de la Wikipedia), si las hay.
   const [wd, setWd] = useState<{ info: WikidataInfo | null; summary: string | null } | undefined>(undefined)
@@ -105,7 +111,7 @@ export function HitPreview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [edition?.id])
   const text = work ? descriptionOf(work.description) : undefined
-  const loadingEdition = resolved === undefined
+  const loadingEdition = resolved === undefined && !picked
 
   return (
     <div className="hit-preview">
@@ -147,7 +153,7 @@ export function HitPreview({
           )}
           {hit.year && (
             <div>
-              <dt className="caps">{t.search.preview.firstPublished}</dt>
+              <dt className="caps">{searchText.preview.firstPublished}</dt>
               <dd className="num">{hit.year}</dd>
             </div>
           )}
@@ -155,11 +161,11 @@ export function HitPreview({
             <dt className="caps">{t.book.edition}</dt>
             <dd>
               {loadingEdition ? (
-                <span className="muted">{t.search.preview.loading}</span>
+                <span className="muted">{searchText.preview.loading}</span>
               ) : edition ? (
                 [edition.publisher, edition.year].filter(Boolean).join(', ') || '—'
               ) : (
-                t.search.preview.noSpanish
+                searchText.preview.noSpanish
               )}
               {/* Elegir la edición antes de añadirla (como «Cambiar edición» en la ficha). */}
               {/* Tras añadir ya no se cambia aquí (sino en la ficha); sigue ocupando su sitio para que nada salte. */}
@@ -181,14 +187,14 @@ export function HitPreview({
             <dt className="caps">{t.book.pages}</dt>
             <dd className="num">
               {loadingEdition ? (
-                <span className="muted">{t.search.preview.loading}</span>
+                <span className="muted">{searchText.preview.loading}</span>
               ) : (
                 (edition?.pages?.toLocaleString('es-ES') ?? '—')
               )}
             </dd>
           </div>
           <div>
-            <dt className="caps">{t.search.preview.editions}</dt>
+            <dt className="caps">{searchText.preview.editions}</dt>
             <dd className="num">{hit.editions.toLocaleString('es-ES')}</dd>
           </div>
         </dl>
@@ -197,7 +203,7 @@ export function HitPreview({
       {picking && (
         <div className="edition-picker">
           <div className="panel-head">
-            <span className="caps">{t.editions.title}</span>
+            <span className="caps">{editionsText.title}</span>
             <CloseButton label={t.closeLabels.editions} onClick={() => setPicking(false)} />
           </div>
           <EditionList
@@ -215,11 +221,13 @@ export function HitPreview({
 
       {edition && !picking && (
         <p className="hit-edition-note" key={edition.id}>
-          {picked
-            ? t.search.preview.savesPicked
+          {picked && picked === scanned
+            ? searchText.preview.savesScanned
+            : picked
+            ? searchText.preview.savesPicked
             : resolved?.fellBackToOriginal
-              ? t.search.preview.savesOriginal
-              : t.search.preview.savesSpanish}
+              ? searchText.preview.savesOriginal
+              : searchText.preview.savesSpanish}
           {picked && (
             <>
               {' '}
@@ -230,7 +238,7 @@ export function HitPreview({
                 tabIndex={added ? -1 : undefined}
                 onClick={() => setPicked(null)}
               >
-                {t.editions.automatic}
+                {editionsText.automatic}
               </button>
             </>
           )}
@@ -247,7 +255,7 @@ export function HitPreview({
             <p className="source caps">{t.book.source('Wikipedia')} · CC BY-SA</p>
           </>
         ) : text ? (
-          <Description text={text} threshold={420} />
+          <Translatable key={hit.workId} workId={hit.workId} text={text} threshold={420} source={false} work={() => toWork(work!, hit.authors)} />
         ) : (
           <p className="note">{t.book.noSynopsis}</p>
         )}
@@ -258,11 +266,11 @@ export function HitPreview({
         <div className="hit-add hit-added" role="status" style={addHeight ? { minHeight: addHeight } : undefined}>
           <span className="caps">
             <span aria-hidden="true">✓ </span>
-            {t.search.addedTo(STATUS_LABEL[added])}
+            {searchText.addedTo(STATUS_LABEL[added])}
           </span>
           <div className="hit-add-buttons">
             <button type="button" className="btn-small btn-solid" onClick={onOpen}>
-              {t.search.openBook}
+              {searchText.openBook}
             </button>
             <button type="button" className="btn-small" onClick={onUndo}>
               {t.undo}
@@ -271,7 +279,7 @@ export function HitPreview({
         </div>
       ) : (
         <div className="hit-add" ref={addRef}>
-          <span className="caps">{t.search.addAs}</span>
+          <span className="caps">{searchText.addAs}</span>
           <div className="hit-add-buttons">
             {STATUSES.map((s) => (
               <button
@@ -281,7 +289,7 @@ export function HitPreview({
                 onClick={() => {
                   // La confirmación ocupa lo mismo (si los botones iban en dos filas, también).
                   setAddHeight(addRef.current?.offsetHeight ?? null)
-                  onAdd(s, toSave, !!picked)
+                  onAdd(s, toSave, !!picked, picked && picked === scanned ? picked : undefined)
                 }}
               >
                 {STATUS_LABEL[s]}

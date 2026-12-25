@@ -931,6 +931,273 @@
   border-bottom: 2px solid var(--rule);
 }
 
+/* ------------------------------------------------------------ géneros */
+.genre-editor {
+  margin-top: 12px;
+  padding: 12px 0;
+  border-top: 2px solid var(--rule);
+  border-bottom: 2px solid var(--rule);
+}
+
+.genre-group {
+  margin: 14px 0 6px;
+  color: var(--ink-3);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1.5px solid var(--rule);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 600 12.5px/1 var(--sans);
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* El principal, con el acento. */
+.chip-main[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.chip:disabled {
+  opacity: 0.4;
+}
+
+.book-genres .link-accent {
+  display: block;
+}
+
+.shelf-genres {
+  margin-bottom: 16px;
+}
+
+/* Alta desde el escáner: de dónde salen los datos */
+.draft-note {
+  margin-bottom: 18px;
+}
+
+/* Traducir la sinopsis */
+.translate .error,
+.translate .note {
+  margin: 8px 0 0;
+}
+
+/* Ajustes: el país */
+.setting-select {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1.5px solid var(--rule);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 700 14px var(--sans);
+}
+
+/* Buscar: el botón del escáner, dentro de la línea del campo */
+.scan-button {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  padding: 0;
+  border: 2px solid var(--rule);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.scan-result {
+  margin-top: 12px;
+}
+
+.scanner-type {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.scanner-type input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: 600 16px var(--sans);
+}
+
+.scanner-type p {
+  flex-basis: 100%;
+}
+
+/* Buscar: explorar por temática */
+.explore h2 {
+  margin: 18px 0 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.explore-results {
+  margin: 18px 0 4px;
+  font: 700 17px/1.25 var(--sans);
+  letter-spacing: -0.02em;
+}
+
+.explore-more {
+  margin-top: 16px;
+}
+
+/* Barras con sus libros */
+.book-bars,
+.book-bars-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-bars button {
+  display: grid;
+  grid-template-columns: 112px 1fr 30px;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 13.5px/1.2 var(--sans);
+  text-align: left;
+}
+
+.book-bars button[aria-expanded='true'] {
+  font-weight: 700;
+}
+
+.book-bars button .num {
+  text-align: right;
+}
+
+.book-bars-track i {
+  display: block;
+  height: 14px;
+  background: var(--ink);
+}
+
+.book-bars-track i.book-bars-most {
+  background: var(--accent);
+}
+
+.book-bars-list {
+  margin: 4px 0 8px;
+  padding: 4px 0 4px 10px;
+  border-left: 3px solid var(--accent);
+  font-size: 13.5px;
+}
+
+.book-bars-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-bars-list p {
+  margin: 6px 0 2px;
+  color: var(--ink-3);
+}
+
+.book-bars-list a {
+  display: block;
+  padding: 5px 0;
+}
+
+/* La del periodo anterior: más fina y rayada (se distingue sin color), con su cifra debajo. */
+.book-bars-track em {
+  display: block;
+  height: 7px;
+  margin-top: 2px;
+  background: repeating-linear-gradient(135deg, var(--ink-3) 0 2px, transparent 2px 4px);
+}
+
+.book-bars small {
+  grid-column: 2 / -1;
+  color: var(--ink-3);
+  font-size: 12px;
+  text-align: right;
+}
+
+/* ------------------------------------------------------- estadísticas */
+.compare-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--rule-soft);
+  font-weight: 600;
+}
+
+.compare-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+
+.insights-sub {
+  margin: 18px 0 6px;
+  color: var(--ink-3);
+}
+
+.insights small.note {
+  display: block;
+}
+
+.pace-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  margin: 0;
+}
+
+.pace-grid > div {
+  min-width: 0;
+  padding: 8px 0 10px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.pace-grid dt {
+  color: var(--ink-3);
+}
+
+.pace-grid dd {
+  margin: 6px 0 0;
+  font: 700 28px/1 var(--sans);
+  letter-spacing: -0.045em;
+}
+
+.pace-grid .pace-book {
+  font: 500 13px/1.25 var(--sans);
+  letter-spacing: -0.01em;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
 .book-form {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2353,6 +2620,17 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* Con cinco plantillas no caben en una línea en un móvil: se reparten en dos sin perder los filetes. */
+.export-controls .segmented {
+  flex-wrap: wrap;
+  padding: 0 1.5px 1.5px 0;
+}
+
+.export-controls .segmented button {
+  margin: 0 -1.5px -1.5px 0;
+  border: 1.5px solid var(--rule);
 }
 
 /* Aviso del resumen anual en la Biblioteca (del 1 de diciembre al 15 de enero) */

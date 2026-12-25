@@ -164,6 +164,22 @@ async function applyResponse(sent: WireRecord[], changes: WireRecord[], stale: (
   return skipped ? null : affected
 }
 
+/** Marca de que ya se puso el cursor a cero al estrenar los géneros. */
+const GENRES_RESET_KEY = 'genresCursorReset'
+
+/**
+ * Una sola vez en la primera sincronización con géneros (fase 4): el cursor vuelve a 0 para bajarlo
+ * todo otra vez. La versión anterior descartaba los campos que no conocía, y así se recuperan los
+ * que otro dispositivo ya había subido. En un dispositivo sin vincular no cambia nada.
+ */
+async function resetCursorOnce(): Promise<void> {
+  await db.transaction('rw', db.meta, async () => {
+    if (await db.meta.get(GENRES_RESET_KEY)) return
+    await db.meta.put({ key: GENRES_RESET_KEY, value: true })
+    if ((await loadSyncState()).linked) await saveSyncState({ cursor: 0 })
+  })
+}
+
 /* ------------------------------------------------------------- bucle */
 
 /**
@@ -283,6 +299,7 @@ async function run(force: boolean): Promise<void> {
   if (hidden() && !force) return
   let state: SyncState | undefined
   try {
+    await local(resetCursorOnce(), 'preparar la versión nueva')
     state = await local(loadSyncState(), 'leer el estado')
     if (!state.linked) {
       if (!stale()) setSyncStatus({ phase: state.lost ? 'lost' : 'off' })

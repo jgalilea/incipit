@@ -34,6 +34,8 @@ function backup() {
       seriesIndex: sagas[i % 5] ? String((i % 9) + 1) : undefined,
       countries: [['España', 'Reino Unido', 'Estados Unidos', 'México'][i % 4]],
       enrichedAt: 1,
+      originalYear: 1900 + (i % 125),
+      genres: { ids: [['fantasy', 'scifi', 'crime', 'essay', 'youngAdult'][i % 5]], source: 'auto' },
     })
     const year = 2015 + (i % 12)
     const month = String((i % 12) + 1).padStart(2, '0')
@@ -120,6 +122,23 @@ test('biblioteca de 1.000 libros: cada pantalla se pinta a tiempo', async ({ pag
     await page.getByRole('button', { name: 'Siempre', exact: true }).click()
     await expect(page.getByRole('heading', { name: /Páginas por año/ })).toBeVisible()
   })
+  // Estadísticas, con 12 años y todas sus barras; comparar y abrir la barra más larga.
+  const view = page.getByRole('group', { name: 'Vista' })
+  await timed('Estadísticas: «Siempre»', 2500, async () => {
+    await view.getByRole('button', { name: 'Estadísticas' }).click()
+    await expect(page.locator('.insights .pace-grid')).toBeVisible()
+  })
+  await timed('Estadísticas: abrir la barra de ficción', 2500, async () => {
+    await page.locator('.insights').getByRole('button', { name: /^Ficción \d/ }).click()
+    await expect(page.locator('.insights .book-bars-list li').first()).toBeVisible()
+  })
+  await timed('Estadísticas: año, comparando', 2500, async () => {
+    await page.getByRole('button', { name: 'Año', exact: true }).click()
+    await page.getByRole('checkbox', { name: /Comparar con/ }).check()
+    await expect(page.locator('.insights .book-bars em').first()).toBeAttached()
+  })
+  await view.getByRole('button', { name: 'Resumen' }).click()
+  await page.getByRole('button', { name: 'Siempre', exact: true }).click()
   await timed('Resumen: imagen «Completa» 9:16', 15000, async () => {
     await page.getByRole('button', { name: 'Crear la imagen' }).click()
     await expect(page.locator('img.export-preview')).toBeVisible({ timeout: 15_000 })

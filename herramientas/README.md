@@ -64,6 +64,17 @@ subrayado de la puntuación).
 ~/.nvm/versions/node/v24.16.0/bin/node herramientas/iconos/generar.mjs
 ```
 
+## `fuentes/` — qué aportan otras fuentes
+
+Scripts de investigación sobre la biblioteca real. Leen y escriben solo en `datos/` (fuera de git) y en pantalla muestran
+totales. A las fuentes solo van ids, ISBN, títulos o autores.
+
+| Script | Qué hace |
+|---|---|
+| `wikidata.mjs` | Saga, país, título en español y Wikipedia de cada obra (`analisis.md` §9) |
+| `bne.mjs` | Qué tiene el catálogo de la BNE de cada ISBN |
+| `generos.mjs` | Géneros de Wikidata, temas de Open Library y materias de la BNE de cada libro (`analisis.md` §12); lo usa la prueba `REAL_GENRES=1` |
+
 ## Pruebas de la app
 
 Están con el código (`src/**/*.test.ts` y `tests/e2e/`); cómo ejecutarlas, en [`docs/v2/README.md`](../docs/v2/README.md).

@@ -31,7 +31,7 @@ export const WIKIDATA_TIMEOUT = 20_000
  * Consultas que solo hace lo de fondo (completar la biblioteca), que nunca pasa por aquí (decidido con el
  * usuario el 24-12-2026: «no queremos que bloqueen el servidor»): ni se aceptan.
  */
-const BACKGROUND_ONLY = new Set(['detailsForWorks', 'detailsForItems'])
+const BACKGROUND_ONLY = new Set(['detailsForWorks', 'detailsForItems', 'genres'])
 
 const CACHE_SECONDS = 86_400
 

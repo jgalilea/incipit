@@ -5,8 +5,11 @@
  * la sincronización no lo cargue al arrancar.
  */
 import { db } from './db'
+import { automatic, byUser } from '../sync/clocks'
 import { stamp } from './stamp'
 import type { Book } from '../lib/model'
+import { MANUAL_FIELDS, manualOf, marks } from '../lib/manual'
+import { EDITION_FIELDS, EDITION_GROUP, pairOf, SERIES_GROUP } from '../lib/groups'
 import { deduceStatus, sortReadings } from '../lib/readings'
 
 /** El orden de los gemelos: el más antiguo en la biblioteca primero; si empatan, por id (igual en todos los dispositivos). */
@@ -64,16 +67,48 @@ export async function mergeDuplicates(book: Book, opts: { twins?: Book[] } = {})
   const notes = joined(all.map((b) => b.notes))
   const review = joined(all.map((b) => b.imported?.review))
   const privateNotes = joined(all.map((b) => b.imported?.privateNotes))
-  await db.books.put({
+  // Géneros: los puestos a mano mandan; si no, los automáticos que tengan alguno.
+  const genres =
+    all.find((b) => b.genres?.source === 'manual')?.genres ??
+    all.find((b) => b.genres?.ids.length)?.genres ??
+    all.find((b) => b.genres)?.genres
+  // Lo escrito a mano en cualquiera de ellos se queda (si lo tienen dos, el del que queda), con su marca.
+  // La saga puesta a mano y la edición fijada, enteras, las tenga quien las tenga (si las dos, el que queda).
+  // Lo que viene de un gemelo cuenta como decidido ahora, todo junto (src/lib/groups.ts).
+  const copied: string[] = []
+  const take = (from: Book | undefined, fields: readonly string[], group: string[]): Partial<Book> => {
+    if (!from || from === target) return {}
+    copied.push(...group)
+    return Object.fromEntries(fields.map((f) => [f, from[f as keyof Book]]))
+  }
+  const series = take(all.find((b) => b.seriesSource === 'manual'), SERIES_GROUP, SERIES_GROUP)
+  const fixed = all.find((b) => b.editionPinned)
+  const pinned = take(fixed, [...EDITION_FIELDS, 'editionPinned', 'editionId', 'coverId', 'workId', 'language'], EDITION_GROUP)
+  const typed: Partial<Book> = {}
+  for (const field of MANUAL_FIELDS) {
+    const from = all.find((b) => manualOf(b).includes(field))
+    if (!from) continue
+    Object.assign(typed, { [field]: from[field] }, marks([field]))
+    if (from !== target) copied.push(...pairOf(field))
+  }
+  // Lo que se copia de un gemelo y no lo escribió nadie va con reloj débil.
+  const weak = [...(genres?.source === 'auto' ? ['genres'] : []), ...(typed.pages === undefined ? ['pages'] : [])]
+  const merged: Book = {
     ...target,
+    ...(genres ? { genres } : {}),
     status: deduceStatus(current, readings),
     rating: Math.max(...all.map((b) => b.rating)),
     notes,
     imported: review || privateNotes ? { review: review || undefined, privateNotes: privateNotes || undefined } : undefined,
     goodreadsIds: [...new Set(all.flatMap((b) => b.goodreadsIds ?? []))],
-    pages: target.pages ?? others.find((b) => b.pages)?.pages,
+    // Con una edición fijada no se completan las páginas con las de otra.
+    pages: fixed ? fixed.pages : (target.pages ?? others.find((b) => b.pages)?.pages),
+    ...series,
+    ...pinned,
+    ...typed,
     updatedAt: stamp(),
-  })
+  }
+  await db.books.put(automatic(byUser(merged, copied), weak))
   await db.books.bulkPut(others.map((b) => ({ ...b, deleted: 1 as const, updatedAt: stamp() })))
   return target.id
 }

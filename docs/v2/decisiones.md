@@ -65,7 +65,9 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 
 - **Datos:** libros (en grande), favorito al lado, todas las portadas a color, páginas por mes, páginas, nota media, países y relecturas. El nombre de la app y el año quedan en segundo plano.
 - **Páginas por mes:** las páginas de cada lectura se reparten a partes iguales entre sus días. Si hay progreso registrado, se usa ese ritmo. Si falta la fecha de inicio, todas las páginas van al mes en que se terminó. El **mejor mes** sale de esta línea.
-- Cada lectura cuenta en el año en que **termina**.
+- Cada lectura cuenta en el año en que **termina**. Las terminadas sin fecha cuentan solo en «Siempre» (25-12-2026):
+  libros, páginas, nota media, favorito, países, portadas y géneros, pero no las barras por mes o año, y se dice cuántas
+  son. Sin ninguna fecha, «Siempre» no tiene meses ni calendario.
 - **Favorito:** el de nota más alta. Si hay empate, lo elige el usuario.
 - **Mosaico:** todas las portadas, al mayor tamaño que quepa. Si sobra espacio, se reparte arriba y abajo.
 - **Formatos:** 9:16, 4:5 y 1:1. Se generan al **doble de la resolución de las redes** (2160 px de ancho) y con la portada en el tamaño adecuado para que aguanten el zoom. La imagen no depende del tema de la app.
@@ -112,8 +114,7 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 - **Libros por revisar** (22-12-2026, el usuario eligió «las dos cosas»): se marcan en la app los **dudosos** de la
   importación (sin revisar) y los que tienen **datos incompletos** (sin páginas o sin portada), cada uno con su aviso, y
   la Biblioteca lleva a «Revisar».
-- **Ediciones de otros países de habla hispana** (México, Argentina…) en Ajustes: aplazado a una fase posterior; por ahora,
-  España.
+- **Ediciones de otros países de habla hispana:** se eligen en Ajustes (hecho en la fase 4; ver más abajo).
 - **Compartir a otras apps** (Instagram, Reddit…): ya lo hace el botón «Compartir» con la Web Share API, que abre el
   menú del sistema. Solo existe en HTTPS, así que en la copia local por IP no aparece; se prueba al desplegar.
 - **Plantillas de la imagen** (decidido el 22-12-2026, boceto F): la E y tres más: **tipográfica** (cartel sin portadas),
@@ -185,7 +186,8 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
   intermediario abierto: recibe el tipo de consulta y sus datos y la arma con las mismas funciones que la app
   (`src/catalog/sparql.ts`), con 60 consultas por minuto y por IP, se presenta con el contacto de la app en el
   User-Agent y no guarda ni registra lo consultado (lo dice la página de privacidad). Además, 600 consultas por minuto
-  entre todos y caché de un día en Cloudflare para las repetidas (segunda revisión independiente, 24-12-2026).
+  entre todos y caché de un día en Cloudflare para las repetidas (segunda revisión independiente, 24-12-2026; esa caché
+  no actúa en workers.dev, solo con dominio propio: visto el 25-12-2026).
 - **Wikidata, lo menos posible** (pedido por el usuario el 24-12-2026: «trata de limitar esto al máximo; si es necesario,
   pon un mensaje en la app mientras se usa Wikidata y va lenta»):
   - Completar la biblioteca pregunta de 20 en 20 libros: una consulta para los que Wikidata enlaza con Open Library y,
@@ -202,7 +204,77 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
   nombres pero no traducirlos al español; Leo Tolstoy se quedaría así»). Open Library da a muchos autores en su alfabeto
   («Лев Толстой», «村上春樹»): se cambian por su nombre de Wikidata multilingüe o en inglés («Leo Tolstoy», «Haruki
   Murakami») o, si no lo tiene, por el nombre personal de su ficha. Los que ya están en alfabeto latino no se tocan.
-- Si una sinopsis solo existe en inglés, se muestra en inglés con un botón «Traducir»: el traductor del navegador si lo hay y, si no, Workers AI con caché.
+- Si una sinopsis no está en español, se muestra como es, con un botón «Traducir»: el traductor del navegador si lo hay y,
+  si no, Workers AI, y la traducción se guarda en el dispositivo (ver «Fase 4»).
+
+## Fase 4: géneros, estadísticas, escáner, país y traducción (25-12-2026)
+
+Decidido con el usuario sobre el boceto H (`bocetos/h-fase-4.html`), salvo lo marcado como decidido al construir
+(revisable). Medidas en [analisis.md](analisis.md) §12. Unida a `main` el 25-12-2026.
+
+### Géneros
+- **18 géneros en español** (usuario): Fantasía, Ciencia ficción, Terror, Policiaca, Thriller, Histórica, Romántica,
+  Aventuras, Humor, Narrativa, Poesía y teatro, Cómic y manga (ficción); Ensayo, Historia, Biografía y memorias,
+  Divulgación (no ficción); Juvenil e Infantil (público). Hasta tres por libro y el primero es el principal; Juvenil e
+  Infantil nunca van delante de otro.
+- **Fuentes:** Wikidata (consulta aparte, solo de fondo; el servidor la rechaza), BNE (655 y 653) y temas de Open Library.
+  Si no dan nada, el género principal de la saga cuando dos tomos coinciden.
+- **Solo para los libros que se añadan o importen desde ahora** (usuario: ahora no tiene biblioteca): no hay pasada por los
+  ya completados. Un libro antiguo recibe géneros si se le ponen a mano o cambia de obra o de edición automática.
+- Los puestos a mano no los cambia nada automático; «Volver a los automáticos» los busca otra vez.
+- Si falla una fuente se guardan los de las demás y el libro queda pendiente para añadir los que faltan (como mucho una
+  vez al día); vacío por un fallo no se guarda ni hereda el de la saga (revisión independiente, 25-12-2026). La cola trabaja en
+  tandas de 50 para pedirlos en una consulta; el filtro de estantes encuentra cualquiera de los tres géneros y el Resumen
+  cuenta solo el principal.
+
+### Estadísticas
+- Pestaña dentro del Resumen, con el mismo periodo: géneros y ficción/no ficción, longitud, ritmo, notas, autores,
+  décadas de primera publicación, abandonados y pendientes (a hoy). Tocar una barra lista sus libros.
+- Comparar con el año, mes o estación anterior; no con «Fechas» ni «Siempre».
+- Al construir: se cuentan libros distintos (el ritmo, lecturas con inicio y fin); un libro cuyo principal es Juvenil o
+  Infantil no es ficción ni no ficción; cinco autores; las décadas anteriores a 1950, juntas; barras horizontales.
+- **Sin** estado de ánimo, gráficos propios ni idioma.
+
+### Imagen, explorar y escáner
+- **Quinta plantilla, «Géneros»** (usuario): sobre el acento, «Sobre todo, …» y los libros por género. Solo con dos géneros
+  o más en el periodo; las otras cuatro no cambian.
+- **Explorar por temática** en Buscar cuando no hay nada escrito: los más leídos en español según Open Library, filtrados
+  por las reglas de género. El tema va en la dirección.
+- **Escáner de ISBN** (botón en Buscar): ya en la biblioteca → su ficha; en Open Library → ficha previa con la edición
+  escaneada, que se guarda **fijada** (usuario); si no, alta con los datos de la BNE (solo ISBN de España); y si tampoco,
+  alta a mano con el ISBN. Un fallo de red no es «no está». `BarcodeDetector` y, si no, `@zxing/library` (usuario).
+
+### País de las ediciones y datos escritos a mano
+- España, México, Argentina, Colombia, Chile, Perú, Uruguay, Venezuela y Ecuador (Ajustes). Los 979-13 son de España; la
+  BNE solo se consulta con ISBN de España. El campo es `country` (el antiguo `editionCountry` no se usa: una versión vieja
+  lo pisaba con «ES»).
+- Al cambiarlo: **«Solo los nuevos»** o **«También los que tengo»** (en segundo plano, reanudable; no toca las ediciones
+  fijadas, los leídos en su idioma original, los libros sin obra ni los datos escritos a mano; sin consultas a Wikidata).
+- **Lo que el usuario escribe no lo cambia nada automático** (una marca por dato: título, autores, páginas, editorial, año,
+  ISBN): ni completar, ni emparejar, ni unificar sagas, ni «También los que tengo». Elegir la edición («Cambiar edición»,
+  «Volver a la automática») u otra obra en Revisar sí lo sustituye. Lo editado antes de esta versión no tiene marca
+  (decidido al construir: la app no puede saberlo).
+
+### Lo automático no pisa al usuario (revisión independiente, 25-12-2026)
+- Lo que escriben las tareas automáticas lleva un **reloj débil** (el anterior del campo más uno): lo que el usuario haga
+  en cualquier dispositivo gana al sincronizar, se hiciera cuando se hiciera. Entre dos escrituras automáticas ya no
+  manda la hora (ver [sincronizacion.md](sincronizacion.md) §3).
+- Al cambiar un libro de edición al unificar una saga o al cambiar de país, los datos de la anterior (páginas, ISBN,
+  editorial, año) que la nueva no tiene se quitan.
+
+- Confirmar un dato que ya estaba también cuenta: fijar la edición que se ve, o dejar la saga sin número, gana a lo
+  automático de otro dispositivo. Al fundir libros repetidos se quedan, enteras, la saga puesta a mano y la edición fijada
+  (segunda revisión, 25-12-2026).
+- De los ajustes se guarda solo lo elegido.
+
+### Traducir
+- Botón en las sinopsis de Open Library que no estén en español (ficha y ficha previa), con «Ver el original» y la etiqueta
+  «Traducción automática». Primero el traductor del navegador; si no, el servidor (usuario: con aviso si se pasa el límite).
+- El servidor recibe el **id de la obra, nunca texto**; modelo `gemma-4-26b-a4b-it`; 10 por minuto y por IP y 60 en
+  total. La traducción se guarda en el dispositivo (no se sincroniza). Si el texto no es claramente español, se ofrece
+  traducir. **No hay caché compartida:** `caches.default` solo
+  funciona con dominio propio y la app está en workers.dev; el código queda para cuando lo haya. Una sinopsis que el
+  detector da por española no llega a la IA.
 
 ## Importación desde Goodreads
 
@@ -217,7 +289,8 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
   - **la reseña y las notas privadas**, a las notas de Incipit, separadas y marcadas como importadas.
 - **Idioma: español si existe.** La edición de Goodreads **no** sirve para saber en qué idioma se leyó, porque suele ser la que Goodreads pone por defecto al añadir el libro. En la biblioteca real de prueba, el 55 % estaba en inglés, francés, alemán o indonesio (Slam Dunk en tres idiomas, por ejemplo). Se usa la edición española si existe; si no, la original. En la revisión hay un interruptor por saga para pasarla al idioma original.
 - **El foco son los libros, no los cómics ni el manga** (el usuario los sigue en otras apps). Al importar se detectan y **no se importan por defecto**: aparecen en una lista desmarcada para marcar los que se quieran traer. Para detectar uno hacen falta **dos indicios**: los temas de Open Library por sí solos dan falsos positivos, porque *El gran Gatsby* o *1984* tienen adaptaciones en cómic.
-- **Goodreads no exporta la fecha de inicio:** las lecturas importadas solo tienen fecha de fin. Los leídos sin fecha (149 de 196 en la biblioteca de prueba) no cuentan en ningún resumen anual.
+- **Goodreads no exporta la fecha de inicio:** las lecturas importadas solo tienen fecha de fin. Los leídos sin fecha (149 de 196 en la biblioteca de prueba) no cuentan en ningún resumen anual; desde la
+  fase 4 **sí cuentan en «Siempre»** (pedido por el usuario el 25-12-2026).
 - **Catálogo para la importación:** de momento, solo Open Library. Google Books queda para más adelante, para cubrir las ediciones españolas que faltan, las portadas y los cómics si algún día interesan. Lo que no se encuentra queda con los datos de Goodreads y portada tipográfica, en la lista de revisar.
 
 ### Reglas del emparejador (probadas con 310 libros reales)

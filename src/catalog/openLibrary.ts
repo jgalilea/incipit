@@ -7,6 +7,8 @@
  * que reanudarla no repita consultas.
  */
 import { db } from '../db/db'
+import type { GenreId } from '../lib/genres'
+import { themeSearch } from './themes'
 
 export const OL = 'https://openlibrary.org'
 
@@ -130,11 +132,16 @@ function waitTurn(host: string, background: boolean, signal?: AbortSignal): Prom
 }
 
 async function slot(host: string, background = false, signal?: AbortSignal): Promise<() => void> {
+  // Por qué petición ya se esperó el hueco: si la hora del sistema se para o retrocede, no se espera sin fin.
+  let waited: number | undefined
   for (;;) {
-    const gap = background ? (lastBackground.get(host) ?? 0) + (HOSTS[host]?.backgroundGap ?? 0) : 0
+    const last = lastBackground.get(host)
+    const gap = background && last !== waited ? (last ?? 0) + (HOSTS[host]?.backgroundGap ?? 0) : 0
     const pause = background ? Math.max(cooldown.get(host) ?? 0, gap) - Date.now() : 0
-    if (pause > 0) await sleep(pause, signal)
-    else if ((running.get(host) ?? 0) < limitFor(host, background)) break
+    if (pause > 0) {
+      await sleep(pause, signal)
+      waited = last
+    } else if ((running.get(host) ?? 0) < limitFor(host, background)) break
     else await waitTurn(host, background, signal)
   }
   if (background) lastBackground.set(host, Date.now())
@@ -410,6 +417,31 @@ export async function searchWorks(q: string, opts: FetchOptions & { limit?: numb
   })
   const res = await olJson<{ numFound: number; docs: OLSearchDoc[] }>(`/search.json?${params}`, opts)
   return { total: res?.numFound ?? 0, docs: (res?.docs ?? []).filter((d) => d.key && d.title) }
+}
+
+/** Libros por petición al explorar un tema (muchos se descartan después: src/catalog/themes.ts). */
+export const EXPLORE_PAGE = 40
+
+/**
+ * Explorar por temática: los libros más leídos (según Open Library) de un género con edición en
+ * español. Aparte de `searchWorks`, que limpia el texto y quitaría los «:» y las comillas; aquí la
+ * consulta solo lleva los temas fijos de ese género.
+ */
+export async function exploreWorks(genre: GenreId, opts: FetchOptions & { offset?: number } = {}) {
+  const subjects = themeSearch(genre)
+  if (!subjects) return { total: 0, count: 0, docs: [] as OLSearchDoc[] }
+  const params = new URLSearchParams({
+    q: `${subjects} language:spa`,
+    sort: 'readinglog',
+    lang: 'es',
+    fields: SEARCH_FIELDS,
+    limit: String(EXPLORE_PAGE),
+    offset: String(opts.offset ?? 0),
+  })
+  const res = await olJson<{ numFound: number; docs: OLSearchDoc[] }>(`/search.json?${params}`, opts)
+  const docs = res?.docs ?? []
+  // `count`: cuántos devolvió el servidor, para pedir desde ahí la página siguiente.
+  return { total: res?.numFound ?? 0, count: docs.length, docs: docs.filter((d) => d.key && d.title) }
 }
 
 /** Varias obras por su id, con los mismos campos que la búsqueda (para completar una saga). */

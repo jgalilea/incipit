@@ -18,7 +18,7 @@ sincronización»); las tareas, en [plan.md](plan.md). Si algo de aquí cambia u
 | `books` | `book` | Sí, el registro entero (también el estado del emparejamiento y lo completado con Wikidata, para que otro dispositivo no lo repita) |
 | `readings` | `reading` | Sí |
 | `settings` | `settings` | Sí (acento, tema, unidad del progreso, país) |
-| `works`, `editions`, `covers`, `http` | — | No: son caché del catálogo y se vuelven a pedir |
+| `works`, `editions`, `covers`, `http` | — | No: son caché del catálogo y se vuelven a pedir (las traducciones de sinopsis van con `works`) |
 | `localStorage` (vista de cuadrícula, orden de los estantes) | — | No: son de cada dispositivo |
 
 ## 3. Fusión: gana el último cambio de cada campo
@@ -30,6 +30,24 @@ Decidido con el usuario el 23-12-2026 (antes era «de cada registro»).
 - **Quién pone los relojes:** un *middleware* de Dexie (DBCore) en `books`, `readings` y `settings`. En cada escritura local
   compara con lo que había y pone `clocks[campo] = updatedAt` en los campos que cambian, y marca el registro como
   pendiente de subir (`dirty = 1`). Así no hay que tocar ninguna de las escrituras que ya existen.
+- **Lo automático, con reloj débil** (25-12-2026): lo que escriben completar el libro, heredar el género de la saga, la
+  cola de emparejamiento, unificar sagas y «También los que tengo» va marcado (`automatic()`, la marca no se guarda) y su
+  reloj es **el anterior del campo más uno** (0 si no tenía), no la hora. Cualquier cambio del usuario, hecho con la hora
+  real, gana siempre, aunque sea anterior y llegue después. `updatedAt` y `dirty` van como siempre. Al fundir gemelos,
+  lo copiado que no escribió nadie (géneros automáticos, páginas) también es débil. Consecuencias **entre escrituras
+  automáticas** de dos dispositivos que no se han sincronizado:
+  - Gana el campo que más veces se haya escrito, no el último; a igual número, el de mayor JSON, **campo a campo**. El
+    resultado es el mismo en todos, pero puede mezclar la edición de uno con las páginas del otro, o dejar el
+    `match` de un intento fallido (se reintenta tres veces) junto a la edición que encontró el otro. Un valor gana a
+    uno quitado (`enrichedAt`): puede quedar como completado un libro que el otro acababa de cambiar de edición.
+  - Un dispositivo con la versión anterior sigue escribiendo lo automático con la hora y puede pisar al usuario.
+- **Lo que decide el usuario, todo junto** (segunda revisión, 25-12-2026): confirmar un dato que ya estaba, o dejarlo
+  vacío, no cambia su valor, y con un reloj viejo ganaba lo automático. Esas escrituras van marcadas (`byUser()`, no se
+  guarda) con los campos que van juntos (`src/lib/groups.ts`), y todos reciben la hora, cambien o no: cada dato escrito
+  con su marca; `series`, `seriesIndex` y `seriesSource`; los géneros puestos a mano; y al elegir o fijar una edición,
+  `editionPinned`, `editionId`, `coverId` y título, páginas, editorial, año e ISBN con sus marcas (al elegir la obra,
+  también los autores). Un reloj en un campo vacío se guarda y viaja como cualquiera. «Deshacer» devuelve la saga, y cada
+  dato con su marca, enteros, o no los toca si alguien los ha escrito después.
 - **Fusionar dos versiones** (`src/sync/merge.ts`, la misma función en el navegador y en el Worker): para cada campo gana el
   de reloj mayor; si empatan, gana el de mayor JSON (determinista y simétrico). `updatedAt` = el mayor de los relojes.
 - Campos que no se funden: `id`, `clocks`, `updatedAt` (se calcula) y `dirty` (es local y no viaja).
@@ -41,6 +59,19 @@ Decidido con el usuario el 23-12-2026 (antes era «de cada registro»).
   hacen lo mismo con los mismos datos, así que llegan al mismo resultado.
 - **Migración local** (Dexie v2): los registros que ya existen reciben relojes con su `updatedAt` en todos sus campos y
   quedan como pendientes de subir.
+
+**Campos nuevos de la fase 4** (25-12-2026; el esquema del servidor no cambia):
+- `books.genres` es **un solo campo** (`{ ids, source }`): la lista y su origen se funden juntos. Los puestos a mano
+  ganan a los automáticos aunque se completen después en otro dispositivo (reloj débil, arriba).
+- `books.manualTitle`, `manualAuthors`, `manualPages`, `manualPublisher`, `manualYear` y `manualIsbn` (`true` o nada):
+  qué datos escribió el usuario, **cada marca con su reloj** (antes, una lista que se fundía entera y perdía marcas; no
+  llegó a publicarse). Y `settings.country`. `editionCountry` ya no se usa: la versión
+  anterior lo guarda siempre como «ES», y con el mismo nombre pisaría el país elegido. **De los ajustes solo se guarda lo
+  elegido**: los valores de siempre se ponen al leer, y lo que no viene en una copia o al sincronizar no se rellena.
+- La limpieza de lo que llega de una versión anterior descarta los campos que no conoce, pero conserva sus relojes; a igual
+  reloj, en la fusión gana el valor frente a vacío, así que nada se pierde en el servidor. Para recuperarlos en el
+  dispositivo que los descartó, **la primera sincronización con esta versión vuelve a poner el cursor a 0** (una vez, marca
+  `genresCursorReset` en `meta`; solo en los vinculados).
 
 ## 4. Protocolo: `POST /api/sync`
 
@@ -319,6 +350,42 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
   - **Comprobado sin problemas:** precedencia de sagas, fallos a mitad de `wikidataByAuthors`, ritmo de fondo,
     compatibilidad de `seriesSource: openlibrary` con dispositivos de la versión anterior (sin bucles), validación de
     `detailsForItems`, `getEditions` sale de la caché del emparejado, presupuesto de JS (lo nuevo va en el trozo diferido).
+- **Revisión independiente de la fase 4 (25-12-2026).** Comprobado contra el código y arreglado, cada uno con su prueba
+  (comprobadas contra el código anterior):
+  - **Alto:** lo automático de un dispositivo pisaba el título y los géneros escritos a mano en otro (gana el reloj más
+    nuevo por campo, y las marcas solo se miraban en local) → reloj débil (§3).
+  - **Medio:** al unificar una saga después de preguntar a la BNE quedaban el título de Open Library y las páginas de otra
+    edición, sin nada que lo reparase, y un fallo de la BNE contaba como «no hay datos» → la BNE se pregunta por la
+    edición final; su fallo es un intento fallido; en la cola de emparejamiento, el que cambia de edición queda por
+    completar.
+  - **Medio:** con Wikidata rechazando al navegador se perdían también los géneros de la BNE y Open Library → se guardan
+    los de las fuentes que respondan y el libro queda pendiente; «Volver a los automáticos» solo falla si no responde
+    ninguna.
+  - **Medio:** casi ninguna frase corta en español se reconocía y salía «Traducir» → más palabras (las compartidas pesan
+    menos), pistas de letras y terminaciones, y en empate gana el español; el servidor tampoco traduce lo que ya lo está.
+    Sigue fallando con frases muy cortas: algunas españolas quedan sin reconocer (sale el botón) y alguna extranjera casi
+    igual al español («A biografia definitiva de Marie Curie») se toma por española (no sale).
+  - **Medio (solo textos):** la caché de Cloudflare no actúa en workers.dev: no hay caché compartida de traducciones.
+  - **Bajos:** los géneros de un alta a mano con ISBN llegan sin reabrir la app; «Editar» ya no revierte ni marca como
+    escrito lo que cambió por detrás; un borrador sin título no se descarta si se tocó algo.
+  - **Pruebas:** la de la CSP recargaba sin esperar a que se guardara el tema; y dos cambios seguidos de ajustes podían
+    perder el primero → se guardan en una transacción.
+- **Segunda revisión independiente de la fase 4 (25-12-2026).** Sobre todo el cambio. Comprobado y arreglado, cada uno
+  con su prueba (comprobadas contra el código anterior):
+  - **Alto:** `manualFields` se fundía como un solo valor: con páginas escritas en un dispositivo y título en otro
+    sobrevivían los dos datos y una sola marca, y completar pisaba las páginas → una marca por dato.
+  - **Medio:** confirmar un dato que ya estaba no movía su reloj: fijar la edición a la vista mientras el otro cambiaba de
+    país acababa fijada la del otro país; una saga escrita sin número recibía el número automático → grupos (§3).
+  - **Medio:** `saveSettings` guardaba también lo no elegido, y cambiar el tema pisaba el país de otro dispositivo → solo
+    lo elegido.
+  - **Medio:** completar pisaba una saga escrita mientras Wikidata contestaba; unificar, una saga cambiada a media tarea.
+  - **Medio-bajo:** al fundir gemelos, la saga y la edición fijada eran las del más antiguo → la puesta a mano y la
+    fijada, enteras, las tenga quien las tenga (si las dos, el que queda).
+  - **Bajo:** un tomo que fallaba siempre dejaba atascado «También los que tengo» → se salta y los demás siguen.
+  - **Bajo:** «Science fiction» o «Romanzo storico…» daban español → «es» necesita una prueba a favor; con empate o poca
+    señal no se sabe (sale el botón). Algunas frases españolas muy cortas quedan así («Poemas de amor»).
+  - **CPU:** con las seis marcas en todos los libros de un lote, el peor caso de fusión pasa de 5,0–5,3 a 5,6–5,9 ms
+    (límite de la prueba: 6; el del plan gratuito: 10). La prueba fija no las lleva.
 
 ## 9. Pruebas
 

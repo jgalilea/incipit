@@ -1,14 +1,20 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { BackupError, backupToCsv, buildBackup, download, importBackup } from '../../backup/backup'
 import { useSettings } from '../../db/hooks'
 import { saveSettings } from '../../db/settings'
+import { db } from '../../db/db'
+import { COUNTRY_JOB, countRechoosable, loadCountryJob, resumeCountryJob, startCountryJob, type CountryJob } from '../../import/recountry'
 import { startMatchQueue } from '../../import/queue'
 import { useImportStats } from '../../import/stats'
 import { ACCENTS, systemIsDark } from '../../lib/appearance'
+import { COUNTRIES, countryName, type CountryId } from '../../lib/countries'
 import { today } from '../../lib/dates'
 import type { Theme } from '../../lib/model'
 import { back, navigate } from '../../router'
 import { t } from '../../strings'
+import { settingsText } from '../../settingsStrings'
+import { syncText } from '../../syncStrings'
 import { Icon } from '../../ui/Icon'
 import { Section } from '../../ui/Section'
 import { Segmented } from '../../ui/Segmented'
@@ -18,7 +24,7 @@ import type { SyncState, SyncStatus } from '../../sync/state'
 
 /** Estado corto de la sincronización para la fila de Ajustes. */
 function syncRow(state: SyncState | undefined, status: SyncStatus): string {
-  const s = t.sync.settingsRow
+  const s = syncText.settingsRow
   if (!state) return ''
   if (!state.linked) return state.lost ? s.lost : s.off
   if (status.phase === 'syncing') return s.syncing
@@ -26,7 +32,7 @@ function syncRow(state: SyncState | undefined, status: SyncStatus): string {
   if (status.phase === 'error')
     return status.error === 'dailyLimit' ? s.dailyLimit : status.error === 'serverFull' ? s.serverFull : status.error === 'quota' ? s.quota : s.error
   const last = status.lastSync ?? state.lastSync
-  return last ? s.on(t.sync.ago(Date.now() - last)) : s.onNoDate
+  return last ? s.on(syncText.ago(Date.now() - last)) : s.onNoDate
 }
 
 const VERSION = '2.0'
@@ -37,6 +43,15 @@ export function Settings() {
   const toast = useToast()
   const syncState = useSyncState()
   const syncStatus = useSyncStatus()
+  // «¿Cambiar también los libros que ya tienes?», y lo que queda por cambiar.
+  const [ask, setAsk] = useState(false)
+  const job = useLiveQuery(async () => (await db.meta.get(COUNTRY_JOB))?.value as CountryJob | undefined, [])
+  const changeCountry = async (country: CountryId) => {
+    await saveSettings({ country })
+    // Con un cambio a medias no se pregunta: sigue con el país nuevo, para que no quede una mezcla.
+    if (await loadCountryJob()) return void resumeCountryJob()
+    setAsk((await countRechoosable()) > 0)
+  }
   const [confirmWipe, setConfirmWipe] = useState(false)
   const [wiping, setWiping] = useState(false)
   const [wipeError, setWipeError] = useState('')
@@ -51,7 +66,7 @@ export function Settings() {
       location.replace('/')
     } catch (e) {
       const { errorText, SyncApiError } = await import('../../sync/actions')
-      setWipeError(e instanceof SyncApiError && e.code === 'network' ? t.settings.wipeNeedsNetwork : errorText(e))
+      setWipeError(e instanceof SyncApiError && e.code === 'network' ? settingsText.wipeNeedsNetwork : errorText(e))
       setWiping(false)
     }
   }
@@ -95,11 +110,11 @@ export function Settings() {
           ← {t.tabs.library}
         </button>
       </nav>
-      <h1 className="page-title">{t.settings.title}</h1>
+      <h1 className="page-title">{settingsText.title}</h1>
 
-      <Section n={1} title={t.settings.appearance} />
+      <Section n={1} title={settingsText.appearance} />
       <p className="label" id="accent-label">
-        {t.settings.accent}
+        {settingsText.accent}
       </p>
       <div className="accents" role="radiogroup" aria-labelledby="accent-label">
         {ACCENTS.map((a) => {
@@ -121,21 +136,21 @@ export function Settings() {
         })}
       </div>
       <div className="setting-row">
-        <span>{t.settings.theme}</span>
+        <span>{settingsText.theme}</span>
         <Segmented<Theme>
-          label={t.settings.theme}
+          label={settingsText.theme}
           value={settings.theme}
           onChange={(theme) => saveSettings({ theme })}
-          options={(['auto', 'light', 'dark'] as const).map((v) => ({ value: v, label: t.settings.themes[v] }))}
+          options={(['auto', 'light', 'dark'] as const).map((v) => ({ value: v, label: settingsText.themes[v] }))}
         />
       </div>
-      {settings.theme === 'auto' && <p className="note">{t.settings.followsSystem(dark)}</p>}
+      {settings.theme === 'auto' && <p className="note">{settingsText.followsSystem(dark)}</p>}
 
-      <Section n={2} title={t.settings.reading} />
+      <Section n={2} title={settingsText.reading} />
       <div className="setting-row">
-        <span>{t.settings.defaultUnit}</span>
+        <span>{settingsText.defaultUnit}</span>
         <Segmented
-          label={t.settings.defaultUnit}
+          label={settingsText.defaultUnit}
           value={settings.defaultUnit}
           onChange={(defaultUnit) => saveSettings({ defaultUnit })}
           options={[
@@ -144,59 +159,93 @@ export function Settings() {
           ]}
         />
       </div>
-      <p className="note">{t.settings.unitHint}</p>
-      <div className="setting-row">
-        <span>{t.settings.country}</span>
-        <b>{t.settings.countryValue}</b>
-      </div>
-      <p className="note">{t.settings.countryHint}</p>
+      <p className="note">{settingsText.unitHint}</p>
+      <label className="setting-row">
+        <span>{settingsText.country}</span>
+        <select className="setting-select" value={settings.country} onChange={(e) => void changeCountry(e.target.value as CountryId)}>
+          {COUNTRIES.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="note">{settingsText.countryHint(countryName(settings.country))}</p>
+      {ask && (
+        <div className="confirm" role="group" aria-label={settingsText.applyTitle}>
+          <p>
+            <strong>{settingsText.applyTitle}</strong>
+          </p>
+          <p className="note">{settingsText.applyHint}</p>
+          <div className="actions">
+            <button type="button" className="btn btn-solid" onClick={() => setAsk(false)}>
+              {settingsText.applyNew}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setAsk(false)
+                void startCountryJob()
+              }}
+            >
+              {settingsText.applyAll}
+            </button>
+          </div>
+        </div>
+      )}
+      {!!job?.pending.length && (
+        <p className="note" role="status">
+          {settingsText.applying(job.pending.length)}
+        </p>
+      )}
 
-      <Section n={3} title={t.settings.data} />
+      <Section n={3} title={settingsText.data} />
       <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'sync' })}>
-        <span>{t.settings.sync}</span>
+        <span>{settingsText.sync}</span>
         <b>{syncRow(syncState, syncStatus)}</b>
         <Icon name="chevron" size={14} />
       </button>
       <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'import' })}>
-        <span>{t.settings.importGoodreads}</span>
+        <span>{settingsText.importGoodreads}</span>
         <b>{stats?.pending ? `${stats.total - stats.pending} / ${stats.total}` : ''}</b>
         <Icon name="chevron" size={14} />
       </button>
       {toReview > 0 && (
         <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'review' })}>
-          <span>{t.settings.review}</span>
+          <span>{settingsText.review}</span>
           <b className="num">{toReview}</b>
           <Icon name="chevron" size={14} />
         </button>
       )}
       <label className="setting-row link-row file-row">
-        <span>{t.settings.importBackup}</span>
-        <b>{t.settings.importBackupHint}</b>
+        <span>{settingsText.importBackup}</span>
+        <b>{settingsText.importBackupHint}</b>
         <Icon name="chevron" size={14} />
         <input type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
       </label>
       <button type="button" className="setting-row link-row" onClick={() => exportAs('json')}>
-        <span>{t.settings.exportBackup}</span>
+        <span>{settingsText.exportBackup}</span>
         <b>JSON</b>
         <Icon name="chevron" size={14} />
       </button>
       <button type="button" className="setting-row link-row" onClick={() => exportAs('csv')}>
-        <span>{t.settings.exportCsv}</span>
+        <span>{settingsText.exportCsv}</span>
         <b>CSV</b>
         <Icon name="chevron" size={14} />
       </button>
       {confirmWipe ? (
         <div className="confirm danger-zone">
           <p>
-            <strong>{t.settings.wipeAsk}</strong>
+            <strong>{settingsText.wipeAsk}</strong>
           </p>
-          {syncState?.linked && <p className="note">{t.settings.wipeSynced}</p>}
+          {syncState?.linked && <p className="note">{settingsText.wipeSynced}</p>}
           <button type="button" className="link-accent caps" onClick={() => exportAs('json')}>
-            {t.settings.wipeExportFirst}
+            {settingsText.wipeExportFirst}
           </button>
           <div className="actions">
             <button type="button" className="btn btn-solid danger" disabled={wiping} onClick={() => void wipe()}>
-              {t.settings.wipe}
+              {settingsText.wipe}
             </button>
             <button type="button" className="btn" disabled={wiping} onClick={() => (setConfirmWipe(false), setWipeError(''))}>
               {t.cancel}
@@ -210,25 +259,25 @@ export function Settings() {
         </div>
       ) : (
         <button type="button" className="setting-row link-row danger-row" onClick={() => setConfirmWipe(true)}>
-          <span>{t.settings.wipe}</span>
+          <span>{settingsText.wipe}</span>
           <b />
           <Icon name="chevron" size={14} />
         </button>
       )}
-      <p className="note">{syncState?.linked ? t.settings.privacySynced : t.settings.privacy}</p>
+      <p className="note">{syncState?.linked ? settingsText.privacySynced : settingsText.privacy}</p>
 
-      <Section n={4} title={t.settings.about} />
+      <Section n={4} title={settingsText.about} />
       <button type="button" className="setting-row link-row" onClick={() => navigate({ name: 'privacy' })}>
-        <span>{t.settings.privacyRow}</span>
+        <span>{settingsText.privacyRow}</span>
         <b />
         <Icon name="chevron" size={14} />
       </button>
       <a className="setting-row link-row" href="https://github.com/jgalilea/incipit/issues" target="_blank" rel="noopener noreferrer">
-        <span>{t.settings.feedback}</span>
+        <span>{settingsText.feedback}</span>
         <b>GitHub</b>
         <Icon name="chevron" size={14} />
       </a>
-      <p className="note">{t.settings.version(VERSION)}</p>
+      <p className="note">{settingsText.version(VERSION)}</p>
     </main>
   )
 }

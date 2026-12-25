@@ -11,6 +11,12 @@ import { useToast } from '../../ui/Toast'
 import { Link } from '../../ui/TabBar'
 import { buckets, exportData, exportPeriodLabel } from '../../export/data'
 import { FORMATS, renderSummary, TEMPLATES, type ExportFormat, type Template } from '../../export/render'
+import { genreText } from '../../genreStrings'
+import { byMainGenre, genreName } from '../../lib/genres'
+import { BookBars } from '../../ui/BookBars'
+import { insightText } from '../../insightStrings'
+import { previousPeriod } from '../../lib/insights'
+import { Insights } from './Insights'
 
 const num = (n: number) => n.toLocaleString('es-ES')
 type Kind = Period['kind']
@@ -29,6 +35,18 @@ export function defaultYear(today: IsoDate): number {
   return today.slice(5) <= '01-15' ? y - 1 : y
 }
 
+/** Lo elegido en el Resumen, guardado en la entrada del historial: al volver «atrás» desde un libro sigue igual. */
+interface SummaryView {
+  tab: 'summary' | 'stats'
+  kind: Kind
+  year: number
+  month: number
+  season: ReturnType<typeof seasonOf>
+  from: IsoDate
+  to: IsoDate
+  compare: boolean
+}
+
 /**
  * Resumen de un periodo (año, mes, verano, fechas o desde siempre; boceto F,
  * variante A) con la imagen para compartir en cuatro plantillas.
@@ -39,12 +57,19 @@ export function Summary() {
   const settings = useSettings()
   const toast = useToast()
   const today = todayOf()
-  const [kind, setKind] = useState<Kind>('year')
-  const [year, setYear] = useState(defaultYear(today))
-  const [month, setMonth] = useState(Number(today.slice(5, 7)))
-  const [season, setSeason] = useState(seasonOf(today))
-  const [from, setFrom] = useState(`${yearOf(today)}-01-01`)
-  const [to, setTo] = useState(today)
+  const [saved] = useState(() => (history.state as { summary?: Partial<SummaryView> } | null)?.summary ?? {})
+  const [tab, setTab] = useState<SummaryView['tab']>(saved.tab ?? 'summary')
+  const [compare, setCompare] = useState(saved.compare ?? false)
+  const [kind, setKind] = useState<Kind>(saved.kind ?? 'year')
+  const [year, setYear] = useState(saved.year ?? defaultYear(today))
+  const [month, setMonth] = useState(saved.month ?? Number(today.slice(5, 7)))
+  const [season, setSeason] = useState(saved.season ?? seasonOf(today))
+  const [from, setFrom] = useState(saved.from ?? `${yearOf(today)}-01-01`)
+  const [to, setTo] = useState(saved.to ?? today)
+  useEffect(() => {
+    const view: SummaryView = { tab, kind, year, month, season, from, to, compare }
+    history.replaceState({ ...history.state, summary: view }, '')
+  }, [tab, kind, year, month, season, from, to, compare])
   const [favoriteId, setFavoriteId] = useState<string | null>(null)
   const [template, setTemplate] = useState<Template>('e')
   const [format, setFormat] = useState<ExportFormat>('916')
@@ -70,9 +95,15 @@ export function Summary() {
   const favorite = summary?.favorites.find((b) => b.id === favoriteId) ?? summary?.favorites[0]
   const data = useMemo(() => (summary ? exportData(summary, period, favorite, today) : null), [summary, favorite?.id])
 
+  // El calendario son meses con fecha: sin ninguna, no se ofrece. «Géneros», con dos al menos.
+  const templates = (Object.keys(TEMPLATES) as Template[]).filter(
+    (k) => !data || (k === 'cal' ? data.rows.length > 0 : k === 'gen' ? data.genres.length >= 2 : true),
+  )
+  const chosen = templates.includes(template) ? template : 'e'
+
   // Solo si cambia lo que sale en la imagen se descarta la ya creada: las
   // escrituras en segundo plano (completar libros, portadas) no la borran.
-  const fingerprint = JSON.stringify([data, format, template, settings.accent])
+  const fingerprint = JSON.stringify([data, format, chosen, settings.accent])
   const fingerprintRef = useRef(fingerprint)
   fingerprintRef.current = fingerprint
   useEffect(() => setImage(null), [fingerprint])
@@ -83,7 +114,7 @@ export function Summary() {
     [image],
   )
 
-  if (!summary || !data) return <main className="screen" aria-busy="true" />
+  if (!books || !readings || !summary || !data) return <main className="screen" aria-busy="true" />
 
   // ‹ › : el periodo anterior o el siguiente (nunca más allá de hoy).
   const thisYear = yearOf(today)
@@ -117,7 +148,7 @@ export function Summary() {
         settings.accent,
         undefined,
         (done, total) => setBusy(done < total ? `Descargando portadas: ${done} de ${total}` : 'Dibujando la imagen…'),
-        template,
+        chosen,
       )
       const blob = await new Promise<Blob>((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error('Sin imagen'))), 'image/png'))
       if (started === fingerprintRef.current) setImage({ url: URL.createObjectURL(blob), blob })
@@ -140,15 +171,26 @@ export function Summary() {
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
-  const fileName = `incipit-${slug}-${template}-${format === '916' ? '9x16' : format === '45' ? '4x5' : '1x1'}.png`
+  const fileName = `incipit-${slug}-${chosen}-${format === '916' ? '9x16' : format === '45' ? '4x5' : '1x1'}.png`
   const file = image ? new File([image.blob], fileName, { type: 'image/png' }) : null
   const canShare = !!file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
+  const previous = previousPeriod(period)
   const distinct = [...new Map(summary.entries.map((e) => [e.book.id, e.book])).values()]
+  const genres = byMainGenre(distinct)
+  const withoutGenre = distinct.length - genres.reduce((s, g) => s + g.books.length, 0)
   let n = 1
 
   return (
     <main className="screen summary">
       <h1 className="page-title">{t.summary.title}</h1>
+
+      <Segmented
+        variant="wide"
+        label={insightText.view}
+        value={tab}
+        onChange={setTab}
+        options={(['summary', 'stats'] as const).map((v) => ({ value: v, label: insightText.tabs[v] }))}
+      />
 
       <Section n={n++} title="Periodo" />
       <Segmented variant="wide" label="Periodo" value={kind} onChange={setKind} options={KINDS} />
@@ -181,13 +223,35 @@ export function Summary() {
         )}
         {kind === 'all' && (
           <p className="period-all">
-            Desde el <span className="num">{formatDateDots(summary.from)}</span> hasta hoy
+            {summary.books && !summary.dated ? (
+              genreText.allUndated
+            ) : (
+              <>
+                Desde el <span className="num">{formatDateDots(summary.from)}</span> hasta hoy
+              </>
+            )}
           </p>
         )}
       </div>
 
-      <Section n={n++} title={label} aside={summary.books ? `${num(summary.pages)} págs.` : undefined} />
-      {summary.books === 0 ? (
+      <Section
+        n={n++}
+        title={label}
+        aside={tab === 'stats' ? insightText.books(summary.books) : summary.books ? `${num(summary.pages)} págs.` : undefined}
+      />
+      {tab === 'stats' ? (
+        <Insights
+          books={books}
+          readings={readings}
+          period={period}
+          today={today}
+          label={label}
+          previousLabel={previous ? exportPeriodLabel(previous, summary) : undefined}
+          compare={compare}
+          onCompare={setCompare}
+          first={n}
+        />
+      ) : summary.books === 0 ? (
         <p className="empty">No terminaste ningún libro en este periodo.</p>
       ) : (
         <>
@@ -227,6 +291,17 @@ export function Summary() {
                 ? 'Un libro no tiene número de páginas y no suma.'
                 : `${summary.withoutPages} libros no tienen número de páginas y no suman.`}
             </p>
+          )}
+
+          {summary.undated > 0 && <p className="note">{genreText.undated(summary.undated)}</p>}
+
+          {genres.length > 0 && (
+            <>
+              <Section n={n++} title={genreText.title} aside={genreText.bars} />
+              {/* La lista abierta se cierra al cambiar de periodo. */}
+              <BookBars key={`${summary.from}|${summary.to}`} bars={genres.map((g) => ({ key: g.id, label: genreName(g.id), books: g.books }))} />
+              {withoutGenre > 0 && <p className="note">{genreText.without(withoutGenre)}</p>}
+            </>
           )}
 
           {bars.length > 1 && (
@@ -274,9 +349,9 @@ export function Summary() {
           <div className="export-controls">
             <Segmented
               label="Plantilla"
-              value={template}
+              value={chosen}
               onChange={setTemplate}
-              options={(Object.keys(TEMPLATES) as Template[]).map((k) => ({ value: k, label: TEMPLATES[k] }))}
+              options={templates.map((k) => ({ value: k, label: TEMPLATES[k] }))}
             />
             <Segmented
               label="Formato"
@@ -305,7 +380,7 @@ export function Summary() {
               <img
                 className="export-preview"
                 src={image.url}
-                alt={`Resumen de ${label}, plantilla ${TEMPLATES[template]}, formato ${FORMATS[format].name}`}
+                alt={`Resumen de ${label}, plantilla ${TEMPLATES[chosen]}, formato ${FORMATS[format].name}`}
               />
               <div className="actions">
                 {canShare && (

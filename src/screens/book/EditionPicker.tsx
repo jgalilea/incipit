@@ -5,9 +5,13 @@ import { editionLanguage } from '../../catalog/language'
 import { getEditions } from '../../catalog/openLibrary'
 import { resolveWork } from '../../catalog/search'
 import { db } from '../../db/db'
+import { useSettings } from '../../db/hooks'
+import { EDITION_FIELDS } from '../../lib/groups'
+import { noMarks } from '../../lib/manual'
 import { updateBook } from '../../db/repo'
 import type { Book } from '../../lib/model'
 import { t } from '../../strings'
+import { editionsText, searchText } from '../../searchStrings'
 import { Cover } from '../../ui/Cover'
 import { CloseButton } from '../../ui/CloseButton'
 
@@ -45,6 +49,7 @@ export function EditionList({
   const [list, setList] = useState<Candidate[] | null>(null)
   const [shown, setShown] = useState(20)
   const [error, setError] = useState(false)
+  const { country } = useSettings()
 
   useEffect(() => {
     let alive = true
@@ -52,7 +57,7 @@ export function EditionList({
       .then((eds) => {
         if (!alive) return
         const lang = language === 'original' ? undefined : 'spa'
-        const first = lang ? rankEditions(eds, lang) : []
+        const first = lang ? rankEditions(eds, lang, country) : []
         const firstKeys = new Set(first.map((c) => c.edition.key))
         const rest = eds
           .filter((e) => !firstKeys.has(e.key))
@@ -63,13 +68,13 @@ export function EditionList({
     return () => {
       alive = false
     }
-  }, [workId, language])
+  }, [workId, language, country])
 
   return (
     <>
-      {error && <p className="error">{t.search.error}</p>}
-      {!list && !error && <p className="note">{t.editions.loading}</p>}
-      {list && list.length === 0 && <p className="note">{t.editions.none}</p>}
+      {error && <p className="error">{searchText.error}</p>}
+      {!list && !error && <p className="note">{editionsText.loading}</p>}
+      {list && list.length === 0 && <p className="note">{editionsText.none}</p>}
       {list && (
         <ul className="hits compact">
           {list.slice(0, shown).map((c) => {
@@ -87,7 +92,7 @@ export function EditionList({
                         .join(' · ')}
                     </small>
                   </span>
-                  <span className="caps hit-tag">{current ? t.editions.current : t.editions.choose}</span>
+                  <span className="caps hit-tag">{current ? editionsText.current : editionsText.choose}</span>
                 </button>
               </li>
             )
@@ -96,7 +101,7 @@ export function EditionList({
       )}
       {list && list.length > shown && (
         <button type="button" className="btn-small" onClick={() => setShown(shown + 40)}>
-          {t.editions.more}
+          {editionsText.more}
         </button>
       )}
     </>
@@ -109,17 +114,18 @@ export function EditionList({
 export function EditionPicker({ book, onClose }: { book: Book; onClose: () => void }) {
   const choose = async (c: Candidate) => {
     await db.editions.put(toEdition(c.edition, book.workId!))
-    await updateBook(book.id, { ...editionFields(c, book.workId!), editionPinned: true })
+    // Elegir la edición es pedir sus datos: también sobre lo escrito a mano.
+    await updateBook(book.id, { ...editionFields(c, book.workId!), editionPinned: true, ...noMarks(EDITION_FIELDS) })
     onClose()
   }
 
   return (
     <div className="edition-picker">
       <div className="panel-head">
-        <span className="caps">{t.editions.title}</span>
+        <span className="caps">{editionsText.title}</span>
         <CloseButton label={t.closeLabels.editions} onClick={onClose} />
       </div>
-      <p className="note">{t.editions.intro}</p>
+      <p className="note">{editionsText.intro}</p>
       {book.editionPinned && (
         <button
           type="button"
@@ -127,11 +133,11 @@ export function EditionPicker({ book, onClose }: { book: Book; onClose: () => vo
           onClick={async () => {
             await updateBook(book.id, { editionPinned: false })
             const m = await resolveWork(book.workId!, book.language)
-            if (m) await applyMatch(book.id, m)
+            if (m) await applyMatch(book.id, m, { replaceManual: true })
             onClose()
           }}
         >
-          {t.editions.automatic}
+          {editionsText.automatic}
         </button>
       )}
       <EditionList workId={book.workId!} authors={book.authors} language={book.language} currentId={book.editionId} onChoose={choose} />

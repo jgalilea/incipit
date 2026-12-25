@@ -50,7 +50,9 @@ function watchWikidata(page: Page) {
         ? 'tanda'
         : q.includes('wdt:P50 ?a') && q.includes('rdfs:label ?l')
           ? 'autores'
-          : /VALUES \?w \{ wd:/.test(q)
+          : q.includes('wdt:P136')
+            ? 'géneros'
+            : /VALUES \?w \{ wd:/.test(q)
             ? 'elementos'
             : 'otra'
     seen.push({ kind, at: Date.now() })
@@ -89,12 +91,13 @@ test('completar una biblioteca: de 20 en 20, con pausa, y las obras sin enlace j
   await expect.poll(() => enrichedCount(page), { timeout: 60_000, intervals: [1000] }).toBe(25)
 
   const count = (kind: string) => seen.filter((s) => s.kind === kind).length
-  // Ninguna consulta suelta por libro: dos tandas (20 + 5), una de obras por autor y una de datos.
+  // Ninguna consulta suelta por libro: dos tandas (20 + 5), una de obras por autor, una de datos y una de géneros.
   expect(count('una obra')).toBe(0)
   expect(count('tanda')).toBe(2)
   expect(count('autores')).toBe(1)
   expect(count('elementos')).toBe(1)
-  expect(seen).toHaveLength(4)
+  expect(count('géneros')).toBe(1)
+  expect(seen).toHaveLength(5)
   // Con pausa: al menos 3 s entre consulta y consulta (con un margen por el reloj).
   for (let i = 1; i < seen.length; i++) expect(seen[i]!.at - seen[i - 1]!.at).toBeGreaterThanOrEqual(2900)
   // Y lo encontrado por autor y título llega a los libros: la saga de «Palabras radiantes».

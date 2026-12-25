@@ -74,6 +74,8 @@ export type ApiErrorCode =
   | 'serverFull'
   /** D1 está ocupada o reiniciándose: se reintenta enseguida. */
   | 'busy'
+  /** Workers AI gastó su cupo gratuito del día (traducir). */
+  | 'aiLimit'
 
 export interface AccountCreated {
   /** La clave en grupos de 4 (`K7QF-2M9X-…`). Solo se ve aquí. */

@@ -9,6 +9,9 @@
  * Las obras y ediciones son caché del catálogo (Open Library): se pueden
  * volver a pedir, así que no se sincronizan.
  */
+import type { CountryId } from './countries'
+import type { GenreId } from './genres'
+import type { ManualMarks } from './manual'
 
 export type Status = 'reading' | 'toRead' | 'read' | 'abandoned'
 export const STATUSES: readonly Status[] = ['reading', 'toRead', 'read', 'abandoned']
@@ -52,7 +55,19 @@ export interface MatchInfo {
   sourceAuthor?: string
 }
 
-export interface Book extends Syncable {
+/**
+ * Géneros de un libro (fase 4). Un solo campo, para que la lista y su origen se fundan juntos al
+ * sincronizar. Los puestos a mano no los cambia nada automático. Con `auto` y sin ids: se buscó y
+ * no salió ninguno (si el campo falta, no se ha buscado).
+ */
+export interface BookGenres {
+  /** Hasta tres; el primero es el principal. */
+  ids: GenreId[]
+  source: 'auto' | 'manual'
+}
+
+/** Las marcas `manualTitle`, `manualPages`… (lo escrito a mano) están en src/lib/manual.ts. */
+export interface Book extends Syncable, ManualMarks {
   /** Obra de Open Library (`OL123W`), si se ha encontrado. */
   workId?: string
   /** Edición que se muestra (`OL123M`). */
@@ -100,6 +115,7 @@ export interface Book extends Syncable {
   isComic?: boolean
   /** De dónde sale la saga: la que escribe el usuario no la cambia nadie. */
   seriesSource?: 'goodreads' | 'wikidata' | 'openlibrary' | 'manual'
+  genres?: BookGenres
   /** Países de los autores, en español (Wikidata): los usa el resumen anual. */
   countries?: string[]
   /** Cuándo se completó con Wikidata y la BNE (si falta, está pendiente). */
@@ -134,8 +150,11 @@ export interface Settings extends Syncable {
   accent: AccentId
   theme: Theme
   defaultUnit: ProgressUnit
-  /** País preferido de las ediciones (por ahora solo España). */
-  editionCountry: 'ES'
+  /**
+   * País preferido de las ediciones. No es `editionCountry` (la versión anterior lo guardaba siempre
+   * como «ES» y pisaría el de otro dispositivo), que ya no se usa.
+   */
+  country: CountryId
 }
 
 export const SETTINGS_ID = 'settings'
@@ -147,7 +166,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: 'blue',
   theme: 'auto',
   defaultUnit: 'percent',
-  editionCountry: 'ES',
+  country: 'ES',
 }
 
 /* --------------------------------------------------- caché del catálogo */
@@ -167,6 +186,8 @@ export interface Work {
   titleEs?: string
   /** Título del artículo de la Wikipedia en español: de ahí sale la sinopsis en español. */
   wikipediaEs?: string
+  /** La sinopsis traducida, con el original del que salió (solo en este dispositivo). */
+  translation?: { of: string; text: string; partial?: boolean }
 }
 
 export interface Edition {

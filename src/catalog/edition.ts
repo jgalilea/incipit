@@ -2,7 +2,7 @@
  * Edición principal: la que se muestra de cada obra, elegida automáticamente
  * con las reglas de decisiones.md, por orden:
  *   1. En el idioma en que se leyó (por defecto, español).
- *   2. De España (ISBN 978-84).
+ *   2. Del país elegido en Ajustes (España si no se ha elegido otro).
  *   3. En papel, no ebook ni audio.
  *   4. La edición normal: se penalizan las ilustradas, gráficas, bilingües,
  *      estuches y packs, y las autoediciones de Amazon (CreateSpace,
@@ -11,7 +11,8 @@
  *   6. Con ISBN-13 y número de páginas.
  */
 import type { Edition } from '../lib/model'
-import { editionLanguage, isbnOf, isSpanishIsbn, type LangCode } from './language'
+import { isbnCountry, type CountryId } from '../lib/countries'
+import { editionLanguage, isbnOf, type LangCode } from './language'
 import { idOf, type OLEdition } from './openLibrary'
 import { cleanTitle, normalize, similarity, yearIn } from './text'
 
@@ -28,12 +29,16 @@ export interface Candidate {
   language?: LangCode
 }
 
-export function scoreEdition(e: OLEdition, commonTitle: string | null): Omit<Candidate, 'edition' | 'language'> {
+export function scoreEdition(
+  e: OLEdition,
+  commonTitle: string | null,
+  country: CountryId = 'ES',
+): Omit<Candidate, 'edition' | 'language'> {
   const flags: string[] = []
   let score = 0
   const isbn = isbnOf(e)
-  if (isSpanishIsbn(isbn) || /^84/.test(isbn)) score += 3
-  else flags.push('fuera de España')
+  if (isbnCountry(isbn) === country || (country === 'ES' && /^84/.test(isbn))) score += 3
+  else flags.push(country === 'ES' ? 'fuera de España' : 'de otro país')
   if ((e.covers?.[0] ?? 0) > 0) score += 3
   else flags.push('sin portada')
   if (e.isbn_13?.length) score += 2
@@ -68,11 +73,11 @@ export function mostCommonTitle(editions: OLEdition[]): string | null {
 }
 
 /** Ediciones del idioma pedido, de la mejor a la peor. */
-export function rankEditions(editions: OLEdition[], language: LangCode = 'spa'): Candidate[] {
+export function rankEditions(editions: OLEdition[], language: LangCode = 'spa', country: CountryId = 'ES'): Candidate[] {
   const inLanguage = editions.map((edition) => ({ edition, language: editionLanguage(edition) })).filter((x) => x.language === language)
   const common = mostCommonTitle(inLanguage.map((x) => x.edition))
   return inLanguage
-    .map((x) => ({ ...x, ...scoreEdition(x.edition, common) }))
+    .map((x) => ({ ...x, ...scoreEdition(x.edition, common, country) }))
     .sort((a, b) => b.score - a.score || (yearIn(b.edition.publish_date) ?? 0) - (yearIn(a.edition.publish_date) ?? 0))
 }
 
@@ -85,8 +90,9 @@ export async function pickMainEdition(
   editions: OLEdition[],
   language: LangCode,
   checkCover: (id: number) => Promise<boolean>,
+  country: CountryId = 'ES',
 ): Promise<Candidate | undefined> {
-  const ranked = rankEditions(editions, language)
+  const ranked = rankEditions(editions, language, country)
   for (let i = 0; i < Math.min(ranked.length, 6); i++) {
     const c = ranked[i]!
     const id = c.edition.covers?.[0]

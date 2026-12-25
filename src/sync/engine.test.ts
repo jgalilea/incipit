@@ -4,7 +4,7 @@
  * el D1 simulado de worker/test (banco de pruebas en ./testing.ts).
  */
 import { describe, expect, it, vi } from 'vitest'
-import { activate, browserWindow, device, fakeFetch, getCurrent, linkWithKey, live, on, setCurrent, setupDevices, sync, titles, TODAY } from './testing'
+import { activate, browserWindow, device, dirtyCount, fakeFetch, getCurrent, linkWithKey, live, on, setCurrent, setupDevices, sync, titles, TODAY } from './testing'
 
 setupDevices()
 
@@ -155,11 +155,11 @@ describe('motor de sincronización', () => {
 
   it('los ajustes viajan', async () => {
     const movil = await device('movil')
-    await movil.db.settings.put({ id: 'settings', updatedAt: Date.now(), deleted: 0, accent: 'green', theme: 'dark', defaultUnit: 'pages', editionCountry: 'ES' })
+    await movil.db.settings.put({ id: 'settings', updatedAt: Date.now(), deleted: 0, accent: 'green', theme: 'dark', defaultUnit: 'pages', country: 'AR' })
     const key = await activate(movil)
     const tableta = await device('tableta')
     await linkWithKey(tableta, key)
-    expect(await tableta.db.settings.get('settings')).toMatchObject({ accent: 'green', theme: 'dark', defaultUnit: 'pages' })
+    expect(await tableta.db.settings.get('settings')).toMatchObject({ accent: 'green', theme: 'dark', defaultUnit: 'pages', country: 'AR' })
   })
 
   it('bajar más de una página (500 registros) en varias vueltas', async () => {
@@ -529,5 +529,76 @@ describe('motor de sincronización', () => {
     await movil.engine.syncNow()
     expect(spy).not.toHaveBeenCalled()
     expect(movil.state.getSyncStatus().phase).toBe('off')
+  })
+})
+
+describe('géneros y la versión anterior (fase 4)', () => {
+  it('la primera sincronización con géneros vuelve a bajarlo todo y recupera los que la versión vieja descartó', async () => {
+    const movil = await device('movil')
+    const b = await movil.repo.addBook({ title: 'Dune', authors: ['Frank Herbert'], source: 'manual' }, 'toRead', TODAY)
+    const key = await activate(movil)
+    const tableta = await device('tableta')
+    await linkWithKey(tableta, key)
+    await movil.repo.updateBook(b.id, { genres: { ids: ['scifi'], source: 'manual' } })
+    await sync(movil)
+    await sync(tableta)
+
+    // La tableta, como la dejaba la versión anterior: con el reloj del campo pero sin el campo, con el
+    // cursor ya adelantado y sin la marca de esta versión.
+    const stored = (await tableta.db.books.get(b.id))!
+    const { genres: _g, ...old } = stored
+    await tableta.db.books.put({ ...old, __fromSync: true } as never)
+    await tableta.db.meta.delete('genresCursorReset')
+    expect((await tableta.db.books.get(b.id))!.genres).toBeUndefined()
+    const cursor = (await tableta.state.loadSyncState()).cursor
+    expect(cursor).toBeGreaterThan(0)
+
+    let asked: number | undefined
+    tableta.beforeSend = async (path, body) => {
+      if (path === '/api/sync') asked ??= (body as { cursor: number }).cursor
+    }
+    await sync(tableta)
+    expect(asked).toBe(0)
+    expect((await tableta.db.books.get(b.id))!.genres).toEqual({ ids: ['scifi'], source: 'manual' })
+    expect(await dirtyCount(tableta)).toBe(0)
+
+    // Solo una vez.
+    asked = undefined
+    await sync(tableta)
+    expect(asked).toBeGreaterThan(0)
+  })
+
+  it('lo manual gana a lo automático al fundir gemelos', async () => {
+    const movil = await device('movil')
+    const a = await movil.repo.addBook(
+      { title: 'Dune', authors: ['F. H.'], source: 'manual', workId: 'OL2W', addedAt: '2020-01-01', genres: { ids: ['scifi'], source: 'auto' } },
+      'toRead',
+      TODAY,
+    )
+    const b = await movil.repo.addBook(
+      { title: 'Dune', authors: ['F. H.'], source: 'manual', workId: 'OL2W', genres: { ids: ['fantasy'], source: 'manual' } },
+      'toRead',
+      TODAY,
+    )
+    expect(await movil.duplicates.mergeDuplicates((await movil.db.books.get(b.id))!)).toBe(a.id)
+    expect((await movil.db.books.get(a.id))!.genres).toEqual({ ids: ['fantasy'], source: 'manual' })
+  })
+})
+
+describe('el país y la versión anterior (fase 4)', () => {
+  it('lo que sube un dispositivo viejo (con «editionCountry» y sin país) no pisa el país elegido', async () => {
+    const movil = await device('movil')
+    await movil.db.settings.put({ id: 'settings', updatedAt: Date.now(), deleted: 0, accent: 'blue', theme: 'auto', defaultUnit: 'percent', country: 'AR' })
+    const key = await activate(movil)
+    const vieja = await device('vieja')
+    await linkWithKey(vieja, key)
+    // La versión anterior: sus ajustes no tienen país y guardan siempre «ES» en otro campo; cambia el tema.
+    const { country: _c, ...old } = (await vieja.db.settings.get('settings'))!
+    await vieja.db.settings.put({ ...old, editionCountry: 'ES', __fromSync: true } as never)
+    await vieja.db.settings.put({ ...(await vieja.db.settings.get('settings'))!, theme: 'dark', updatedAt: Date.now() })
+    await sync(vieja)
+    await sync(movil)
+    expect(await movil.db.settings.get('settings')).toMatchObject({ theme: 'dark', country: 'AR' })
+    expect(await dirtyCount(movil)).toBe(0)
   })
 })

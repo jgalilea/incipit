@@ -6,6 +6,9 @@
 import { db } from '../db/db'
 import { stamp } from '../db/repo'
 import { mergeDuplicates } from '../db/duplicates'
+import { manualOf, noMarks, withoutManual } from '../lib/manual'
+import { WORK_GROUP } from '../lib/groups'
+import { automatic, byUser } from '../sync/clocks'
 import type { Book, MatchConfidence, Work } from '../lib/model'
 import { toEdition, type Candidate } from './edition'
 import type { MatchResult } from './match'
@@ -24,6 +27,15 @@ export function toWork(w: OLWork, authors: string[]): Work {
     subjects: w.subjects?.slice(0, 20),
     fetchedAt: Date.now(),
   }
+}
+
+/** Los datos que son de una edición concreta: al cambiarla, los de la anterior no valen. */
+const OF_EDITION = ['pages', 'isbn', 'publisher', 'year'] as const
+
+/** Lo que hay que escribir al pasar un libro a otra edición: lo que la nueva no tiene, se quita. */
+export function switchEdition(book: Book, fields: Partial<Book>): Partial<Book> {
+  if (!book.editionId || fields.editionId === book.editionId) return fields
+  return { ...Object.fromEntries(OF_EDITION.map((k) => [k, undefined])), ...fields }
 }
 
 /** Los datos del libro que salen de la edición elegida (sin los que la edición no tiene). */
@@ -49,12 +61,19 @@ function dropUndefined<T extends object>(o: T): T {
 export async function applyMatch(
   bookId: string,
   m: MatchResult,
-  opts: { reviewed?: boolean; confidence?: MatchConfidence } = {},
+  opts: {
+    reviewed?: boolean
+    confidence?: MatchConfidence
+    /** El usuario lo ha elegido (otra obra en Revisar, «Volver a la automática»): sustituye lo escrito a mano. */
+    replaceManual?: boolean
+    /** Lo hace la cola sola, no el usuario: con reloj débil (src/sync/clocks.ts). */
+    automatic?: boolean
+  } = {},
 ): Promise<string> {
   const work = toWork(m.work, m.authors)
   // Se conservan los datos de Wikidata que ya hubiera (los renueva luego el enriquecimiento).
   const old = await db.works.get(work.id)
-  await db.works.put({ ...work, wikidataId: old?.wikidataId, titleEs: old?.titleEs, wikipediaEs: old?.wikipediaEs })
+  await db.works.put({ ...work, wikidataId: old?.wikidataId, titleEs: old?.titleEs, wikipediaEs: old?.wikipediaEs, translation: old?.translation })
   if (m.main) await db.editions.put(toEdition(m.main.edition, m.workId))
 
   return db.transaction('rw', db.books, db.readings, async () => {
@@ -67,12 +86,16 @@ export async function applyMatch(
     const staleSeries = otherWork && (book.seriesSource === 'wikidata' || book.seriesSource === 'openlibrary')
     // Lo que el catálogo no tiene se conserva (las páginas de Goodreads, por ejemplo).
     const fields: Partial<Book> = pinned ? {} : m.main ? editionFields(m.main, m.workId) : { title: work.title || book.title }
+    const typed = opts.replaceManual ? noMarks() : book
     const next: Book = {
       ...book,
-      ...fields,
+      ...withoutManual(typed, fields),
+      ...(opts.replaceManual ? noMarks() : {}),
       ...(staleSeries ? { series: undefined, seriesIndex: undefined, seriesSource: undefined } : {}),
+      // Tampoco se quedan los géneros automáticos de la obra anterior (los puestos a mano, sí).
+      ...(otherWork && book.genres?.source === 'auto' ? { genres: undefined } : {}),
       workId: m.workId,
-      authors: catalogAuthors(book.authors, m.authors),
+      authors: manualOf(typed).includes('authors') ? book.authors : catalogAuthors(book.authors, m.authors),
       originalYear: book.originalYear ?? work.firstPublishYear,
       language: m.fellBackToOriginal ? 'original' : book.language,
       // Edición nueva: hay que volver a completarla con Wikidata y la BNE.
@@ -86,7 +109,8 @@ export async function applyMatch(
       },
       updatedAt: stamp(),
     }
-    await db.books.put(next)
+    // Elegida por el usuario: lo que queda cuenta como decidido ahora, también lo que no cambie.
+    await db.books.put(opts.automatic ? automatic(next) : byUser(next, opts.replaceManual ? WORK_GROUP : []))
     return mergeDuplicates(next)
   })
 }

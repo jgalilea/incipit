@@ -21,7 +21,7 @@ Material de apoyo:
 | `herramientas/importacion-goodreads/` | Prototipo del emparejador de Goodreads con Open Library | Sí |
 | `datos/` | **Datos personales:** exportación de Goodreads, resultados libro a libro, caché de consultas | **No** (ignorado) |
 
-## Estado actual (24-12-2026)
+## Estado actual (25-12-2026)
 
 - **Fase 0 (definición): terminada.**
 - **Fase 1 (base local): construida, probada y desplegada** en **https://incipit.jgalilea.workers.dev**. Falta que el usuario
@@ -38,20 +38,26 @@ Material de apoyo:
   desvincular un dispositivo y a borrar los datos de sincronización: con eso, terminada. Diseño en
   [sincronizacion.md](sincronizacion.md).
 
+- **Fase 4 (escáner, géneros, estadísticas, ediciones hispanas y traducción): construida, probada y unida a `main` el
+  25-12-2026** (con permiso del usuario), tras dos revisiones independientes; la despliega Workers Builds. Los géneros solo
+  llegan a los libros que se añadan o importen desde esta versión. Falta que el usuario pruebe el escáner con un móvil de
+  verdad y una traducción real.
+
 ### Qué hay
 
 | Ruta | Qué es |
 |---|---|
-| `src/lib/` | Modelo de datos y lógica pura: lecturas, progreso, puntuación, fechas, acentos |
+| `src/lib/` | Modelo de datos y lógica pura: lecturas, progreso, puntuación, fechas, acentos, géneros, estadísticas, países y datos escritos a mano |
 | `src/db/` | IndexedDB con Dexie: esquema versionado, repositorio con deshacer, lecturas en vivo |
-| `src/catalog/` | Open Library: búsqueda, edición principal, idioma, portadas validadas, emparejador |
-| `src/import/` | Importación del CSV de Goodreads y cola de emparejamiento en segundo plano |
+| `src/catalog/` | Open Library: búsqueda, edición principal, idioma, portadas validadas, emparejador; reglas de género, temas de Explorar, ISBN y código de barras, traducción |
+| `src/import/` | Importación del CSV de Goodreads, cola de emparejamiento y «También los que tengo» (cambio de país) |
 | `src/backup/` | Copias en JSON y CSV; importar la copia de la 2.0 o el JSON de la v1 |
-| `src/screens/`, `src/ui/` | Pantallas y componentes (referencia: `bocetos/e-propuesta.html`) |
+| `src/screens/`, `src/ui/` | Pantallas y componentes (referencia: `bocetos/e-propuesta.html` y `h-fase-4.html`) |
+| `src/*Strings.ts` | Textos de las pantallas que se cargan aparte (`strings.ts` va en el arranque, con presupuesto de 120 KB) |
 | `src/sw.ts` | Service worker (Workbox solo para la precarga) |
 | `tests/e2e/` | Pruebas de Playwright con un Open Library simulado |
 | `scripts/security-headers.ts` | Genera el `_headers` de los recursos estáticos (CSP y caché) en cada build |
-| `worker/` | **Fase 3:** el código del Worker (`/api/*`): cuentas, sesiones, passkeys, Turnstile y `/api/sync` con D1. Pruebas en Node con un D1 simulado |
+| `worker/` | El código del Worker (`/api/*`): cuentas, sesiones, passkeys, Turnstile, `/api/sync` con D1, el plan B de Wikidata y `/api/translate` (Workers AI). Pruebas en Node con un D1 simulado |
 | `src/sync/` | **Fase 3:** fusión por campo, relojes por campo (middleware de Dexie), motor de sincronización, cliente de la API y acciones |
 
 ### Cómo se comprueba
@@ -59,10 +65,11 @@ Material de apoyo:
 ```sh
 N=~/.nvm/versions/node/v24.16.0/bin
 export PATH=$N:$PATH
-npm run typecheck && npm test   # tipos, 587 pruebas de lógica, motor y Worker (D1 simulado) y, aparte, el presupuesto de CPU
-npm run build && npm run e2e    # 69 pruebas (las de tiempos con 1.000 libros, al final y solas) de extremo a extremo contra el Worker de verdad (workerd y D1 local)
-CAPTURAS=/carpeta npx playwright test screenshots   # capturas en claro y oscuro
-REAL_MATCH=1 npx vitest run src/catalog/real-match.test.ts   # emparejador con la biblioteca real (datos/)
+npm run typecheck && npm test   # tipos, pruebas de lógica, motor y Worker (D1 simulado) y, aparte, el presupuesto de CPU
+npm run build && npm run e2e    # de extremo a extremo contra el Worker de verdad (workerd y D1 local; las de 1.000 libros, al final y solas)
+CAPTURAS=/carpeta npm run e2e   # además, capturas en claro y oscuro
+REAL_MATCH=1 npx vitest run src/catalog/real-match.test.ts    # emparejador con la biblioteca real (datos/)
+REAL_GENRES=1 npx vitest run src/catalog/genres-real.test.ts  # cobertura de géneros (datos/fuentes/generos.json)
 npm run dev                     # para probarla en el navegador (también la API, con D1 local)
 ```
 
@@ -78,9 +85,8 @@ local, el secreto de Turnstile sale de `.dev.vars` (copia `.dev.vars.example`) y
 4. **Fase 3** (cuentas y sincronización): **unida a `main` y en producción el 24-12-2026**, tras tres revisiones
    independientes. El usuario ya la usa con el móvil y el ordenador; falta que pruebe a desvincular un dispositivo y a
    borrar los datos de sincronización (condición de «terminada»).
-5. **Fase 4** (siguiente, reorganizada el 25-12-2026): escáner de ISBN, géneros y temáticas, estadísticas avanzadas,
-   ediciones de otros países de habla hispana y traducir sinopsis. **Fase 5**: rendimiento, arreglos y el resto. Ver
-   [plan.md](plan.md).
+5. **Fase 4**: unida a `main` el 25-12-2026. Falta que el usuario la pruebe en el móvil (condición de «terminada»).
+   **Fase 5** (siguiente): rendimiento, arreglos y el resto. Ver [plan.md](plan.md).
 
 Para desplegar: push a `main` (Workers Builds construye y publica con `npx cf deploy --prebuilt`). A mano, `npm run deploy` (`npm run build && cf deploy
 --prebuilt`) con la sesión de `npx cf auth login`. En ambos casos, pregunta antes al usuario.

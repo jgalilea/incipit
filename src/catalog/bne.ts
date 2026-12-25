@@ -3,7 +3,8 @@
  * catalogo.bne.es, con CORS). Medido con la biblioteca real (analisis.md §9):
  * tiene el 87 % de las ediciones de España, con títulos y páginas más fiables
  * que Open Library («El principito» y no «Principito»; «Jurassic Park» cuando
- * la edición se tituló así). No tiene portadas ni sinopsis, ni sagas.
+ * la edición se tituló así). No tiene portadas ni sinopsis, ni sagas; sí el género y las materias
+ * (campos 655 y 653).
  * Solo se envía el ISBN.
  */
 import { catalogFetch, type FetchOptions } from './openLibrary'
@@ -11,9 +12,13 @@ import { tokens } from './text'
 
 export interface BneRecord {
   title: string
+  /** El autor principal (campo 100), como «Nombre Apellidos». */
+  author?: string
   pages?: number
   publisher?: string
   year?: number
+  /** Género o forma (655) y materias libres (653), para los géneros. */
+  genres?: string[]
 }
 
 /** Entidades XML, en una sola pasada (antes «&amp;lt;» acababa en «<») y también las numéricas («&#233;» → «é»). */
@@ -23,6 +28,19 @@ export const unescape = (s: string) =>
     if (hex) return String.fromCodePoint(parseInt(hex, 16))
     return ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" } as Record<string, string>)[name.toLowerCase()] ?? all
   })
+
+/** «Vidal, Inés,» → «Inés Vidal»: la BNE guarda los autores por el apellido. */
+export function authorName(marc: string | undefined): string | undefined {
+  const clean = (marc ?? '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+\./g, '')
+    .replace(/[\s,;:/]+$/, '')
+    .trim()
+  const [last, ...first] = clean.split(',')
+  const name = [first.join(',').trim(), last!.trim()].filter(Boolean).join(' ')
+  // Sin el punto final, salvo el de una inicial («J. R. R.»).
+  return name.replace(/(\p{L}{2,})\.$/u, '$1') || undefined
+}
 
 /** Primer registro MARC de la respuesta SRU (sin DOMParser: funciona también en las pruebas). */
 export function parseMarc(xml: string): BneRecord | null {
@@ -38,12 +56,19 @@ export function parseMarc(xml: string): BneRecord | null {
   // 245 $a es el título; el resto (subtítulo, mención de autor) no hace falta.
   const title = (t?.a ?? '').replace(/\s*[/:;=.,]\s*$/, '').trim()
   if (!title) return null
+  // Se repiten: todos sus $a.
+  const genres = [...rec.split(/<\/(?:\w+:)?record>/)[0]!.matchAll(/<(?:\w+:)?datafield[^>]*tag="(?:655|653)"[^>]*>([\s\S]*?)<\/(?:\w+:)?datafield>/g)].flatMap(
+    (m) => [...m[1]!.matchAll(/code="a"[^>]*>([^<]*)</g)].map((s) => unescape(s[1]!.trim())).filter(Boolean),
+  )
+  const author = authorName(field('100')?.a)
   const imprint = field('264') ?? field('260')
   return {
     title,
     pages: Number(field('300')?.a?.match(/(\d+)\s*p/)?.[1]) || undefined,
     publisher: imprint?.b?.replace(/[,;:]\s*$/, '').trim() || undefined,
     year: Number(imprint?.c?.match(/\d{4}/)?.[0]) || undefined,
+    ...(genres.length ? { genres } : {}),
+    ...(author ? { author } : {}),
   }
 }
 

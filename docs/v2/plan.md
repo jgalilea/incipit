@@ -252,73 +252,48 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
 
 Reorganizada con el usuario el 25-12-2026: junta lo que antes estaba repartido entre la fase 4 («cuando apetezca») y
 la fase 5 (géneros y estadísticas, pedida el 23-12-2026). Los géneros van antes que las estadísticas, el resumen y las
-temáticas, porque los necesitan.
+temáticas, porque los necesitan. Decisiones en [decisiones.md](decisiones.md) «Fase 4»; boceto `bocetos/h-fase-4.html`.
+**Construida, probada y unida a `main` el 25-12-2026** (con permiso del usuario); la despliega Workers Builds.
 
 **Terminada cuando:** el usuario añade un libro escaneando su ISBN con el móvil, cada libro tiene sus géneros en español
 (automáticos y corregibles a mano), el resumen y las estadísticas los usan y él las ve en el móvil, puede elegir otro
 país de habla hispana para las ediciones y traducir una sinopsis.
 
 ### 4.1 Datos de géneros
-Hoy no hay géneros: el libro no tiene ese campo. De Open Library se guardan los temas de la obra (`works.subjects`, hasta
-20), pero no se usan. **Medido con la biblioteca real (23-12-2026):** 206 de 275 obras emparejadas traen temas (75 %),
-unos 12 por obra y 2.029 distintos, muy sucios (inglés, francés y español mezclados; «new york times bestseller»,
-«large type books», «reading level-grade 11»). Solos no sirven; traducidos a una lista cerrada, quizá sí.
-- [ ] Medir con la biblioteca real qué da cada fuente y con qué calidad: Open Library (temas), **Wikidata** (propiedad
-  «género», con nombre en español; ya se consulta para la saga y el país), BNE (materias) y Google Books (categorías;
-  pendiente de clave). Con el mismo método que las otras fuentes (`analisis.md` §9).
-- [ ] Decidir con el usuario, con un boceto: una **lista cerrada de géneros en español** (unos 15: fantasía, ciencia
-  ficción, policiaca, thriller, terror, romántica, histórica, literaria y clásicos, juvenil, infantil, cómic y manga,
-  ensayo, biografía y memorias, poesía, humor…), cuántos por libro (¿uno principal y otros secundarios?) y ficción o no
-  ficción.
-- [ ] Reglas para pasar los temas de cada fuente a esa lista (en varios idiomas), con pruebas.
-- [ ] Guardar los géneros en el libro (se sincronizan) y poder cambiarlos a mano en la ficha; lo escrito a mano no lo
-  cambia nadie, como la saga.
-- [ ] Completar en segundo plano los libros que ya hay (como con Wikidata y la BNE).
+- [x] Medir con la biblioteca real qué da cada fuente (`analisis.md` §12). Google Books, sin medir (sin clave).
+- [x] 18 géneros en español, hasta tres por libro (con boceto, aprobado).
+- [x] Reglas de cada fuente a esa lista, con pruebas (85,6 % de la biblioteca real).
+- [x] Guardarlos en el libro (se sincronizan) y cambiarlos a mano en la ficha; nada automático los toca.
+- ~~Completar en segundo plano los libros que ya hay~~: no (el usuario no tiene biblioteca ahora). Solo los que se añadan
+  o importen desde ahora.
 
 ### 4.2 Géneros y temáticas en la app
-- [ ] Mostrarlos en la ficha y filtrar los estantes por género.
-- [ ] En el **resumen**: los géneros más leídos del periodo; decidir con un boceto si también van en la imagen (dentro
-  de las plantillas que hay o en una nueva de géneros).
-- [ ] **Descubrir libros por temáticas** (pedido el 23-12-2026): explorar por temas (fantasía, novela
-  negra, historia…) y buscar por temática, además de por título, autor o ISBN. Fuentes posibles: las materias de Open
-  Library (`/subjects`) y los géneros de Wikidata. Diseñarlo con un boceto.
+- [x] Mostrarlos en la ficha y filtrar los estantes.
+- [x] En el resumen, y plantilla de imagen «Géneros».
+- [x] Explorar por temática en Buscar.
 
 ### 4.3 Estadísticas avanzadas
-Referencia (búsqueda del 23-12-2026): **StoryGraph** enseña gratis gráficos por estado de ánimo, ritmo, número de
-páginas (menos de 300, de 300 a 499, más de 500) y género, y estadísticas de los pendientes; tocar un trozo de un gráfico
-lista sus libros. Su suscripción *Plus* añade **filtros** (un periodo libre, ficción o no ficción, una etiqueta, un
-estado de ánimo o un género), **comparar dos segmentos** (un año con otro, pendientes con leídos…), **gráficos propios** y
-gráficos de año contra año de libros y géneros. El estado de ánimo y el ritmo salen de lo que contesta su comunidad al
-reseñar; aquí, sin red social, solo podría marcarlos cada uno en sus libros (a decidir).
-- [ ] Boceto de una pantalla de estadísticas (o de cómo ampliar el Resumen) y decidir con el usuario qué entra. Ideas,
-  además de lo que ya tiene el Resumen (libros, páginas, nota media, páginas por mes, países, relecturas, favorito):
-  - géneros, y ficción frente a no ficción;
-  - longitud de los libros (menos de 300, 300–499, 500 o más páginas);
-  - ritmo: días por libro y páginas al día;
-  - reparto de notas;
-  - autores más leídos;
-  - idioma (en español o en el original);
-  - décadas de publicación;
-  - abandonados;
-  - pendientes: cuántos hay y desde cuándo esperan;
-  - tocar un gráfico para ver sus libros;
-  - comparar dos periodos (año contra año).
-- [ ] Construirlo con pruebas (la lógica, en `src/lib/stats.ts`, como la del resumen).
-
+- [x] Boceto y decisión de qué entra; pestaña dentro del Resumen (`src/lib/insights.ts`), con comparación y pruebas.
 
 ### 4.4 Escáner de ISBN
-- [ ] Añadir un libro escaneando el código de barras (EAN-13) con la cámara del móvil. El lector de QR de la fase 3 ya usa
-  la cámara (`Permissions-Policy: camera=(self)`): reutilizarlo. Decidir con un boceto dónde va (Buscar, el botón de
-  añadir) y qué pasa si el ISBN no está en Open Library (la BNE, alta a mano con el ISBN puesto).
+- [x] Escáner en Buscar, con respaldo sin `BarcodeDetector` y sus salidas (biblioteca, Open Library, BNE, a mano).
+- [ ] Que el usuario lo pruebe con un móvil de verdad (enfoque y lectura): las pruebas usan vídeo simulado.
 
 ### 4.5 Ediciones de otros países de habla hispana
-- [ ] En Ajustes, elegir el país de las ediciones (México, Argentina…; hoy solo España). Pedido el 22-12-2026. Afecta a
-  cómo se elige la edición principal (hoy, ISBN 978-84 y editoriales de España) y a la BNE (solo ISBN de España).
+- [x] País en Ajustes, «También los que tengo» y los datos escritos a mano protegidos.
 
 ### 4.6 Traducir sinopsis
-- [ ] Botón «Traducir» en las sinopsis que no estén en español (las de Open Library, casi siempre en inglés): el
-  traductor del navegador si lo hay; si no, Workers AI con caché. Decidir con el usuario si se usa Workers AI (gasta del
-  plan gratuito y pasa por el servidor).
+- [x] Traductor del navegador o Workers AI, con límites y privacidad (sin caché compartida: ver «Pendiente de decidir»).
+- [ ] Probar una traducción de verdad en producción (en local responde simulado).
+
+### Cierre
+- [x] **Revisión independiente** (25-12-2026): un fallo alto (lo automático de un dispositivo pisaba lo escrito en otro),
+  cuatro medios y tres bajos, arreglados con sus pruebas (ver [sincronizacion.md](sincronizacion.md) §8).
+- [x] **Segunda revisión independiente** (25-12-2026), sobre todo el cambio: un fallo alto (las marcas de lo escrito a
+  mano se perdían al fundir), cuatro medios y dos bajos, arreglados con sus pruebas (ídem §8).
+- [x] Unir `fase-4` con `main` y desplegar (25-12-2026, con permiso del usuario).
+- [ ] Que el usuario añada un libro escaneándolo, vea sus géneros y estadísticas en el móvil, cambie de país y traduzca
+  una sinopsis (condición de «terminada»).
 
 ---
 
@@ -336,7 +311,14 @@ Lo que quede, sin orden fijo (reorganizada con el usuario el 25-12-2026):
 
 ## Pendiente de decidir o de recibir del usuario
 
-- Fase 4: qué fuentes de géneros, la lista de géneros, qué estadísticas entran, dónde va el escáner de ISBN y si se usa
-  Workers AI para traducir (con bocetos).
+- **Limitación conocida de las traducciones** (el usuario decidió el 25-12-2026 dejarlo así de momento): hoy cada dispositivo gasta cupo de IA por la misma
+  sinopsis, porque `caches.default` solo funciona con dominio propio y la app está en workers.dev. La caché de las
+  consultas a Wikidata por el servidor tiene la misma limitación. Además, **cualquiera puede agotar la cuota del día en
+  unos 100 minutos desde una sola dirección** (10 por minuto, unas 1.000 traducciones al día, y la misma obra gasta cada
+  vez). No cuesta dinero: hasta las 00:00 UTC nadie puede traducir por el servidor y la app lo dice. Si llega a pasar,
+  las opciones son una caché compartida en D1 y un tope diario por dirección.
+- Dos escrituras automáticas del mismo libro en dos dispositivos sin sincronizar pueden mezclar datos de dos ediciones
+  o dejar el emparejamiento «con error» teniendo edición (ver [sincronizacion.md](sincronizacion.md) §3): si hay que
+  resolverlo cambiando las reglas de fusión.
 - Subir y desplegar: siempre preguntando antes (un push a `main` es producción: Workers Builds lo despliega).
 - Cierre de la fase 1: que el usuario confirme que usa a diario la app instalada con su biblioteca real.

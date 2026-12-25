@@ -238,3 +238,24 @@ describe(`presupuesto de CPU por petición (≤ ${BUDGET_MS} ms en el peor caso 
     for (const [what, ms] of Object.entries(results)) expect(ms, what).toBeLessThan(BUDGET_MS)
   })
 })
+
+describe('CPU de traducir', () => {
+  it('leer la ficha de obra más grande admitida y la respuesta de la IA queda muy por debajo', async () => {
+    const work = JSON.stringify({
+      key: '/works/OL1W',
+      description: `${'A sentence of the synopsis. '.repeat(400)}\n\n${' '.repeat(5000)}([source][1])`,
+      subjects: Array.from({ length: 5000 }, (_, i) => `subject number ${i}`),
+    }).slice(0)
+    expect(work.length).toBeGreaterThan(100_000)
+    expect(work.length).toBeLessThan(256_000)
+    vi.mocked(globalThis.fetch).mockImplementation(async () => new Response(work))
+    const t = timedEnv()
+    t.env.AI = {
+      run: async () => ({ choices: [{ message: { content: 'Una frase de la sinopsis. '.repeat(130) }, finish_reason: 'stop' }] }),
+    }
+    let n = 0
+    const ms = await cpu(t, () => new Device(t.env, 'x', ORIGIN, `10.3.0.${++n}`).request('POST', '/api/translate', { workId: 'OL1W' }))
+    console.log(`traducir: ${ms.toFixed(1)} ms`)
+    expect(ms).toBeLessThan(BUDGET_MS)
+  })
+})

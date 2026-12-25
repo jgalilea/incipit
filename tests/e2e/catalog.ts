@@ -312,6 +312,14 @@ export const WIKIDATA: Record<
   },
 }
 
+/** El «género» de Wikidata de algunas obras. Nada no tiene: sus géneros salen de la BNE. */
+export const WD_GENRES: Record<string, string[]> = {
+  Q1: ['novela de misterio', 'ficción histórica'],
+  Q2: ['ciencia ficción', 'novela de aventuras'],
+  Q6: ['literatura fantástica'],
+  Q7: ['literatura fantástica'],
+}
+
 /** Ids de Wikidata de algunos autores (en su ficha de Open Library, como `remote_ids.wikidata`). */
 export const AUTHOR_QIDS: Record<string, string> = { '/authors/OL6A': 'Q6000' }
 
@@ -327,10 +335,11 @@ export const BY_AUTHOR: Record<string, { label: string; details: (typeof WIKIDAT
 const AUTHOR_NAMES: Record<string, string> = { OL12A: 'Leo Tolstoy' }
 
 /** BNE simulada, por ISBN: corrige páginas (y el título, si hiciera falta). */
-export const BNE: Record<string, { title: string; pages: number; publisher: string; year: number }> = {
+export const BNE: Record<string, { title: string; pages: number; publisher: string; year: number; genres?: string[]; author?: string }> = {
+  '9788400000011': { title: 'La casa vacía', pages: 312, publisher: 'Marea', year: 2021, author: 'Vidal, Inés,' },
   '9788408163435': { title: 'La sombra del viento', pages: 569, publisher: 'Planeta', year: 2016 },
   '9788466353779': { title: 'Dune', pages: 784, publisher: 'Debolsillo', year: 2019 },
-  '9788423357000': { title: 'Nada', pages: 320, publisher: 'Destino', year: 2020 },
+  '9788423357000': { title: 'Nada', pages: 320, publisher: 'Destino', year: 2020, genres: ['Novelas psicológicas'] },
 }
 
 const COLORS = ['#2347ff', '#e3260f', '#00875a', '#6b3cf5', '#ff6b1a', '#111111']
@@ -350,6 +359,34 @@ const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 
 export interface CatalogLog {
   urls: string[]
+}
+
+/**
+ * Explorar un tema: 130 resultados, de 40 en 40, con temas de Open Library. Uno de cada dos es ruido
+ * que las reglas descartan (en «aventuras», todos menos uno de cada 40). El primero es una obra con
+ * saga en Wikidata; cada página repite el final de la anterior, como hace a veces Open Library.
+ * «poetry» no tiene ninguno.
+ */
+function themePage(raw: string, offset: number) {
+  if (raw.includes('"poetry"')) return { numFound: 0, docs: [] }
+  const total = 130
+  const every = raw.includes('"adventure stories"') ? 40 : 2
+  const good = raw.includes('"horror tales"')
+    ? ['Horror', 'Horror tales']
+    : raw.includes('"humor"')
+      ? ['Humor', 'Humorous stories']
+      : raw.includes('"adventure stories"')
+        ? ['Adventure', 'Adventure stories']
+        : ['Fantasy', 'Fantasy fiction']
+  const doc = (i: number) => ({
+    ...(i === 0
+      ? { key: '/works/OL6W', title: 'El camino de los reyes', author_name: ['Brandon Sanderson'], author_key: ['OL6A'], first_publish_year: 2010 }
+      : { key: `/works/OL${7000 + i}W`, title: `Del tema ${i}`, author_name: ['Autora'], first_publish_year: 2000 }),
+    edition_count: 1,
+    subject: i % every ? ['Cooking'] : good,
+  })
+  const from = offset ? offset - 2 : 0
+  return { numFound: total, docs: Array.from({ length: Math.max(0, Math.min(40, total - from)) }, (_, i) => doc(from + i)) }
 }
 
 /** Intercepta Open Library y sus portadas. Devuelve el registro de peticiones. */
@@ -453,6 +490,11 @@ function wikidataAnswer(q: string): { results: { bindings: unknown[] } } {
     const d = WIKIDATA[direct[1]!]
     return { results: { bindings: d ? [{ w: ent(d.item) }] : [] } }
   }
+  // El género de varios elementos.
+  if (q.includes('wdt:P136')) {
+    const items = [...q.matchAll(/wd:(Q\d+)/g)].map((m) => m[1]!)
+    return { results: { bindings: items.flatMap((item) => (WD_GENRES[item] ?? []).map((g) => ({ w: ent(item), es: { value: g } }))) } }
+  }
   // Los datos de uno o varios elementos.
   const values = q.match(/VALUES \?w \{ ((?:wd:Q\d+ ?)+) \}/)
   if (values) {
@@ -488,7 +530,7 @@ async function mockRest(page: Page, log: CatalogLog): Promise<void> {
         .map(([c, v]) => `<subfield code="${c}">${v}</subfield>`)
         .join('')}</datafield>`
     const body = b
-      ? `<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData><record xmlns="http://www.loc.gov/MARC21/slim">${df('245', { a: `${b.title} /` })}${df('264', { b: `${b.publisher},`, c: String(b.year) })}${df('300', { a: `${b.pages} páginas` })}</record></recordData></record></records></searchRetrieveResponse>`
+      ? `<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData><record xmlns="http://www.loc.gov/MARC21/slim">${b.author ? df('100', { a: b.author }) : ''}${df('245', { a: `${b.title} /` })}${df('264', { b: `${b.publisher},`, c: String(b.year) })}${df('300', { a: `${b.pages} páginas` })}${(b.genres ?? []).map((g) => df('655', { a: g })).join('')}</record></recordData></record></records></searchRetrieveResponse>`
       : '<searchRetrieveResponse><numberOfRecords>0</numberOfRecords></searchRetrieveResponse>'
     return route.fulfill({ status: 200, contentType: 'text/xml', headers: { 'access-control-allow-origin': '*' }, body })
   })
@@ -507,6 +549,7 @@ async function mockRest(page: Page, log: CatalogLog): Promise<void> {
     const p = url.pathname
     if (p === '/search.json') {
       const raw = url.searchParams.get('q') ?? ''
+      if (raw.startsWith('subject:')) return json(route, themePage(raw, Number(url.searchParams.get('offset') ?? 0)))
       const q = norm(raw)
       const keys = raw.startsWith('key:') ? [...raw.matchAll(/\/works\/(OL\d+W)/g)].map((k) => k[1]!) : null
       const hits = WORKS.filter((w) => {

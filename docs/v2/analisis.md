@@ -384,3 +384,63 @@ Tienen red social, recomendaciones y catálogo propio en sus servidores, y eso c
 en el dispositivo y el servidor solo sincroniza, así que el coste se queda cerca de cero mientras sea pequeña. Si
 creciera, las salidas habituales son una suscripción o un botón de apoyo voluntario. Es una decisión de producto, sin
 tomar.
+
+## 12. Fase 4: medidas (25-12-2026)
+
+### Géneros con la biblioteca real (209 libros, sin cómics)
+
+| Fuente | Con datos | Con género tras las reglas |
+|---|---|---|
+| Wikidata (propiedad «género», P136) | 157 | 156 |
+| Open Library (temas de la obra) | 153 | 125 |
+| BNE (campos 655 y 653) | 72 | 69 |
+| Las tres | 189 | **179 (86 %)** |
+
+Wikidata y Open Library coinciden en el género principal en 92 de 115 (medido con las reglas de prueba). Las reglas
+definitivas (`src/catalog/genreRules.ts`) dan **179 de 209 (85,6 %)**: `REAL_GENRES=1 npx vitest run
+src/catalog/genres-real.test.ts`, con los datos que recoge `herramientas/fuentes/generos.mjs`. La cifra es de las reglas
+solas: en la app además se descartan las materias de la BNE cuando su título es de otro libro y se hereda el género de la
+saga. Fallos vistos: *La compañía negra* sale ciencia ficción; quedan tomos sin género en sagas con el resto etiquetado
+(La Torre Oscura, Geralt, Otori). Google Books no se ha medido (sin clave).
+
+### Explorar por temática, contra Open Library de verdad
+
+Los temas de Open Library los pone cualquiera: sin filtrar, en ciencia ficción salían primero *Harry Potter* y *Juego de
+tronos*, en cómic *El arte de la guerra* y en juvenil una novela erótica para adultos. Cada resultado pasa además por las
+reglas de género con sus temas (`src/catalog/themes.ts`). Cuántos quedan de los primeros 40:
+
+| Tema | Quedan | Tema | Quedan |
+|---|---|---|---|
+| Fantasía | 26 | Narrativa | 24 de 80 |
+| Ciencia ficción | 23 | Poesía y teatro | 21 |
+| Terror (`horror tales`) | 40 | Cómic y manga | 30 |
+| Policiaca | 36 | Ensayo | 30 |
+| Thriller | 23 | Historia | 14 |
+| Histórica | 20 | Biografía y memorias | 25 |
+| Romántica | 24 | Divulgación | 22 |
+| Aventuras | 31 | Juvenil | 30 |
+| Humor | 24 | Infantil | 12 |
+
+Por eso se piden de 40 en 40 y, si quedan menos de 12, hasta tres páginas por toque. Ajustes que salieron de mirar los
+casos: cómic exige que al menos el 7,5 % de los temas sean de cómic (fuera *Hamlet* o *Cumbres borrascosas*, con alguna
+adaptación); historia usa temas más estrechos y admite una señal de ficción; divulgación exige un tema de ciencia y quita
+biografías; juvenil e infantil, dos temas de ese público y ninguna señal de adultos. Sigue pasando: *Haunting Adeline*
+(novela explícita para adultos) sale en Fantasía, Romántica y Thriller, porque las señales de adultos solo filtran Juvenil
+e Infantil.
+
+### Modelos para traducir sinopsis (8 sinopsis públicas, con la cuenta del usuario)
+
+| Modelo | Resultado | Neuronas por sinopsis | Tiempo |
+|---|---|---|---|
+| `@cf/meta/m2m100-1.2b` | Corta a las 200 palabras-token (todas las largas) y comete errores graves (inventa nombres) | 11–18 | 6–10 s |
+| **`@cf/google/gemma-4-26b-a4b-it`** (elegido) | Completas y bien traducidas | 7–14 (~10) | 4–10 s |
+
+Con 10.000 neuronas al día gratis para toda la cuenta, unas 1.000 traducciones al día. Se manda como mucho 3.000 letras
+(1.000 en chino o japonés), cortadas al final de una frase: con el tope de 1.500 palabras-token de respuesta sobra (unas
+900 en lo medido). La CPU del Worker al traducir, sin contar la IA: ~1 ms con una ficha de obra de 200 KB.
+
+### El arranque de la app
+
+El JS al arrancar estaba en 119,7 de 120 KB. Los textos que solo usan pantallas que se cargan aparte salieron de
+`strings.ts` a módulos propios (360 textos comprobados idénticos): quedó en 115,7 KB, y al acabar la fase en 116 KB. ZXing
+va aparte (14 KB comprimidos) y solo se carga al escanear.

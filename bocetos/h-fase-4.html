@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Boceto H · Fase 4 — Incipit 2.0</title>
+<link rel="preconnect" href="https://fonts.bunny.net" />
+<link href="https://fonts.bunny.net/css?family=inter-tight:400,500,600,700,800" rel="stylesheet" />
+<link rel="stylesheet" href="comun/marco.css" />
+<style>
+body{--pagina:#dcdcdc;--pagina-tinta:#0b0b0b;--fondo:#fff;--tinta:#0b0b0b;--t2:#5c5c5c;--t3:#767676;--hilo:#0b0b0b;--suave:#e6e6e6;--sup:#f0f0f0;--ac:#2347ff;--sobre:#fff;--act:#2347ff;--sans:'Inter Tight','Helvetica Neue',Arial,sans-serif}
+body.osc{--fondo:#0e0e0e;--tinta:#f2f2f2;--t2:#a8a8a8;--t3:#8a8a8a;--hilo:#f2f2f2;--suave:#272727;--sup:#1e1e1e;--act:#8c9cff}
+.pantalla{font:400 15px/1.4 var(--sans);letter-spacing:-.01em}
+.pantalla button,.pantalla input,.pantalla select{font:inherit;color:inherit;letter-spacing:inherit}
+.rollo{position:absolute;inset:0;overflow-y:auto;padding:58px 20px 60px;scrollbar-width:none}
+.m{font:600 10.5px/1.2 var(--sans);letter-spacing:.04em;text-transform:uppercase}
+.gris{color:var(--t3)}.nota{color:var(--t2);font-size:13px;margin:8px 0}
+h2.t{margin:6px 0 14px;font:800 42px/.94 var(--sans);letter-spacing:-.05em}
+.sec{display:flex;gap:10px;align-items:baseline;border-top:2px solid var(--hilo);padding-top:8px;margin:22px 0 10px}
+.sec b{flex:1;font-size:14px}.sec i{font-style:normal;color:var(--t3)}
+.seg{display:flex;border:2px solid var(--hilo)}.seg button{flex:1;border:0;border-left:1px solid var(--hilo);background:none;padding:11px 3px;font:600 12px/1 var(--sans);cursor:pointer}.seg button:first-child{border-left:0}.seg [aria-pressed=true]{background:var(--tinta);color:var(--fondo)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--hilo);background:none;padding:8px 10px;font:600 12.5px/1 var(--sans)!important;cursor:pointer}.chip[aria-pressed=true]{background:var(--tinta);color:var(--fondo)!important}.chip.uno{background:var(--ac);border-color:var(--ac);color:var(--sobre)!important}
+.lnk{border:0;background:none;padding:6px 0;color:var(--act)!important;font:600 11px/1 var(--sans)!important;letter-spacing:.04em!important;text-transform:uppercase;cursor:pointer}
+.btn{border:2px solid var(--hilo);background:none;padding:12px 14px;font:600 14px/1 var(--sans)!important;cursor:pointer}.btn.s{background:var(--tinta);color:var(--fondo)!important}
+.cub{background:#0b0b0b;color:#f2f2f2;aspect-ratio:2/3;padding:7px;font:700 11px/1.05 var(--sans);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}.cub small{color:#9b9b9b;font-size:8.5px;font-weight:500}.osc .cub{background:#262626}
+.fila{display:grid;grid-template-columns:44px 1fr auto;gap:12px;padding:9px 0;border-bottom:1px solid var(--suave);align-items:center;width:100%;text-align:left}.fila .cub{padding:4px;font-size:6.5px}.fila .cub small{display:none}.fila b{display:block;line-height:1.2}.fila small{color:var(--t2)}
+.dato{display:flex;justify-content:space-between;border-bottom:1px solid var(--suave);padding:9px 0;gap:12px}
+.bar{display:grid;grid-template-columns:104px 1fr 30px;gap:8px;align-items:center;width:100%;border:0;background:none;padding:6px 0;text-align:left;cursor:pointer;font-size:13.5px!important}.bar span{display:block;height:14px;background:var(--tinta)}.bar.top span{background:var(--ac)}.bar em{display:block;height:4px;background:var(--t3);margin-top:2px;opacity:.6}.bar u{text-decoration:none;text-align:right;font-variant-numeric:tabular-nums}.bar[aria-expanded=true]{font-weight:700!important}
+.cols{display:flex;align-items:flex-end;gap:5px;height:90px}.cols div{flex:1;text-align:center;font-size:10.5px;color:var(--t2)}.cols i{display:block;background:var(--tinta);margin-bottom:4px}.cols .top i{background:var(--ac)}
+.cuatro{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--suave)}.cuatro div{padding:10px 0;border-bottom:1px solid var(--suave)}.cuatro b{display:block;font:700 26px/1 var(--sans);letter-spacing:-.04em;margin-top:5px}
+.lista{border-left:3px solid var(--ac);padding:4px 0 4px 10px;margin:4px 0 8px;font-size:13px}
+.campo{display:flex;border-bottom:2px solid var(--hilo);align-items:center}.campo input{flex:1;border:0;background:none;padding:12px 0;font-size:18px;outline:0;min-width:0}.campo button{border:0;background:none;padding:10px;cursor:pointer}
+.cam{position:absolute;inset:0;background:#101010;color:#fff;z-index:5;padding:70px 20px 30px;display:flex;flex-direction:column;gap:18px}.visor{flex:1;display:grid;place-items:center;border:1px solid #444;position:relative}.cod{background:#fff;padding:14px 18px;color:#000;text-align:center;font:600 13px/1 monospace}.cod i{display:block;height:80px;width:210px;margin-bottom:6px;background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 5px,#000 5px 9px,#fff 9px 11px,#000 11px 12px,#fff 12px 16px)}.marco{position:absolute;width:270px;height:150px;border:3px solid #fff}.marco.ok{border-color:#2347ff}.cam .btn{border-color:#fff}
+.img{background:var(--ac);color:#fff;padding:22px;aspect-ratio:9/16;display:flex;flex-direction:column}.img h3{font:800 58px/.86 var(--sans);letter-spacing:-.06em;margin:10px 0 auto}.img .g{display:flex;justify-content:space-between;border-top:2px solid #fff;padding:7px 0;font-weight:700}.img .g:nth-of-type(1){font-size:30px}.img .g:nth-of-type(2){font-size:23px}
+.op{max-width:390px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.op button,.tema{border:1px solid #0b0b0b;background:#fff;padding:7px 11px;font:600 13px/1 system-ui;cursor:pointer}.op [aria-pressed=true]{background:#0b0b0b;color:#fff}
+[hidden]{display:none!important}
+</style>
+</head>
+<body class="boceto">
+<header class="boceto-cab"><div><p class="boceto-letra">Boceto H · Fase 4</p><h1>Géneros, estadísticas, escáner, ediciones y traducción</h1>
+<p>Datos inventados. Todo se puede tocar. Donde hay dos variantes, los botones de debajo del teléfono cambian de una a otra; la recomendada es la primera.</p></div><nav><button class="tema" onclick="document.body.classList.toggle('osc')">Claro / oscuro</button></nav></header>
+<main class="telefonos">
+
+<figure><div class="telefono"><div class="pantalla"><div class="rollo">
+<p class="m">← Biblioteca</p><h2 class="t">El faro de sal</h2>
+<div style="display:grid;grid-template-columns:120px 1fr;gap:16px"><div class="cub">El faro de sal<small>Inés Vidal</small></div><div>
+<p class="m gris" style="margin:0">Autor</p><p style="margin:2px 0 12px">Inés Vidal</p><p class="m gris" style="margin:0">Géneros</p><p id="gen" style="margin:2px 0 2px"></p><button class="lnk" onclick="ed.hidden=!ed.hidden">Cambiar géneros</button></div></div>
+<div id="ed" hidden style="border:2px solid var(--hilo);padding:12px;margin-top:14px"><p class="m" style="margin:0 0 4px">Hasta tres. El primero es el principal</p><div id="edl"></div><button class="lnk" onclick="autog()">Volver a los automáticos</button></div>
+<div class="sec"><i>5</i><b>Sinopsis</b></div><p id="sin"></p><p class="m gris" id="fue"></p><button class="lnk" id="tr" onclick="trad()">Traducir al español</button>
+</div></div></div><figcaption><b>1 · Ficha: géneros y traducir</b>Toca «Cambiar géneros» y «Traducir».</figcaption></figure>
+
+<figure><div class="telefono"><div class="pantalla"><div class="rollo">
+<h2 class="t">Leídos</h2><div class="campo"><input placeholder="Título, autor o saga" aria-label="Filtrar" /></div>
+<p class="m gris" style="margin:14px 0 6px">Género</p><div class="chips" id="fil"></div><div id="est" style="margin-top:12px"></div>
+</div></div></div><figcaption><b>2 · Estante: filtrar por género</b>Solo salen los géneros que hay en el estante, con su número.</figcaption></figure>
+
+<figure><div class="telefono"><div class="pantalla"><div class="rollo">
+<h2 class="t">Resumen</h2><div class="seg" id="sr"><button aria-pressed="false" onclick="pest(0)">Resumen</button><button aria-pressed="true" onclick="pest(1)">Estadísticas</button></div>
+<p style="display:flex;justify-content:space-between;font-weight:700;font-size:18px;margin:14px 0 4px"><span>‹</span>2026<span class="gris">›</span></p>
+<div id="pr" hidden><div class="sec"><i>2</i><b>2026</b><span class="gris">14.210 págs.</span></div><p style="font:800 110px/.8 var(--sans);letter-spacing:-.07em;margin:14px 0">38</p><p class="m">Libros leídos</p><div class="sec"><i>3</i><b>Géneros</b></div><div class="gb"></div><p class="nota">El resto del Resumen, igual que ahora.</p></div>
+<div id="pe"><label class="dato"><span>Comparar con 2025</span><input type="checkbox" id="cmp" onchange="pinta()" /></label>
+<div class="sec"><i>1</i><b>Géneros</b><span class="gris">toca para ver los libros</span></div><div class="gb"></div><p class="nota">Ficción 34 · No ficción 2 · Sin género 2</p>
+<div class="sec"><i>2</i><b>Longitud</b></div><div id="lon"></div>
+<div class="sec"><i>3</i><b>Ritmo</b></div><div class="cuatro"><div><span class="m gris">Días por libro</span><b>9</b></div><div><span class="m gris">Páginas al día</span><b>42</b></div><div><span class="m gris">El más rápido</span><b>2 d</b></div><div><span class="m gris">El más lento</span><b>41 d</b></div></div>
+<div class="sec"><i>4</i><b>Tus notas</b><span class="gris">media 7,4</span></div><div class="cols" id="not"></div>
+<div class="sec"><i>5</i><b>Autores más leídos</b></div><div id="aut"></div>
+<div class="sec"><i>6</i><b>Década de publicación</b></div><div class="cols" id="dec"></div>
+<div class="sec"><i>7</i><b>Abandonados</b></div><p>3 este año, a un 31 % de media.</p>
+<div class="sec"><i>8</i><b>Pendientes</b><span class="gris">hoy</span></div><p>87 libros esperan. El que más: <b>La casa vacía</b>, desde hace 4 años.</p></div>
+</div></div></div><figcaption><b>3 · Estadísticas, dentro de Resumen</b>Comparten el selector de periodo. Toca una barra; activa «Comparar».</figcaption></figure>
+
+<figure><div class="telefono"><div class="pantalla"><div class="rollo">
+<h2 class="t">Buscar</h2><div class="campo"><input id="bq" placeholder="Título, autor o ISBN" aria-label="Buscar" /><button aria-label="Escanear código de barras" onclick="cam.hidden=false;paso(0)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10.5 8v8M13.5 8v8M17 8v8"/></svg></button></div>
+<div id="res"></div>
+<div id="exp"><div class="sec"><i>1</i><b>Explorar por temática</b></div><div class="chips" id="tem"></div><div id="tl"></div></div></div>
+<div class="cam" id="cam" hidden><div class="visor"><div class="cod"><i></i>9 788400 000004</div><div class="marco" id="mar"></div></div><p id="cm" style="margin:0">Apunta al código de barras de la contraportada.</p><div class="chips"><button class="btn" onclick="paso(1)">Lo encuentra</button><button class="btn" onclick="paso(2)">No está</button><button class="btn" onclick="cam.hidden=true">Cancelar</button></div></div>
+</div></div><figcaption><b>4 · Buscar: escáner y temáticas</b>Toca el icono del código de barras o una temática.</figcaption></figure>
+
+<figure><div class="telefono"><div class="pantalla"><div class="rollo">
+<h2 class="t">Ajustes</h2><div class="sec"><i>2</i><b>Lectura</b></div><label class="dato"><span>Ediciones de</span><select id="pais" onchange="apl.hidden=false" style="border:0;background:var(--fondo);font-weight:700"><option>España<option>México<option>Argentina<option>Colombia<option>Chile<option>Perú<option>Uruguay<option>Venezuela<option>Ecuador</select></label>
+<p class="nota">Se prefieren las ediciones publicadas en ese país. Si un libro no tiene, se usa otra edición en español.</p>
+<div id="apl" hidden style="border:2px solid var(--hilo);padding:14px;margin-top:12px"><b>¿Cambiar también los libros que ya tienes?</b><p class="nota">Se buscan sus ediciones de nuevo, poco a poco. Las que elegiste tú no se tocan.</p><div class="chips"><button class="btn s" onclick="apl.hidden=true">Solo los nuevos</button><button class="btn" onclick="apl.hidden=true">También los que tengo</button></div></div>
+</div></div></div><figcaption><b>5 · Ajustes: país de las ediciones</b>Cambia el país.</figcaption></figure>
+
+<figure><div class="telefono"><div class="pantalla"><div class="rollo" style="padding-top:64px"><div class="img" id="im"></div></div></div></div><figcaption><b>6 · Imagen para compartir</b></figcaption><div class="op"><button aria-pressed="true" onclick="ima(0,this)">Plantilla nueva «Géneros»</button><button aria-pressed="false" onclick="ima(1,this)">Una línea en «Completa»</button></div></figure>
+</main>
+<script>
+const $=i=>document.getElementById(i),G={'Ficción':['Fantasía','Ciencia ficción','Terror','Policiaca','Thriller','Histórica','Romántica','Aventuras','Humor','Narrativa','Poesía y teatro','Cómic y manga'],'No ficción':['Ensayo','Historia','Biografía y memorias','Divulgación'],'Para':['Juvenil','Infantil']}
+const au=['Fantasía','Aventuras'];let sel=[...au]
+function gen(){$('gen').textContent=sel.join(' · ')||'Sin género';$('edl').innerHTML=Object.entries(G).map(([k,v])=>`<p class="m gris" style="margin:12px 0 6px">${k}</p><div class="chips">${v.map(g=>`<button class="chip ${sel[0]===g?'uno':''}" aria-pressed="${sel.includes(g)}" onclick="tog('${g}')">${g}</button>`).join('')}</div>`).join('')}
+function tog(g){sel=sel.includes(g)?sel.filter(x=>x!==g):sel.length<3?[...sel,g]:sel;gen()}function autog(){sel=[...au];gen()}
+const en='A lighthouse keeper’s daughter finds a door beneath the salt marsh, and behind it a sea that no map remembers.',es='La hija de un farero encuentra una puerta bajo la marisma y, tras ella, un mar que ningún mapa recuerda.';let tt=false
+function trad(){tt=!tt;sinp()}function sinp(){$('sin').textContent=tt?es:en;$('fue').textContent=tt?'Traducción automática · Fuente: Open Library':'Fuente: Open Library';$('tr').textContent=tt?'Ver el original':'Traducir al español'}
+const B=[['El faro de sal','Inés Vidal','Fantasía',9],['Órbita baja','Teo Marín','Ciencia ficción',8],['El último tranvía','Clara Soto','Policiaca',7],['Las hijas del norte','Inés Vidal','Fantasía',8],['Ceniza roja','Bruno Lara','Ciencia ficción',6],['Pan y ceniza','Marta Gil','Histórica',7],['La sala azul','Clara Soto','Policiaca',8]]
+const fila=(b,x='')=>`<div class="fila"><div class="cub">${b[0]}</div><span><b>${b[0]}</b><small>${b[1]}${b[2]?' · '+b[2]:''}</small></span><b>${x||b[3]||''}</b></div>`
+let fg='Todos';function fil(){const c={};B.forEach(b=>c[b[2]]=(c[b[2]]||0)+1);$('fil').innerHTML=[['Todos',B.length],...Object.entries(c)].map(([g,n])=>`<button class="chip" aria-pressed="${g===fg}" onclick="fg='${g}';fil()">${g} ${n}</button>`).join('');$('est').innerHTML=B.filter(b=>fg==='Todos'||b[2]===fg).map(b=>fila(b)).join('')}
+const D=[['Fantasía',14,9],['Ciencia ficción',11,13],['Policiaca',5,2],['Histórica',4,4],['Ensayo',2,1]],L=[['Menos de 300',12,10],['300–499',17,12],['500 o más',9,9]],A=[['Inés Vidal',5,1],['Clara Soto',4,2],['Bruno Lara',3,0]];let ab=null
+const bars=(d,c)=>{const m=Math.max(...d.flatMap(x=>[x[1],x[2]]));return d.map((x,i)=>`<button class="bar ${x[1]===Math.max(...d.map(y=>y[1]))?'top':''}" aria-expanded="${ab===x[0]}" onclick="ab=ab==='${x[0]}'?null:'${x[0]}';pinta()"><div>${x[0]}</div><div><span style="width:${x[1]/m*100}%"></span>${c?`<em style="width:${x[2]/m*100}%"></em>`:''}</div><u>${x[1]}</u></button>${ab===x[0]?`<div class="lista">${B.filter(b=>b[2]===x[0]||b[1]===x[0]).map(b=>b[0]).join('<br>')||'(sus libros)'}</div>`:''}`).join('')}
+const cols=(d)=>{const m=Math.max(...d.map(x=>x[1]));return d.map(x=>`<div class="${x[1]===m?'top':''}"><i style="height:${Math.max(2,x[1]/m*64)}px"></i>${x[0]}</div>`).join('')}
+function pinta(){const c=$('cmp').checked;document.querySelectorAll('.gb').forEach(e=>e.innerHTML=bars(D,c));$('lon').innerHTML=bars(L,c);$('aut').innerHTML=bars(A,c);$('not').innerHTML=cols([[1,0],[2,0],[3,1],[4,1],[5,3],[6,5],[7,9],[8,11],[9,5],[10,2]]);$('dec').innerHTML=cols([['<1950',3],['50',1],['60',4],['70',2],['80',3],['90',5],['00',6],['10',8],['20',6]])}
+function pest(n){$('pr').hidden=n===1;$('pe').hidden=n===0;[...$('sr').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===n))}
+let te=null;function tem(){$('tem').innerHTML=[...G['Ficción'],...G['No ficción'],...G['Para']].map(g=>`<button class="chip" aria-pressed="${te===g}" onclick="te=te==='${g}'?null:'${g}';tem()">${g}</button>`).join('');$('tl').innerHTML=te?`<div class="sec"><b>${te}</b><span class="gris">más leídos, en español</span></div>`+B.slice(0,4).map(b=>fila([b[0],b[1],''],'+')).join(''):''}
+function paso(n){$('mar').className='marco'+(n?' ok':'');$('cm').textContent=n?'Leído: 9788400000004':'Apunta al código de barras de la contraportada.';if(!n)return;setTimeout(()=>{$('cam').hidden=true;$('bq').value='9788400000004';$('exp').hidden=true;$('res').innerHTML=n===1?`<div class="sec"><b>Es este</b></div>${fila(['El faro de sal','Inés Vidal · Ed. Marea, 2021',''],'')}<p class="nota">Se guardará la edición que has escaneado.</p><div class="chips">${['Leyendo','Pendiente','Leído','Abandonado'].map(s=>`<button class="btn">${s}</button>`).join('')}</div>`:`<div class="sec"><b>No está en Open Library</b></div><p>La Biblioteca Nacional sí lo tiene: estos son sus datos. Revísalos y añádelo.</p><div class="dato"><span class="gris">Título</span><b>La casa vacía</b></div><div class="dato"><span class="gris">Autor</span><b>Bruno Lara</b></div><div class="dato"><span class="gris">Páginas</span><b>312</b></div><div class="dato"><span class="gris">ISBN</span><b>9788400000004</b></div><p class="nota">Si tampoco está en la BNE, se abre «Añadir a mano» con el ISBN puesto.</p><button class="btn s">Añadir</button>`;$('res').innerHTML+=`<p><button class="lnk" onclick="res.innerHTML='';bq.value='';exp.hidden=false">Volver a empezar</button></p>`},700)}
+function ima(n,b){if(b)[...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',x===b));$('im').innerHTML=n?`<span class="m">Mi año en libros · 2026</span><h3 style="font-size:120px;margin-bottom:0">38</h3><span class="m">Libros leídos</span><div style="flex:1;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:16px 0;align-content:start">${'<div class="cub"></div>'.repeat(30)}</div><div class="g" style="font-size:15px">Fantasía 14 · Ciencia ficción 11 · Policiaca 5</div>`:`<span class="m">Mi año en géneros · 2026</span><h3>Sobre todo, fantasía</h3>`+D.map(d=>`<div class="g"><span>${d[0]}</span><span>${d[1]}</span></div>`).join('')+`<span class="m" style="margin-top:14px">38 libros · Incipit</span>`}
+gen();sinp();fil();pinta();tem();ima(0)
+</script>
+</body></html>

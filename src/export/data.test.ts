@@ -3,7 +3,7 @@ import type { Book, Reading } from '../lib/model'
 import { summarize } from '../lib/stats'
 import { noticeYear } from '../screens/library/YearNotice'
 import { defaultYear } from '../screens/summary/Summary'
-import { buckets, exportData } from './data'
+import { buckets, exportData, genreTitle } from './data'
 
 const book = (id: string, pages: number, rating = 0): Book => ({
   id,
@@ -97,5 +97,27 @@ describe('datos de la imagen', () => {
     expect([i.heading, i.period]).toEqual(['Mi invierno en libros', 'Invierno 2025–26'])
     // El invierno de 2025–26 incluye enero de 2026: «a» (enero de 2026) cuenta.
     expect(i.books).toBe(1)
+  })
+})
+
+describe('plantilla «Géneros»', () => {
+  it('el titular dice el que más, los dos que empatan o que hay de todo', () => {
+    const g = (name: string, count: number) => ({ name, count })
+    expect(genreTitle([g('Fantasía', 3), g('Terror', 1)])).toBe('Sobre todo, fantasía')
+    expect(genreTitle([g('Fantasía', 2), g('Biografía y memorias', 2), g('Terror', 1)])).toBe('Sobre todo, fantasía y biografía y memorias')
+    expect(genreTitle([g('A', 1), g('B', 1), g('C', 1)])).toBe('Un poco de todo')
+  })
+
+  it('cuenta los libros por su género principal, con la cabecera del periodo', () => {
+    const books = [book('a', 300), book('b', 250), book('c', 100)]
+    const tagged = books.map((b, i) => ({ ...b, genres: { ids: [i ? ('biography' as const) : ('fantasy' as const)], source: 'manual' as const } }))
+    const readings = new Map(tagged.map((b) => [b.id, [r(b.id, '2026-03-01', '2026-03-05')]]))
+    const p = { kind: 'year', year: 2026 } as const
+    const d = exportData(summarize(tagged, readings, p, '2026-12-21'), p, undefined, '2026-12-21')
+    expect(d.genreHeading).toBe('Mi año en géneros')
+    expect(d.genres).toEqual([
+      { name: 'Biografía y memorias', count: 2 },
+      { name: 'Fantasía', count: 1 },
+    ])
   })
 })

@@ -190,6 +190,30 @@ Además:
   temáticas/géneros, ediciones de países de habla hispana, traducir sinopsis. Última fase: rendimiento, arreglos y resto
   de cosas.»
 
+## Ronda 18 — Fase 4: preguntas antes de construir (25-12-2026)
+
+Petición: «trabaja en la fase 4». Antes de construir se le preguntó por las dudas abiertas, con el boceto H
+(`bocetos/h-fase-4.html`): (1) repasar los libros que ya hay; (2) Workers AI de respaldo para traducir; (3) la
+dependencia `@zxing/library` para el escáner; (4) guardar fijada la edición escaneada; (5) los 18 géneros y las pantallas
+del boceto. Sus respuestas, literales:
+
+> - leidos sin fecha si deben salir en siempre
+> 1. ahora no tengo biblioteca, asi que no hay que hacer nada. El csv es solo de ejmplo
+> 2. Si, wi se pasa el limite mostrar mensaje
+> 3. Ok
+> 5. Si
+
+> 4. Sí, fijada
+> Apruebo, empieza
+
+## Ronda 19 — Fase 4: cierre (25-12-2026)
+
+- ¿Unir a `main` y desplegar? **«Súbelo.»**
+- ¿Proteger ya el cupo diario de traducciones? **«Déjalo así de momento, pero apunta la posible limitación en las
+  traducciones.»** (apuntada en [plan.md](plan.md), «Pendiente de decidir»)
+- ¿Filtrar las novelas para adultos también en los demás temas de Explorar (hoy, solo en Juvenil e Infantil)? **«Déjalo
+  así.»**
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

@@ -7,21 +7,30 @@
  *    Wikidata no la tiene, o su número si Wikidata no lo trae (olSeries.ts).
  *  - BNE: título y páginas de las ediciones de España, más fiables que los de
  *    Open Library.
- * Todo es opcional: si una fuente falla o no tiene el libro, se sigue igual.
+ *  - Géneros (solo los libros nunca completados): el de Wikidata, los de la BNE y los temas de
+ *    Open Library (genreRules.ts); si no dan ninguno, el de su saga.
+ * Todo es opcional: si una fuente falla o no tiene el libro, se sigue igual. Con los géneros, si falla
+ * alguna fuente se guardan los de las demás y el libro queda pendiente para otro día.
  */
 import { db } from '../db/db'
-import { stamp } from '../db/repo'
+import { stamp, updateBook, type Snapshot } from '../db/repo'
+import { withoutManual } from '../lib/manual'
 import type { Book } from '../lib/model'
+import { automatic } from '../sync/clocks'
 import { toWork } from './apply'
 import { bneByIsbn, bneTitleFits } from './bne'
 import { isSpanishIsbn } from './language'
 import { CatalogError, getAuthor, getEditions, getWork, type FetchOptions } from './openLibrary'
 import { sameSeries, seriesFromEditions } from './olSeries'
 import { splitTitle } from './text'
-import { findWikidata, type WikidataInfo } from './wikidata'
+import { findWikidata, wikidataForWorks, wikidataGenres, type WikidataInfo } from './wikidata'
 import { latinAuthorsOfWork, romanizeWith } from './authors'
 import { isLatinName } from '../lib/names'
-import { AUTHORS_FIX, ENRICH_FIX } from './enrichState'
+import { AUTHORS_FIX, ENRICH_FIX, wantsGenres } from './enrichState'
+import { saveTried, triedKey } from './enrichTried'
+import { genresFromSources, type GenreSources } from './genreRules'
+import { GENRES, genresOf, type GenreId } from '../lib/genres'
+import { normalize } from './text'
 
 /**
  * Los ids de Wikidata de los autores de una obra (vienen en sus fichas de Open Library) y su título. Si
@@ -66,7 +75,12 @@ export async function enrichment(
    * Una obra con null es que ya se buscó (también por autor y título) y no está.
    */
   known?: Map<string, WikidataInfo | null>,
-): Promise<{ patch: Partial<Book>; wd: WikidataInfo | null; failed: boolean }> {
+  /**
+   * El género de Wikidata de varios elementos, ya pedido por la cola (de 50 en 50); null si esa
+   * consulta falló. Lo que no esté se pregunta aquí.
+   */
+  knownGenres?: Map<string, string[]> | null,
+): Promise<{ patch: Partial<Book>; wd: WikidataInfo | null; failed: boolean; partialGenres: boolean }> {
   const titles = [book.title, book.match?.sourceTitle ? splitTitle(book.match.sourceTitle).title : ''].filter(Boolean)
   // Un fallo de red no es «no está»: se marca para volver a intentarlo otro día.
   let failed = false
@@ -75,19 +89,32 @@ export async function enrichment(
       failed = true
       return null
     })
+  // Si falla alguna fuente de géneros, valen los de las demás y el libro queda pendiente para otro día.
+  const wants = wantsGenres(book)
+  let genresFailed = false
+  const forGenres = <T>(p: Promise<T>) =>
+    soft(
+      p.catch((e: unknown) => {
+        genresFailed = true
+        throw e
+      }),
+    )
   const foreign = !!book.workId && book.authors.some((a) => !isLatinName(a))
-  const [wd, bne, workAuthors] = await Promise.all([
+  const [wd, bne, workAuthors, olWork] = await Promise.all([
     !book.workId
       ? null
       : known?.has(book.workId)
         ? (known.get(book.workId) ?? null)
         : // Si ya se preguntó por ella con las demás y no salió, no tiene enlace directo: solo por autor y título.
-          soft(wikidataForWork(book.workId, titles, opts, !!known)),
-    book.isbn && isSpanishIsbn(book.isbn) ? soft(bneByIsbn(book.isbn, opts)) : null,
+          forGenres(wikidataForWork(book.workId, titles, opts, !!known)),
+    book.isbn && isSpanishIsbn(book.isbn) ? forGenres(bneByIsbn(book.isbn, opts)) : null,
     // Autores en otro alfabeto («Фёдор Достоевский»): se romanizan con los de su obra.
     foreign ? soft(latinAuthorsOfWork(book.workId!, opts)) : null,
+    // La ficha de la obra, con todos sus temas (casi siempre ya está guardada).
+    wants && book.workId ? forGenres(getWork(book.workId, { persist: true, ...opts })) : null,
   ])
   const patch: Partial<Book> = {}
+  let bneGenres: string[] | undefined
 
   if (workAuthors) {
     const authors = romanizeWith(book.authors, workAuthors)
@@ -98,6 +125,8 @@ export async function enrichment(
     const work = book.workId ? await db.works.get(book.workId) : undefined
     if (bneTitleFits(bne.title, [...titles, work?.title ?? '', wd?.titleEs ?? ''])) {
       patch.title = splitTitle(bne.title).title || bne.title
+      // Si el título no encaja, el ISBN es de otro libro: sus géneros tampoco valen.
+      bneGenres = bne.genres
     }
     if (bne.pages) patch.pages = bne.pages
     if (!book.year && bne.year) patch.year = bne.year
@@ -135,14 +164,112 @@ export async function enrichment(
     // El número, solo si es la misma saga (Open Library la nombra a menudo en inglés: «Tales of the Otori»).
     else if (ol && noIndex && sameSeries(ol.name, wd!.series!.labels ?? [wd!.series!.name])) patch.seriesIndex = ol.index
   }
-  return { patch, wd, failed }
+  if (wants) {
+    let wdGenres: string[] | undefined
+    if (wd) {
+      wdGenres = knownGenres?.get(wd.item)
+      if (knownGenres === null) failed = genresFailed = true
+      else if (!wdGenres) wdGenres = (await forGenres(wikidataGenres([wd.item], opts)))?.get(wd.item)
+    }
+    const genres = autoGenresOf({ wikidata: wdGenres, bne: bneGenres, openLibrary: olWork?.subjects })
+    // Vacío con una fuente caída no es «no tiene»: no se guarda (y así tampoco hereda el de la saga).
+    if (!genresFailed || genres.ids.length) patch.genres = genres
+  }
+  return { patch, wd, failed, partialGenres: genresFailed }
+}
+
+const autoGenresOf = (sources: GenreSources): NonNullable<Book['genres']> => ({ ids: genresFromSources(sources), source: 'auto' })
+
+/** Los libros vivos de la misma saga. */
+const seriesBooks = async (series: string): Promise<Book[]> =>
+  (await db.books.where('deleted').equals(0).toArray()).filter((b) => b.series && normalize(b.series) === normalize(series))
+
+/** El género principal en el que coinciden al menos dos tomos (el más repetido). */
+function seriesGenre(books: Book[]): GenreId | undefined {
+  const count = new Map<GenreId, number>()
+  for (const b of books) {
+    const main = genresOf(b)[0]
+    if (main) count.set(main, (count.get(main) ?? 0) + 1)
+  }
+  return GENRES.map((g) => g.id)
+    .filter((id) => (count.get(id) ?? 0) >= 2)
+    .sort((a, b) => count.get(b)! - count.get(a)!)[0]
+}
+
+/**
+ * Los tomos en los que las fuentes no dieron nada heredan el principal de la saga. Se repasa la
+ * saga entera al completar cada tomo: el que se completó antes que sus hermanos también lo recibe.
+ */
+async function inheritSeriesGenre(series: string): Promise<void> {
+  const books = await seriesBooks(series)
+  const id = seriesGenre(books)
+  if (!id) return
+  const empty = books.filter((b) => b.genres?.source === 'auto' && !b.genres.ids.length)
+  if (empty.length) await db.books.bulkPut(empty.map((b) => automatic({ ...b, genres: { ids: [id], source: 'auto' as const }, updatedAt: stamp() })))
+}
+
+/**
+ * «Volver a los automáticos»: busca los géneros de un libro y sustituye los puestos a mano. A
+ * diferencia de completarlo, no toca nada más (título, páginas…). Usa las fuentes que respondan y, si
+ * falta alguna, deja el libro pendiente para otro día. Lanza si no responde ninguna (sin conexión):
+ * entonces no cambia nada. null si mientras tanto el libro o sus géneros cambiaron.
+ */
+export async function restoreAutoGenres(bookId: string, opts: FetchOptions = {}): Promise<Snapshot | null> {
+  const book = await db.books.get(bookId)
+  if (!book || book.deleted) return null
+  const o = { persist: true, ...opts, background: true }
+  const titles = [book.title, book.match?.sourceTitle ? splitTitle(book.match.sourceTitle).title : ''].filter(Boolean)
+  const stored = book.workId ? await db.works.get(book.workId) : undefined
+  const errors: unknown[] = []
+  let asked = 0
+  const source = <T>(ask: () => Promise<T>): Promise<T | undefined> => {
+    asked++
+    return ask().catch((e: unknown) => {
+      errors.push(e)
+      return undefined
+    })
+  }
+  const olWork = book.workId ? await source(() => getWork(book.workId!, o)) : null
+  const wdGenres = book.workId
+    ? await source(async () => {
+        let item = stored?.wikidataId
+        if (!item) {
+          const linked = (await wikidataForWorks([book.workId!], o)).get(book.workId!)
+          item = linked?.item ?? (await wikidataForWork(book.workId!, titles, o, true))?.item
+        }
+        return item ? (await wikidataGenres([item], o)).get(item) : undefined
+      })
+    : undefined
+  const bne = book.isbn && isSpanishIsbn(book.isbn) ? await source(() => bneByIsbn(book.isbn!, o)) : null
+  if (asked && errors.length === asked) throw errors[0]
+  const partial = errors.length > 0
+  const fits = bne && bneTitleFits(bne.title, [...titles, stored?.title ?? '', stored?.titleEs ?? ''])
+  const genres = autoGenresOf({ wikidata: wdGenres, bne: fits ? bne.genres : undefined, openLibrary: olWork?.subjects })
+  if (partial) await saveTried({ [triedKey(book)]: Date.now() })
+  return db.transaction('rw', db.books, db.readings, async () => {
+    const current = await db.books.get(bookId)
+    if (!current || current.deleted || current.workId !== book.workId || JSON.stringify(current.genres) !== JSON.stringify(book.genres)) return null
+    if (!partial && !genres.ids.length && current.series) {
+      const id = seriesGenre((await seriesBooks(current.series)).filter((b) => b.id !== bookId))
+      if (id) genres.ids = [id]
+    }
+    if (!partial) return updateBook(bookId, { genres })
+    return updateBook(bookId, { genres: genres.ids.length ? genres : undefined, enrichedAt: undefined })
+  })
 }
 
 /** Completa un libro y lo guarda. Devuelve si cambió algo. */
-export async function enrichBook(bookId: string, opts: FetchOptions = {}, known?: Map<string, WikidataInfo | null>): Promise<boolean> {
+export async function enrichBook(
+  bookId: string,
+  opts: FetchOptions = {},
+  known?: Map<string, WikidataInfo | null>,
+  knownGenres?: Map<string, string[]> | null,
+): Promise<boolean> {
   const book = await db.books.get(bookId)
   if (!book || book.deleted) return false
-  const { patch, wd, failed } = await enrichment(book, opts, known)
+  const { patch, wd, failed, partialGenres } = await enrichment(book, opts, known, knownGenres)
+  // Aunque se haya añadido desde Buscar: la cola no lo vuelve a intentar hasta dentro de un día.
+  if (partialGenres) await saveTried({ [triedKey(book)]: Date.now() })
   if (wd && book.workId) {
     const work =
       (await db.works.get(book.workId)) ??
@@ -156,14 +283,26 @@ export async function enrichBook(bookId: string, opts: FetchOptions = {}, known?
     // Si mientras tanto cambió la edición u obra (re-emparejado, cambio de idioma),
     // estos datos son de la anterior: se descartan y se completará de nuevo.
     if (current.editionId !== book.editionId || current.workId !== book.workId || current.isbn !== book.isbn) return false
+    // Los puestos a mano (quizá mientras se preguntaba) no se tocan.
+    // Ni unos parciales sustituyen a los que ya había.
+    if (current.genres?.source === 'manual' || (partialGenres && current.genres?.ids.length)) delete patch.genres
+    // Tampoco la saga escrita a mano mientras se preguntaba (va entera: nombre, número y origen).
+    if (current.seriesSource === 'manual') {
+      delete patch.series
+      delete patch.seriesIndex
+      delete patch.seriesSource
+    }
     const fresh: Partial<Book> = {}
-    for (const [k, v] of Object.entries(patch) as [keyof Book, unknown][]) {
+    // Lo escrito a mano (quizá mientras se preguntaba) no se toca.
+    for (const [k, v] of Object.entries(withoutManual(current, patch)) as [keyof Book, unknown][]) {
       if (JSON.stringify(current[k]) !== JSON.stringify(v)) (fresh as Record<string, unknown>)[k] = v
     }
     // Nunca antes de las fechas de corte: con el reloj del dispositivo atrasado, el libro se volvería a
     // repasar en cada apertura de la app.
     const enrichedAt = Math.max(Date.now(), ENRICH_FIX + 1, AUTHORS_FIX + 1)
-    await db.books.put({ ...current, ...fresh, enrichedAt: failed ? current.enrichedAt : enrichedAt, updatedAt: stamp() })
+    const next = { ...current, ...fresh, enrichedAt: failed ? current.enrichedAt : enrichedAt, updatedAt: stamp() }
+    await db.books.put(automatic(next))
+    if (patch.genres && next.series) await inheritSeriesGenre(next.series)
     return Object.keys(fresh).length > 0
   })
 }

@@ -16,8 +16,11 @@
  *   vueltas sin fin (revisión independiente, 24-12-2026). Hay una prueba que pasa
  *   por aquí registros de todo tipo escritos por la app y exige que salgan iguales.
  */
+import { isCountryId } from '../lib/countries'
 import { isIsoDate } from '../lib/dates'
-import type { AccentId, Book, IsoDate, MatchInfo, ProgressMark, Reading, ReadingResult, Settings, Status, Theme } from '../lib/model'
+import { isGenreId, MAX_GENRES } from '../lib/genres'
+import { readMarks } from '../lib/manual'
+import type { AccentId, Book, BookGenres, IsoDate, MatchInfo, ProgressMark, Reading, ReadingResult, Settings, Status, Theme } from '../lib/model'
 import { clampRating } from '../lib/rating'
 
 const STATUSES: readonly Status[] = ['reading', 'toRead', 'read', 'abandoned']
@@ -92,6 +95,17 @@ function match(v: unknown, m: SanitizeMode): MatchInfo | undefined {
   return out
 }
 
+function genres(v: unknown, m: SanitizeMode): BookGenres | undefined {
+  if (!isObj(v) || !Array.isArray(v.ids)) return undefined
+  const source = oneOf(v.source, ['auto', 'manual'] as const)
+  if (!source) return undefined
+  // En la sincronización, tal cual (también un género de una versión más nueva: la app lo ignora al mostrar).
+  const ids = m.sync
+    ? v.ids.filter((x): x is string => typeof x === 'string' && x.length <= 40).slice(0, MAX_GENRES * 4)
+    : [...new Set(v.ids.filter(isGenreId))].slice(0, MAX_GENRES)
+  return { ids: ids as BookGenres['ids'], source }
+}
+
 /** Un libro de una copia (o de la sincronización), limpio; null si no tiene lo mínimo (id y título). */
 export function sanitizeBook(v: unknown, today: IsoDate, m: SanitizeMode = {}): Book | null {
   if (!isObj(v)) return null
@@ -135,6 +149,8 @@ export function sanitizeBook(v: unknown, today: IsoDate, m: SanitizeMode = {}): 
     match: match(v.match, m),
     isComic: flag(v.isComic, m),
     seriesSource: oneOf(v.seriesSource, ['goodreads', 'wikidata', 'openlibrary', 'manual'] as const),
+    genres: genres(v.genres, m),
+    ...readMarks(v),
     countries: Array.isArray(v.countries) ? strings(v.countries, 10, 80, m) : undefined,
     enrichedAt: int(v.enrichedAt, 0, Number.MAX_SAFE_INTEGER),
     dataReviewed: flag(v.dataReviewed, m),
@@ -178,14 +194,22 @@ export function sanitizeReading(v: unknown, m: SanitizeMode = {}): Reading | nul
   }
 }
 
-/** Los ajustes de una copia, limpios (lo que no valga, el valor de siempre). */
+/**
+ * Los ajustes de una copia o de la sincronización, limpios: solo lo que traen y vale. Lo que falte no
+ * se rellena (el valor de siempre se pone al leer): así no pisa lo elegido en otro sitio.
+ */
 export function sanitizeSettings(v: unknown, defaults: Settings): Settings | null {
   if (!isObj(v)) return null
-  return {
-    ...defaults,
-    updatedAt: int(v.updatedAt, 0, Number.MAX_SAFE_INTEGER) ?? 0,
-    accent: oneOf(v.accent, ACCENTS) ?? defaults.accent,
-    theme: oneOf(v.theme, THEMES) ?? defaults.theme,
-    defaultUnit: oneOf(v.defaultUnit, ['percent', 'pages'] as const) ?? defaults.defaultUnit,
+  const chosen = {
+    accent: oneOf(v.accent, ACCENTS),
+    theme: oneOf(v.theme, THEMES),
+    defaultUnit: oneOf(v.defaultUnit, ['percent', 'pages'] as const),
+    country: isCountryId(v.country) ? v.country : undefined,
   }
+  return {
+    id: defaults.id,
+    deleted: 0,
+    updatedAt: int(v.updatedAt, 0, Number.MAX_SAFE_INTEGER) ?? 0,
+    ...Object.fromEntries(Object.entries(chosen).filter(([, x]) => x !== undefined)),
+  } as Settings
 }

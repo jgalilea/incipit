@@ -3,10 +3,13 @@
  * ediciones españolas falta a menudo: entonces se deduce del ISBN (978-84,
  * España; 978-950/987/607…, América) y del título.
  *
+ * Los prefijos de cada país, en src/lib/countries.ts.
+ *
  * Ojo: las ediciones en catalán, euskera y gallego también llevan 978-84
  * (en la prueba real se colaron Columna para «Inferno» y labutxaca para
  * «Origen»). Se detectan por su editorial y por su léxico.
  */
+import { isbnCountry, isOtherSpanishIsbn } from '../lib/countries'
 import { guessTitleLanguage, normalize } from './text'
 
 /** Códigos de Open Library (ISO 639-2/B). */
@@ -31,8 +34,9 @@ export type IsbnRegion = 'es-ES' | 'es-AM' | 'en' | 'fr' | 'de' | 'id' | 'other'
 export function isbnRegion(isbn: string | undefined): IsbnRegion {
   if (!isbn) return null
   const d = to13(isbn)
-  if (/^97884/.test(d)) return 'es-ES'
-  if (/^978(950|987|956|958|607|968|970|980|9945|9962|9972|99905|9974|9978|9968|9942|9929)/.test(d)) return 'es-AM'
+  const country = isbnCountry(isbn)
+  if (country) return country === 'ES' ? 'es-ES' : 'es-AM'
+  if (isOtherSpanishIsbn(isbn)) return 'es-AM'
   if (/^978[01]|^9798/.test(d)) return 'en'
   if (/^9782/.test(d)) return 'fr'
   if (/^9783/.test(d)) return 'de'
@@ -40,7 +44,8 @@ export function isbnRegion(isbn: string | undefined): IsbnRegion {
   return 'other'
 }
 
-export const isSpanishIsbn = (isbn: string | undefined) => !!isbn && /^97884/.test(to13(isbn))
+/** ISBN de España (978-84 y 979-13). */
+export const isSpanishIsbn = (isbn: string | undefined) => isbnCountry(isbn) === 'ES'
 
 // Sellos que publican en catalán, euskera o gallego con ISBN 978-84.
 const CATALAN_PUBLISHERS =

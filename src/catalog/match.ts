@@ -14,6 +14,7 @@
  * 4. Confianza: alta (ISBN o título exacto, y el autor coincide), media
  *    (título parecido) o baja (el autor no coincide).
  */
+import type { CountryId } from '../lib/countries'
 import type { MatchConfidence } from '../lib/model'
 import { checkCover } from './covers'
 import { originalLanguage, writtenLanguage, pickMainEdition, type Candidate } from './edition'
@@ -42,6 +43,8 @@ export interface MatchSeed {
   workId?: string
   /** 'es' (por defecto) u 'original'. */
   language?: 'es' | 'original'
+  /** País preferido de las ediciones (España si no se dice). */
+  country?: CountryId
 }
 
 export interface MatchResult {
@@ -118,13 +121,13 @@ export async function matchBook(seed: MatchSeed, opts: FetchOptions = {}): Promi
 
   const editions = await getEditions(workId, o)
   const wanted: LangCode = seed.language === 'original' ? (writtenLanguage(editions) ?? originalLanguage(editions) ?? 'eng') : 'spa'
-  let main = await pickMainEdition(editions, wanted, checkCover)
+  let main = await pickMainEdition(editions, wanted, checkCover, seed.country)
   let language: LangCode | undefined = main ? wanted : undefined
   let fellBackToOriginal = false
   if (!main && wanted === 'spa') {
     const original = originalLanguage(editions)
     if (original) {
-      main = await pickMainEdition(editions, original, checkCover)
+      main = await pickMainEdition(editions, original, checkCover, seed.country)
       if (main) {
         language = original
         fellBackToOriginal = true

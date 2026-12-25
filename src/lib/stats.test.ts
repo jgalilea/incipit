@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Book, Reading } from './model'
+import { exportData } from '../export/data'
+import { byMainGenre } from './genres'
 import { pagesByDay, periodRange, seasonName, seasonOf, stepSeason, summarize } from './stats'
 
 let n = 0
@@ -145,7 +147,8 @@ describe('resumen', () => {
     const all = summarize(books, readings, { kind: 'all' }, '2026-12-21')
     expect(all.from).toBe('2015-04-09')
     expect(all.books).toBe(5)
-    expect(all.entries).toHaveLength(6)
+    // Seis con fecha y la importada sin ella (en «Siempre» cuentan todas).
+    expect(all.entries).toHaveLength(7)
   })
 })
 
@@ -174,5 +177,68 @@ describe('fechas absurdas', () => {
     expect(performance.now() - t0).toBeLessThan(500)
     expect([...m.values()].reduce((a, b) => a + b, 0)).toBeCloseTo(300)
     expect([...m.keys()].sort()[0]! >= '2016-01-01').toBe(true)
+  })
+})
+
+describe('leídos sin fecha (criterio 13)', () => {
+  const old = book('Sin fecha', 200, 10, { countries: ['Chile'], genres: { ids: ['fantasy'], source: 'auto' } })
+  const dated = book('Con fecha', 100, 6, { genres: { ids: ['scifi', 'fantasy'], source: 'manual' } })
+  const both = book('Releído', 50, 0)
+  const list = [old, dated, both]
+  const map = new Map([
+    [old.id, [reading(old.id, null, null)]],
+    [dated.id, [reading(dated.id, '2026-03-01', '2026-03-10')]],
+    [both.id, [reading(both.id, null, null), reading(both.id, null, null), reading(both.id, null, '2025-01-05')]],
+  ])
+
+  it('en «Siempre» cuentan en todo menos en los meses, y se dice cuántos son', () => {
+    const s = summarize(list, map, { kind: 'all' }, '2026-12-21')
+    expect(s.books).toBe(3)
+    expect(s.pages).toBe(200 + 100 + 50 * 3)
+    expect(s.average).toBe(8)
+    expect(s.favorites.map((b) => b.title)).toEqual(['Sin fecha'])
+    expect(s.countries).toEqual(['Chile'])
+    expect(s.undated).toBe(1)
+    expect(s.dated).toBe(true)
+    // La primera fecha conocida marca el inicio, y por los meses solo van las páginas con fecha.
+    expect(s.from).toBe('2025-01-05')
+    expect(s.months.reduce((a, m) => a + m.pages, 0)).toBe(150)
+    // Tres lecturas del releído: dos relecturas (la primera sin fecha es la primera lectura).
+    expect(s.rereads).toBe(2)
+    // Las de fecha desconocida, al final.
+    expect(s.entries.at(-1)!.reading.end).toBeNull()
+    // Por el género principal; el que no tiene no sale.
+    expect(byMainGenre([...new Set(s.entries.map((e) => e.book))]).map((g) => [g.id, g.books.length])).toEqual([
+      ['fantasy', 1],
+      ['scifi', 1],
+    ])
+  })
+
+  it('en los demás periodos no cuentan', () => {
+    for (const p of [
+      { kind: 'year', year: 2026 },
+      { kind: 'range', from: '1900-01-01', to: '2026-12-21' },
+    ] as const) {
+      const s = summarize(list, map, p, '2026-12-21')
+      expect(s.entries.every((e) => e.reading.end)).toBe(true)
+      expect(s.undated).toBe(0)
+      expect(s.entries.map((e) => e.book.title)).not.toContain('Sin fecha')
+    }
+  })
+
+  it('con todas las lecturas sin fecha: sin meses ni fecha de inicio, y sin romper la imagen', () => {
+    const s = summarize([old], map, { kind: 'all' }, '2026-12-21')
+    expect(s.books).toBe(1)
+    expect(s.dated).toBe(false)
+    expect(s.months).toEqual([])
+    expect(s.bestMonth).toBeNull()
+    const d = exportData(s, { kind: 'all' }, undefined, '2026-12-21')
+    expect(d).toMatchObject({ period: 'Siempre', footer: '', rows: [], months: [], books: 1 })
+    expect(d.covers).toHaveLength(1)
+  })
+
+  it('sin ninguna lectura, «Siempre» queda como antes', () => {
+    const s = summarize([], new Map(), { kind: 'all' }, '2026-12-21')
+    expect(s).toMatchObject({ books: 0, from: '2026-12-21', undated: 0 })
   })
 })

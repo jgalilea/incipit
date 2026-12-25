@@ -31,6 +31,8 @@ export type SparqlRequest =
   | { kind: 'detailsForWorks'; works: string[] }
   /** Lo mismo para varios elementos de Wikidata (las obras sin enlace, encontradas por autor y título). */
   | { kind: 'detailsForItems'; items: string[] }
+  /** El «género» (P136) de varios elementos de Wikidata, con su nombre (completar la biblioteca, de 50 en 50). */
+  | { kind: 'genres'; items: string[] }
   /** La saga de varias obras de Open Library a la vez (la lista de Buscar). */
   | { kind: 'seriesForWorks'; works: string[] }
   /** La saga por título y autor, para las obras sin enlace. */
@@ -41,7 +43,7 @@ export type SparqlRequest =
   | { kind: 'authorNames'; authors: string[] }
 
 /** Topes por consulta (los de la app, con margen). */
-export const SPARQL_LIMITS = { ids: 60, pairs: 30, text: 300, details: 25 }
+export const SPARQL_LIMITS = { ids: 60, pairs: 30, text: 300, details: 25, genres: 50 }
 /** Filas como mucho de las obras de unos autores: si llegan todas, la lista está cortada. */
 export const WORKS_OF_AUTHORS_LIMIT = 4000
 
@@ -113,6 +115,17 @@ export function buildSparql(req: unknown): string | null {
     case 'detailsForItems': {
       const items = list(r.items, isQid, SPARQL_LIMITS.details)
       return items ? DETAILS_FOR_ITEMS(items) : null
+    }
+    case 'genres': {
+      const items = list(r.items, isQid, SPARQL_LIMITS.genres)
+      return items
+        ? `SELECT ?w ?es ?en ?mul WHERE {
+      VALUES ?w { ${items.map((q) => `wd:${q}`).join(' ')} }
+      ?w wdt:P136 ?g .
+      OPTIONAL { ?g rdfs:label ?es FILTER(lang(?es) = "es") }
+      OPTIONAL { ?g rdfs:label ?en FILTER(lang(?en) = "en") }
+      OPTIONAL { ?g rdfs:label ?mul FILTER(lang(?mul) = "mul") } }`
+        : null
     }
     case 'detailsForWorks': {
       const works = list(r.works, isOlWork, SPARQL_LIMITS.details)

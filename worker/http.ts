@@ -21,6 +21,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   dailyLimit: 503,
   serverFull: 507,
   busy: 503,
+  aiLimit: 429,
 }
 
 /** Error de la API: se convierte en `{ error: código }` con su estado. */

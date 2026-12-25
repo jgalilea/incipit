@@ -1,7 +1,8 @@
 /**
  * Estadísticas del resumen (decisiones.md, «Resumen anual»).
  *
- * - Cada lectura cuenta en el periodo en que **termina**.
+ * - Cada lectura cuenta en el periodo en que **termina**. Las terminadas sin fecha (importadas)
+ *   cuentan solo en «Siempre», y no salen en las páginas por mes.
  * - Páginas por mes: las páginas de cada lectura se reparten entre sus días
  *   (se cuentan el primero y el último). Si hay progreso anotado, se usa ese
  *   ritmo; si falta la fecha de inicio, todas van al día en que terminó. Las
@@ -122,7 +123,7 @@ export interface ReadEntry {
 export interface Summary {
   from: IsoDate
   to: IsoDate
-  /** Lecturas terminadas en el periodo, por orden de fin. */
+  /** Lecturas terminadas en el periodo, por orden de fin; las de fecha desconocida, al final. */
   entries: ReadEntry[]
   /** Libros distintos leídos. */
   books: number
@@ -139,6 +140,10 @@ export interface Summary {
   bestMonth: { year: number; month: number; pages: number } | null
   /** Libros sin número de páginas (no suman). */
   withoutPages: number
+  /** ¿Hay alguna lectura con fecha? Sin ninguna, no hay meses ni fecha de inicio. */
+  dated: boolean
+  /** Libros contados de los que no se sabe cuándo se leyeron (solo en «Siempre»). */
+  undated: number
 }
 
 export function summarize(books: Book[], readings: Map<string, Reading[]>, p: Period, today: IsoDate = todayOf()): Summary {
@@ -150,16 +155,19 @@ export function summarize(books: Book[], readings: Map<string, Reading[]>, p: Pe
   let rereads = 0
   for (const book of books) {
     const finished = (readings.get(book.id) ?? []).filter((r) => r.result === 'finished')
-    for (const r of finished) {
-      if (!r.end || r.end < from || r.end > to) continue
+    for (const [i, r] of finished.entries()) {
+      if (r.end ? r.end < from || r.end > to : p.kind !== 'all') continue
       entries.push({ book, reading: r })
-      // Relectura: hay otra lectura terminada antes (con fecha anterior, o sin fecha).
-      if (finished.some((o) => o !== r && (!o.end || o.end < r.end!))) rereads++
+      // Relectura: hay otra lectura terminada antes (con fecha anterior, o sin fecha). Entre dos sin
+      // fecha, la primera de la lista es la primera lectura.
+      if (finished.some((o, j) => o !== r && (r.end ? !o.end || o.end < r.end : !o.end && j < i))) rereads++
     }
   }
-  entries.sort((a, b) => a.reading.end!.localeCompare(b.reading.end!))
+  entries.sort((a, b) => (a.reading.end ?? '9999').localeCompare(b.reading.end ?? '9999'))
+  const dated = entries.some((e) => e.reading.end)
 
   const distinct = [...new Map(entries.map((e) => [e.book.id, e.book])).values()]
+  const withDate = new Set(entries.filter((e) => e.reading.end).map((e) => e.book.id))
   const rated = distinct.filter((b) => b.rating > 0)
   const top = rated.length ? Math.max(...rated.map((b) => b.rating)) : 0
 
@@ -173,7 +181,9 @@ export function summarize(books: Book[], readings: Map<string, Reading[]>, p: Pe
     }
   }
   const months: Summary['months'] = []
-  for (let y = yearOf(from), m = Number(from.slice(5, 7)); `${y}-${pad(m)}` <= to.slice(0, 7); m === 12 ? (y++, (m = 1)) : m++) {
+  // En «Siempre» sin ninguna fecha no hay meses que enseñar.
+  const noMonths = p.kind === 'all' && !dated && entries.length > 0
+  for (let y = yearOf(from), m = Number(from.slice(5, 7)); !noMonths && `${y}-${pad(m)}` <= to.slice(0, 7); m === 12 ? (y++, (m = 1)) : m++) {
     months.push({ year: y, month: m, pages: Math.round(perMonth.get(`${y}-${pad(m)}`) ?? 0) })
   }
   const bestMonth = months.reduce<Summary['bestMonth']>((best, m) => (m.pages > (best?.pages ?? 0) ? m : best), null)
@@ -191,5 +201,7 @@ export function summarize(books: Book[], readings: Map<string, Reading[]>, p: Pe
     months,
     bestMonth,
     withoutPages: distinct.filter((b) => !b.pages).length,
+    dated,
+    undated: distinct.length - withDate.size,
   }
 }

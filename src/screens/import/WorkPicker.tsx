@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { search, type SearchHit } from '../../catalog/search'
 import { CatalogError } from '../../catalog/openLibrary'
 import { t } from '../../strings'
+import { searchText } from '../../searchStrings'
 import { Cover } from '../../ui/Cover'
 
 /** Buscar la obra correcta en el catálogo y elegirla (para corregir un emparejamiento). */
@@ -30,19 +31,19 @@ export function WorkPicker({ initial, onPick, onCancel }: { initial: string; onP
           void run()
         }}
       >
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t.search.label} autoFocus />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={searchText.label} autoFocus />
         <button type="submit" className="btn-small btn-solid">
-          {t.search.title}
+          {searchText.title}
         </button>
         <button type="button" className="btn-small" onClick={onCancel}>
           {t.cancel}
         </button>
       </form>
-      {state === 'loading' && <p className="note">{t.search.searching}</p>}
+      {state === 'loading' && <p className="note">{searchText.searching}</p>}
       {state === 'saving' && <p className="note">Guardando…</p>}
-      {state === 'error' && <p className="error">{t.search.error}</p>}
-      {state === 'offline' && <p className="error">{t.search.offline}</p>}
-      {hits && hits.length === 0 && <p className="note">{t.search.none}</p>}
+      {state === 'error' && <p className="error">{searchText.error}</p>}
+      {state === 'offline' && <p className="error">{searchText.offline}</p>}
+      {hits && hits.length === 0 && <p className="note">{searchText.none}</p>}
       {hits && hits.length > 0 && (
         <ul className="hits compact">
           {hits.map((h) => (
@@ -65,7 +66,7 @@ export function WorkPicker({ initial, onPick, onCancel }: { initial: string; onP
                   <b>{h.title}</b>
                   <small>
                     {h.authors[0] ?? ''}
-                    {h.year ? ` · ${h.year}` : ''} · {t.search.editions(h.editions)}
+                    {h.year ? ` · ${h.year}` : ''} · {searchText.editions(h.editions)}
                   </small>
                 </span>
               </button>

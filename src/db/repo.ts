@@ -15,6 +15,9 @@ import { withProgress } from '../lib/progress'
 import { clampRating } from '../lib/rating'
 import { stamp } from './stamp'
 import { stableJson } from '../sync/merge'
+import { byUser } from '../sync/clocks'
+import { confirmedBy, pairOf, SERIES_GROUP } from '../lib/groups'
+import { MANUAL_FIELDS } from '../lib/manual'
 
 export { stamp }
 /**
@@ -90,6 +93,7 @@ async function withAfter(undo: Snapshot): Promise<Snapshot> {
 /** Campos que no se comparan al deshacer (metadatos). */
 const META = new Set(['id', 'updatedAt', 'clocks', 'dirty'])
 const same = (a: unknown, b: unknown) => a === b || stableJson(a) === stableJson(b)
+const UNDO_GROUPS = [SERIES_GROUP, ...MANUAL_FIELDS.map(pairOf)]
 const readingContent = (r: Reading | undefined) => (r ? stableJson([r.bookId, r.start, r.end, r.result, r.progress]) : '')
 
 export async function restore(snap: Snapshot): Promise<void> {
@@ -107,13 +111,27 @@ export async function restore(snap: Snapshot): Promise<void> {
       const done = after.book as unknown as Record<string, unknown>
       const next = { ...current } as unknown as Record<string, unknown>
       let touched = false
-      for (const k of new Set([...Object.keys(before), ...Object.keys(done)])) {
-        if (META.has(k) || same(before[k], done[k]) || !same(next[k], done[k])) continue
+      const revert = (k: string) => {
         if (before[k] === undefined) delete next[k]
         else next[k] = structuredClone(before[k])
         touched = true
       }
-      if (touched) await db.books.put({ ...(next as unknown as Book), updatedAt: stamp() })
+      // Lo que va junto (la saga; un dato y su marca) vuelve entero o no vuelve: si alguien ha escrito
+      // alguno después, se deja como está.
+      const clock = (b: Book, k: string) => (b as { clocks?: Record<string, number> }).clocks?.[k]
+      const confirmed: string[] = []
+      for (const group of UNDO_GROUPS) {
+        if (group.every((k) => same(before[k], done[k]) && clock(snap.book, k) === clock(after.book, k))) continue
+        if (!group.every((k) => same(next[k], done[k]) && clock(current, k) === clock(after.book, k))) continue
+        group.forEach(revert)
+        confirmed.push(...group)
+      }
+      const grouped = new Set(UNDO_GROUPS.flat())
+      for (const k of new Set([...Object.keys(before), ...Object.keys(done)])) {
+        if (META.has(k) || grouped.has(k) || same(before[k], done[k]) || !same(next[k], done[k])) continue
+        revert(k)
+      }
+      if (touched) await db.books.put(byUser({ ...(next as unknown as Book), updatedAt: stamp() }, confirmed))
     }
     // Las lecturas: igual, cada una entera.
     const puts: Reading[] = []
@@ -156,7 +174,7 @@ export async function addBook(input: NewBook, status: Status, today: IsoDate): P
   }
   book.rating = clampRating(book.rating)
   await db.transaction('rw', db.books, db.readings, async () => {
-    await db.books.put(book)
+    await db.books.put(byUser(book, confirmedBy(input)))
     const change = changeStatus(book.id, 'toRead', [], status, today, newId)
     if (change) await applyChange(book, change)
   })
@@ -235,7 +253,7 @@ export async function updateBook(bookId: string, patch: Partial<Omit<Book, 'id' 
     const undo = await snapshot(bookId)
     const next = { ...undo.book, ...patch, updatedAt: stamp() }
     if (patch.rating !== undefined) next.rating = clampRating(patch.rating)
-    await db.books.put(next)
+    await db.books.put(byUser(next, confirmedBy(patch)))
     return withAfter(undo)
   })
 }

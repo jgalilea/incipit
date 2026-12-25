@@ -22,6 +22,8 @@ import { limitResetTime, type SyncState, type SyncStatus } from '../../sync/stat
 import { usePendingCount, useSyncState, useSyncStatus } from '../../sync/useSync'
 import { turnstileToken } from '../../sync/turnstile'
 import { t } from '../../strings'
+import { settingsText } from '../../settingsStrings'
+import { syncText } from '../../syncStrings'
 import { Section } from '../../ui/Section'
 import { useToast } from '../../ui/Toast'
 import { QrCode } from './QrCode'
@@ -111,7 +113,7 @@ export function Sync({ link = false }: { link?: boolean }) {
         onBack={() => setView('auto')}
         onDone={() => {
           setView('auto')
-          toast({ message: t.sync.linkedToast })
+          toast({ message: syncText.linkedToast })
         }}
       />
     )
@@ -127,30 +129,30 @@ function Intro({ state, onActivate, onLink }: { state: SyncState; onActivate: ()
     <main className="screen sync">
       <nav className="subnav caps">
         <button type="button" className="link" onClick={() => back({ name: 'settings' })}>
-          ← {t.settings.title}
+          ← {settingsText.title}
         </button>
       </nav>
-      <h1 className="page-title">{t.sync.title}</h1>
-      <p className="lead">{t.sync.lead}</p>
+      <h1 className="page-title">{syncText.title}</h1>
+      <p className="lead">{syncText.lead}</p>
       {state.lost && (
         <div className="banner" role="status">
-          <b>{t.sync.lostTitle}</b>
-          {t.sync.lostText}
+          <b>{syncText.lostTitle}</b>
+          {syncText.lostText}
         </div>
       )}
-      <Section n={1} title={t.sync.start} />
+      <Section n={1} title={syncText.start} />
       <button type="button" className="btn btn-solid wide" onClick={onActivate}>
-        {t.sync.activate}
+        {syncText.activate}
       </button>
-      <p className="note">{t.sync.activateHint(books?.length ?? 0)}</p>
-      <Section n={2} title={t.sync.haveOther} />
+      <p className="note">{syncText.activateHint(books?.length ?? 0)}</p>
+      <Section n={2} title={syncText.haveOther} />
       <button type="button" className="btn wide" onClick={onLink}>
-        {t.sync.linkThis}
+        {syncText.linkThis}
       </button>
-      <p className="note">{t.sync.linkThisHint}</p>
-      {isIOS() && !standalone() && <p className="note">{t.sync.iosHint}</p>}
+      <p className="note">{syncText.linkThisHint}</p>
+      {isIOS() && !standalone() && <p className="note">{syncText.iosHint}</p>}
       <button type="button" className="link-accent caps" onClick={() => navigate({ name: 'privacy' })}>
-        {t.sync.whatIsStored}
+        {syncText.whatIsStored}
       </button>
       <SyncDetails />
     </main>
@@ -190,12 +192,12 @@ function Activating({ onDone, onCancel }: { onDone: (key: string) => void; onCan
   const done = progress?.sent ?? 0
   return (
     <main className="screen sync">
-      <h1 className="page-title">{t.sync.title}</h1>
-      <Section n={1} title={t.sync.activating} />
+      <h1 className="page-title">{syncText.title}</h1>
+      <Section n={1} title={syncText.activating} />
       <ol className="sync-steps">
-        <li className={step >= 1 ? 'done' : ''}>{t.sync.robot}</li>
+        <li className={step >= 1 ? 'done' : ''}>{syncText.robot}</li>
         <li className={step >= 3 ? 'done' : ''}>
-          {t.sync.uploading}
+          {syncText.uploading}
           {step >= 2 && total > 0 && (
             <b className="num">
               {done.toLocaleString('es-ES')} / {total.toLocaleString('es-ES')}
@@ -214,7 +216,7 @@ function Activating({ onDone, onCancel }: { onDone: (key: string) => void; onCan
           </p>
           <div className="actions">
             <button type="button" className="btn btn-solid" onClick={() => void run()}>
-              {t.sync.activate}
+              {syncText.activate}
             </button>
             <button type="button" className="btn" onClick={onCancel}>
               {t.cancel}
@@ -222,7 +224,7 @@ function Activating({ onDone, onCancel }: { onDone: (key: string) => void; onCan
           </div>
         </>
       ) : (
-        <p className="note">{t.sync.keepUsing}</p>
+        <p className="note">{syncText.keepUsing}</p>
       )}
     </main>
   )
@@ -233,25 +235,25 @@ function KeyView({ value, onSaved }: { value: string; onSaved: () => void }) {
   const toast = useToast()
   return (
     <main className="screen sync">
-      <h1 className="page-title">{t.sync.keyTitle}</h1>
-      <p className="lead">{t.sync.keyLead}</p>
-      <Section n={1} title={t.sync.keepIt} />
+      <h1 className="page-title">{syncText.keyTitle}</h1>
+      <p className="lead">{syncText.keyLead}</p>
+      <Section n={1} title={syncText.keepIt} />
       <p className="visually-hidden">{spell(value)}</p>
       <div className="key-box" ref={box} data-testid="sync-key" aria-hidden="true">
         <KeyText value={value} />
       </div>
       <div className="actions">
-        <button type="button" className="btn-small" onClick={async () => (await copyText(value, box.current)) && toast({ message: t.sync.copied })}>
-          {t.sync.copy}
+        <button type="button" className="btn-small" onClick={async () => (await copyText(value, box.current)) && toast({ message: syncText.copied })}>
+          {syncText.copy}
         </button>
-        <button type="button" className="btn-small" onClick={() => download(t.sync.keyFileName, t.sync.keyFileText(value))}>
-          {t.sync.saveFile}
+        <button type="button" className="btn-small" onClick={() => download(syncText.keyFileName, syncText.keyFileText(value))}>
+          {syncText.saveFile}
         </button>
       </div>
-      <p className="note">{t.sync.keyWarning}</p>
+      <p className="note">{syncText.keyWarning}</p>
       <div className="actions">
         <button type="button" className="btn btn-solid wide" onClick={onSaved}>
-          {t.sync.saved}
+          {syncText.saved}
         </button>
       </div>
     </main>
@@ -263,9 +265,9 @@ function PasskeyOffer({ onDone }: { onDone: () => void }) {
   const toast = useToast()
   return (
     <main className="screen sync">
-      <h1 className="page-title">{t.sync.fasterTitle}</h1>
-      <p className="lead">{t.sync.fasterLead}</p>
-      <Section n={1} title={t.sync.passkey} />
+      <h1 className="page-title">{syncText.fasterTitle}</h1>
+      <p className="lead">{syncText.fasterLead}</p>
+      <Section n={1} title={syncText.passkey} />
       <div className="actions">
         <button
           type="button"
@@ -273,17 +275,17 @@ function PasskeyOffer({ onDone }: { onDone: () => void }) {
           onClick={async () => {
             try {
               await actions.addPasskey()
-              toast({ message: t.sync.passkeyAdded })
+              toast({ message: syncText.passkeyAdded })
               onDone()
             } catch (e) {
               setError(actions.errorText(e))
             }
           }}
         >
-          {t.sync.addPasskey}
+          {syncText.addPasskey}
         </button>
         <button type="button" className="btn" onClick={onDone}>
-          {t.sync.notNow}
+          {syncText.notNow}
         </button>
       </div>
       {error && (
@@ -291,7 +293,7 @@ function PasskeyOffer({ onDone }: { onDone: () => void }) {
           {error}
         </p>
       )}
-      <p className="note">{t.sync.passkeyHint}</p>
+      <p className="note">{syncText.passkeyHint}</p>
     </main>
   )
 }
@@ -338,13 +340,13 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
     const p = joining >= 2 && status.phase === 'syncing' ? status.progress : undefined
     return (
       <main className="screen sync">
-        <h1 className="page-title">{t.sync.linkTitle}</h1>
-        <Section n={1} title={t.sync.linking} />
+        <h1 className="page-title">{syncText.linkTitle}</h1>
+        <Section n={1} title={syncText.linking} />
         <ol className="sync-steps">
-          <li className={joining >= 2 ? 'done' : ''}>{t.sync.linkedStep}</li>
+          <li className={joining >= 2 ? 'done' : ''}>{syncText.linkedStep}</li>
           <li>
-            {t.sync.joining}
-            {!!p?.received && <b className="num">{t.sync.received(p.received)}</b>}
+            {syncText.joining}
+            {!!p?.received && <b className="num">{syncText.received(p.received)}</b>}
           </li>
         </ol>
         <span className="import-progress-bar big" aria-hidden="true">
@@ -359,14 +361,14 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
       <main className="screen sync">
         <nav className="subnav caps">
           <button type="button" className="link" onClick={onBack}>
-            ← {t.sync.title}
+            ← {syncText.title}
           </button>
         </nav>
-        <h1 className="page-title">{t.sync.linkTitle}</h1>
-        <Section n={1} title={t.sync.confirmLinkTitle} />
-        <p className="lead">{t.sync.confirmLink}</p>
-        <p className="note num">{t.sync.confirmLinkCode(offered)}</p>
-        {!!books?.length && <p className="note">{t.sync.mergeHint(books.length)}</p>}
+        <h1 className="page-title">{syncText.linkTitle}</h1>
+        <Section n={1} title={syncText.confirmLinkTitle} />
+        <p className="lead">{syncText.confirmLink}</p>
+        <p className="note num">{syncText.confirmLinkCode(offered)}</p>
+        {!!books?.length && <p className="note">{syncText.mergeHint(books.length)}</p>}
         <div className="actions">
           <button
             type="button"
@@ -376,7 +378,7 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
               redeem(offered)
             }}
           >
-            {t.sync.link}
+            {syncText.link}
           </button>
           <button type="button" className="btn" onClick={() => setOffered(null)}>
             {t.cancel}
@@ -387,9 +389,9 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
 
   const submit = () => {
     const clean = text.trim()
-    if (!clean) return setError(t.sync.codeEmpty)
+    if (!clean) return setError(syncText.codeEmpty)
     const input = actions.parseLinkInput(clean)
-    if (!input) return setError(t.sync.codeWrongLength)
+    if (!input) return setError(syncText.codeWrongLength)
     void go((cb) => actions.link(input, cb))
   }
 
@@ -397,16 +399,16 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
     <main className="screen sync">
       <nav className="subnav caps">
         <button type="button" className="link" onClick={onBack}>
-          ← {t.sync.title}
+          ← {syncText.title}
         </button>
       </nav>
-      <h1 className="page-title">{t.sync.linkTitle}</h1>
-      <Section n={1} title={t.sync.withOther} />
+      <h1 className="page-title">{syncText.linkTitle}</h1>
+      <Section n={1} title={syncText.withOther} />
       <button type="button" className="btn btn-solid wide" onClick={() => setScanning(true)} disabled={!navigator.mediaDevices?.getUserMedia}>
-        {t.sync.scan}
+        {syncText.scan}
       </button>
-      <p className="note">{t.sync.scanHint}</p>
-      <Section n={2} title={t.sync.withCode} />
+      <p className="note">{syncText.scanHint}</p>
+      <Section n={2} title={syncText.withCode} />
       <form
         className="field-row"
         onSubmit={(e) => {
@@ -417,15 +419,15 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={t.sync.codePlaceholder}
-          aria-label={t.sync.codeLabel}
+          placeholder={syncText.codePlaceholder}
+          aria-label={syncText.codeLabel}
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
           enterKeyHint="go"
         />
         <button type="submit" className="btn">
-          {t.sync.link}
+          {syncText.link}
         </button>
       </form>
       {error && (
@@ -433,16 +435,16 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
           {error}
         </p>
       )}
-      <p className="note">{t.sync.codeHint}</p>
+      <p className="note">{syncText.codeHint}</p>
       {actions.passkeysSupported() && (
         <>
-          <Section n={3} title={t.sync.withPasskey} />
+          <Section n={3} title={syncText.withPasskey} />
           <button type="button" className="btn wide" onClick={() => void go((cb) => actions.linkWithPasskey(cb))}>
-            {t.sync.enterPasskey}
+            {syncText.enterPasskey}
           </button>
         </>
       )}
-      {!!books?.length && <p className="note">{t.sync.mergeHint(books.length)}</p>}
+      {!!books?.length && <p className="note">{syncText.mergeHint(books.length)}</p>}
       {scanning && <Scanner onCode={onScan} onCancel={() => setScanning(false)} />}
     </main>
   )
@@ -454,21 +456,21 @@ function LinkView({ autoCode, onBack, onDone }: { autoCode: string | null; onBac
 function errorLine(error?: string): string {
   switch (error) {
     case 'quota':
-      return t.sync.quota
+      return syncText.quota
     case 'tooLarge':
-      return t.sync.tooLarge
+      return syncText.tooLarge
     case 'blocked':
-      return t.sync.blocked
+      return syncText.blocked
     case 'dailyLimit':
-      return t.sync.dailyLimit(limitResetTime())
+      return syncText.dailyLimit(limitResetTime())
     case 'serverFull':
-      return t.sync.serverFull
+      return syncText.serverFull
     case 'busy':
-      return t.sync.busy
+      return syncText.busy
     case 'tooMany':
-      return t.sync.tooMany
+      return syncText.tooMany
     default:
-      return t.sync.failed
+      return syncText.failed
   }
 }
 
@@ -478,15 +480,15 @@ function errorLine(error?: string): string {
  */
 function statusLine(status: SyncStatus, savedLastSync: number | undefined, pending: number, now: number): { text: string; cls: string; detail?: string } {
   const last = status.lastSync ?? savedLastSync
-  const detail = last ? t.sync.lastTime(t.sync.ago(now - last)) : undefined
+  const detail = last ? syncText.lastTime(syncText.ago(now - last)) : undefined
   switch (status.phase) {
     case 'syncing': {
       const p = status.progress
-      const text = p?.total ? t.sync.syncingUp(p.sent, p.total) : p?.received ? t.sync.syncingDown(p.received) : t.sync.syncing
+      const text = p?.total ? syncText.syncingUp(p.sent, p.total) : p?.received ? syncText.syncingDown(p.received) : syncText.syncing
       return { text, cls: 'busy', detail }
     }
     case 'offline':
-      return { text: t.sync.offline(pending), cls: 'off', detail }
+      return { text: syncText.offline(pending), cls: 'off', detail }
     case 'error':
       return {
         text: errorLine(status.error),
@@ -494,10 +496,10 @@ function statusLine(status: SyncStatus, savedLastSync: number | undefined, pendi
         detail,
       }
     case 'idle':
-      return { text: last ? t.sync.synced(t.sync.ago(now - last)) : t.sync.notYet, cls: '' }
+      return { text: last ? syncText.synced(syncText.ago(now - last)) : syncText.notYet, cls: '' }
     default:
       // Vinculado, pero el motor aún no ha empezado (la app se acaba de abrir).
-      return { text: last ? t.sync.synced(t.sync.ago(now - last)) : t.sync.notYet, cls: '' }
+      return { text: last ? syncText.synced(syncText.ago(now - last)) : syncText.notYet, cls: '' }
   }
 }
 
@@ -534,7 +536,7 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
       setManual(false)
     }
     const after = getSyncStatus()
-    toast({ message: after.phase === 'idle' ? t.sync.syncedToast : statusLine(after, state.lastSync, pending, Date.now()).text })
+    toast({ message: after.phase === 'idle' ? syncText.syncedToast : statusLine(after, state.lastSync, pending, Date.now()).text })
     void refresh()
   }
 
@@ -572,52 +574,52 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
     <main className="screen sync">
       <nav className="subnav caps">
         <button type="button" className="link" onClick={() => back({ name: 'settings' })}>
-          ← {t.settings.title}
+          ← {settingsText.title}
         </button>
       </nav>
-      <h1 className="page-title">{t.sync.title}</h1>
+      <h1 className="page-title">{syncText.title}</h1>
       <p className={`sync-status ${line.cls}`}>
         <span role="status" className="visually-hidden">
-          {t.sync.syncPhase[status.phase] ?? ''}
+          {syncText.syncPhase[status.phase] ?? ''}
         </span>
         <span>
           {line.text}
           {line.detail && <small>{line.detail}</small>}
         </span>
         <button type="button" className="btn-small" onClick={() => void syncByHand()} disabled={manual || status.phase === 'syncing'}>
-          {manual || status.phase === 'syncing' ? t.sync.syncing : t.sync.syncNow}
+          {manual || status.phase === 'syncing' ? syncText.syncing : syncText.syncNow}
         </button>
       </p>
 
-      <Section n={1} title={t.sync.linkOther} />
+      <Section n={1} title={syncText.linkOther} />
       <LinkQr onUsed={refresh} />
 
-      <Section n={2} title={t.sync.devices} aside={account?.devices.length} />
+      <Section n={2} title={syncText.devices} aside={account?.devices.length} />
       {accountError && <p className="note">{accountError}</p>}
       {account?.devices.map((d) => (
         <div key={d.id}>
           <div className="setting-row">
             <span>
               {d.device || '—'}
-              <small>{d.current ? t.sync.thisDevice : t.sync.usedAgo(t.sync.ago(now - d.lastSeen))}</small>
+              <small>{d.current ? syncText.thisDevice : syncText.usedAgo(syncText.ago(now - d.lastSeen))}</small>
             </span>
             {!d.current && (
               <button type="button" className="btn-small" onClick={() => setConfirm({ kind: 'device', id: d.id, name: d.device })}>
-                {t.sync.unlinkOther}
+                {syncText.unlinkOther}
               </button>
             )}
           </div>
           {confirm?.kind === 'device' && confirm.id === d.id && (
             <div className="confirm">
-              <p>{t.sync.unlinkOtherAsk(confirm.name)}</p>
+              <p>{syncText.unlinkOtherAsk(confirm.name)}</p>
               <div className="actions">
                 <button
                   type="button"
                   className="btn btn-solid"
                   disabled={busy}
-                  onClick={() => act(() => actions.removeDevice(d.id), () => (toast({ message: t.sync.unlinkedOther(d.device) }), void refresh()))}
+                  onClick={() => act(() => actions.removeDevice(d.id), () => (toast({ message: syncText.unlinkedOther(d.device) }), void refresh()))}
                 >
-                  {t.sync.unlinkOther}
+                  {syncText.unlinkOther}
                 </button>
                 <button type="button" className="btn" onClick={() => setConfirm(null)}>
                   {t.cancel}
@@ -628,30 +630,30 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
         </div>
       ))}
 
-      <Section n={3} title={t.sync.passkeys} aside={account?.passkeys.length} />
-      {account && !account.passkeys.length && <p className="note flush">{t.sync.noPasskeys}</p>}
+      <Section n={3} title={syncText.passkeys} aside={account?.passkeys.length} />
+      {account && !account.passkeys.length && <p className="note flush">{syncText.noPasskeys}</p>}
       {account?.passkeys.map((p) => (
         <div key={p.id}>
           <div className="setting-row">
             <span>
               {p.device || '—'}
-              <small>{t.sync.passkeyRow(date(p.createdAt))}</small>
+              <small>{syncText.passkeyRow(date(p.createdAt))}</small>
             </span>
             <button type="button" className="btn-small" onClick={() => setConfirm({ kind: 'passkey', id: p.id, name: p.device || '—' })}>
-              {t.sync.removePasskey}
+              {syncText.removePasskey}
             </button>
           </div>
           {confirm?.kind === 'passkey' && confirm.id === p.id && (
             <div className="confirm">
-              <p>{t.sync.removePasskeyAsk(confirm.name)}</p>
+              <p>{syncText.removePasskeyAsk(confirm.name)}</p>
               <div className="actions">
                 <button
                   type="button"
                   className="btn btn-solid"
                   disabled={busy}
-                  onClick={() => act(() => actions.removePasskey(p.id), () => (toast({ message: t.sync.passkeyRemoved }), void refresh()))}
+                  onClick={() => act(() => actions.removePasskey(p.id), () => (toast({ message: syncText.passkeyRemoved }), void refresh()))}
                 >
-                  {t.sync.removePasskey}
+                  {syncText.removePasskey}
                 </button>
                 <button type="button" className="btn" onClick={() => setConfirm(null)}>
                   {t.cancel}
@@ -667,54 +669,54 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
             type="button"
             className="btn-small"
             disabled={busy}
-            onClick={() => act(() => actions.addPasskey(), () => (toast({ message: t.sync.passkeyAdded }), void refresh()))}
+            onClick={() => act(() => actions.addPasskey(), () => (toast({ message: syncText.passkeyAdded }), void refresh()))}
           >
-            + {t.sync.addPasskey}
+            + {syncText.addPasskey}
           </button>
         </div>
       ) : (
-        <p className="note">{t.sync.passkeysUnsupported}</p>
+        <p className="note">{syncText.passkeysUnsupported}</p>
       )}
-      <p className="note">{t.sync.passkeysHint}</p>
+      <p className="note">{syncText.passkeysHint}</p>
 
-      <Section n={4} title={t.sync.key} />
+      <Section n={4} title={syncText.key} />
       {state.key ? (
         <>
-          <p className="visually-hidden">{showKey ? spell(state.key) : t.sync.keyHidden}</p>
+          <p className="visually-hidden">{showKey ? spell(state.key) : syncText.keyHidden}</p>
           <div className={`key-box${showKey ? '' : ' masked'}`} ref={keyBox} data-testid="sync-key" aria-hidden="true">
             <KeyText value={state.key} masked={!showKey} />
           </div>
           <div className="actions">
             <button type="button" className="btn-small" onClick={() => setShowKey(!showKey)} aria-pressed={showKey}>
-              {showKey ? t.sync.hide : t.sync.show}
+              {showKey ? syncText.hide : syncText.show}
             </button>
             <button
               type="button"
               className="btn-small"
               onClick={async () => {
                 setShowKey(true)
-                if (await copyText(state.key!, keyBox.current)) toast({ message: t.sync.copied })
+                if (await copyText(state.key!, keyBox.current)) toast({ message: syncText.copied })
               }}
             >
-              {t.sync.copy}
+              {syncText.copy}
             </button>
           </div>
-          <p className="note">{t.sync.keyHint}</p>
+          <p className="note">{syncText.keyHint}</p>
         </>
       ) : (
-        <p className="note flush">{t.sync.keyUnknown}</p>
+        <p className="note flush">{syncText.keyUnknown}</p>
       )}
       {confirm?.kind === 'newKey' ? (
         <div className="confirm">
-          <p>{t.sync.newKeyAsk}</p>
+          <p>{syncText.newKeyAsk}</p>
           <div className="actions">
             <button
               type="button"
               className="btn btn-solid"
               disabled={busy}
-              onClick={() => act(() => actions.rotateKey(), () => (setShowKey(true), toast({ message: t.sync.newKeyDone }), void refresh()))}
+              onClick={() => act(() => actions.rotateKey(), () => (setShowKey(true), toast({ message: syncText.newKeyDone }), void refresh()))}
             >
-              {t.sync.newKey}
+              {syncText.newKey}
             </button>
             <button type="button" className="btn" onClick={() => setConfirm(null)}>
               {t.cancel}
@@ -723,20 +725,20 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
         </div>
       ) : (
         <button type="button" className="link-accent caps" onClick={() => setConfirm({ kind: 'newKey' })}>
-          {t.sync.newKey}
+          {syncText.newKey}
         </button>
       )}
 
-      <Section n={5} title={t.sync.stop} />
+      <Section n={5} title={syncText.stop} />
       {confirm?.kind === 'unlink' ? (
         <div className="confirm">
-          <p>{t.sync.unlinkAsk}</p>
+          <p>{syncText.unlinkAsk}</p>
           <div className="actions column">
-            <button type="button" className="btn btn-solid" disabled={busy} onClick={() => act(() => actions.unlink(false), () => toast({ message: t.sync.unlinked }))}>
-              {t.sync.unlinkKeep}
+            <button type="button" className="btn btn-solid" disabled={busy} onClick={() => act(() => actions.unlink(false), () => toast({ message: syncText.unlinked }))}>
+              {syncText.unlinkKeep}
             </button>
-            <button type="button" className="btn danger" disabled={busy} onClick={() => act(() => actions.unlink(true), () => toast({ message: t.sync.unlinkedErased }))}>
-              {t.sync.unlinkErase}
+            <button type="button" className="btn danger" disabled={busy} onClick={() => act(() => actions.unlink(true), () => toast({ message: syncText.unlinkedErased }))}>
+              {syncText.unlinkErase}
             </button>
             <button type="button" className="btn" onClick={() => setConfirm(null)}>
               {t.cancel}
@@ -745,18 +747,18 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
         </div>
       ) : (
         <button type="button" className="btn wide" onClick={() => setConfirm({ kind: 'unlink' })}>
-          {t.sync.unlinkThis}
+          {syncText.unlinkThis}
         </button>
       )}
       <div className="gap" />
       {confirm?.kind === 'delete' ? (
         <div className="confirm danger-zone">
           <p>
-            <strong>{t.sync.deleteAsk}</strong>
+            <strong>{syncText.deleteAsk}</strong>
           </p>
           <div className="actions">
-            <button type="button" className="btn btn-solid danger" disabled={busy} onClick={() => act(() => actions.deleteServerData(), () => toast({ message: t.sync.deleted }))}>
-              {t.sync.deleteServer}
+            <button type="button" className="btn btn-solid danger" disabled={busy} onClick={() => act(() => actions.deleteServerData(), () => toast({ message: syncText.deleted }))}>
+              {syncText.deleteServer}
             </button>
             <button type="button" className="btn" onClick={() => setConfirm(null)}>
               {t.cancel}
@@ -765,7 +767,7 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
         </div>
       ) : (
         <button type="button" className="btn wide danger" onClick={() => setConfirm({ kind: 'delete' })}>
-          {t.sync.deleteServer}
+          {syncText.deleteServer}
         </button>
       )}
       {error && (
@@ -774,7 +776,7 @@ function Panel({ state, status }: { state: SyncState; status: SyncStatus }) {
         </p>
       )}
       <button type="button" className="link-accent caps" onClick={() => navigate({ name: 'privacy' })}>
-        {t.sync.privacyLink}
+        {syncText.privacyLink}
       </button>
       <SyncDetails />
     </main>
@@ -787,12 +789,12 @@ function SyncDetails() {
   const toast = useToast()
   return (
     <details className="sync-details" onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && setLines(getSyncLog().reverse())}>
-      <summary className="caps">{t.sync.details}</summary>
-      <p className="note">{t.sync.detailsHint}</p>
-      <pre>{lines.length ? lines.join('\n') : t.sync.detailsEmpty}</pre>
+      <summary className="caps">{syncText.details}</summary>
+      <p className="note">{syncText.detailsHint}</p>
+      <pre>{lines.length ? lines.join('\n') : syncText.detailsEmpty}</pre>
       <div className="actions">
-        <button type="button" className="btn-small" onClick={async () => (await copyText(lines.join('\n'))) && toast({ message: t.sync.detailsCopied })}>
-          {t.sync.copy}
+        <button type="button" className="btn-small" onClick={async () => (await copyText(lines.join('\n'))) && toast({ message: syncText.detailsCopied })}>
+          {syncText.copy}
         </button>
         <button type="button" className="btn-small" onClick={() => setLines(getSyncLog().reverse())}>
           ↻
@@ -852,7 +854,7 @@ function LinkQr({ onUsed }: { onUsed: () => void }) {
       <>
         <p className="qr-done">✓ {used} vinculado.</p>
         <button type="button" className="link-accent caps" onClick={() => void open()}>
-          {t.sync.newCode}
+          {syncText.newCode}
         </button>
       </>
     )
@@ -861,14 +863,14 @@ function LinkQr({ onUsed }: { onUsed: () => void }) {
     return (
       <>
         <button type="button" className="btn btn-solid wide" onClick={() => void open()}>
-          {t.sync.showQr}
+          {syncText.showQr}
         </button>
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
-        <p className="note">{t.sync.showQrHint}</p>
+        <p className="note">{syncText.showQrHint}</p>
       </>
     )
 
@@ -877,21 +879,21 @@ function LinkQr({ onUsed }: { onUsed: () => void }) {
   if (!left)
     return (
       <>
-        <p className="note flush">{t.sync.expired}</p>
+        <p className="note flush">{syncText.expired}</p>
         <button type="button" className="link-accent caps" onClick={() => void open()}>
-          {t.sync.newCode}
+          {syncText.newCode}
         </button>
       </>
     )
   return (
     <div className="qr-panel">
-      <QrCode text={`${location.origin}/vincular#${code.code}`} label={t.sync.qrAlt} />
+      <QrCode text={`${location.origin}/vincular#${code.code}`} label={syncText.qrAlt} />
       <div>
-        <p className="caps muted">{t.sync.orTypeCode}</p>
+        <p className="caps muted">{syncText.orTypeCode}</p>
         <p className="qr-code" data-testid="link-code">
           {code.code}
         </p>
-        <p className="note num">{t.sync.expiresIn(mmss)}</p>
+        <p className="note num">{syncText.expiresIn(mmss)}</p>
         <button type="button" className="link-accent caps" onClick={() => setCode(null)}>
           {t.close}
         </button>

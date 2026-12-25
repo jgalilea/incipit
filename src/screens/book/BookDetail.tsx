@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useBook, useReadings } from '../../db/hooks'
 import { deleteBook, restore, setStatus, updateBook } from '../../db/repo'
 import { today } from '../../lib/dates'
+import { changedFields, marks } from '../../lib/manual'
 import { STATUSES, type Book } from '../../lib/model'
 import { back, navigate } from '../../router'
 import { STATUS_LABEL, t } from '../../strings'
@@ -12,8 +13,11 @@ import { Section } from '../../ui/Section'
 import { Segmented } from '../../ui/Segmented'
 import { useToast } from '../../ui/Toast'
 import { toCheck } from '../../import/stats'
-import { BookForm } from './BookForm'
+import { BookForm, editedFields } from './BookForm'
 import { EditionPicker } from './EditionPicker'
+import { GenreEditor } from './GenreEditor'
+import { genreText } from '../../genreStrings'
+import { genreName, genresOf } from '../../lib/genres'
 import { Readings } from './Readings'
 import { Synopsis } from './Synopsis'
 import { useFlushOnHide } from '../../ui/useFlushOnHide'
@@ -71,8 +75,10 @@ function BookCheck({ book, onEdit, onEditions }: { book: Book; onEdit: () => voi
 export function BookDetail({ id }: { id: string }) {
   const book = useBook(id)
   const readings = useReadings(id)
-  const [editing, setEditing] = useState(false)
+  // El libro tal como estaba al abrir «Editar» (null: sin editar).
+  const [editing, setEditing] = useState<Book | null>(null)
   const [editions, setEditions] = useState(false)
+  const [genres, setGenres] = useState(false)
   const toast = useToast()
   const siblings = useSeriesBooks(book ?? ({ id: '' } as Book))
 
@@ -91,13 +97,18 @@ export function BookDetail({ id }: { id: string }) {
       <main className="screen">
         <h1 className="page-title">{t.edit.title}</h1>
         <BookForm
-          initial={book}
+          initial={editing}
           submitLabel={t.save}
-          onCancel={() => setEditing(false)}
+          onCancel={() => setEditing(null)}
           onSubmit={async (f) => {
-            const seriesChanged = (f.series ?? '') !== (book.series ?? '') || (f.seriesIndex ?? '') !== (book.seriesIndex ?? '')
-            const undo = await updateBook(book.id, seriesChanged ? { ...f, seriesSource: 'manual' } : f)
-            setEditing(false)
+            const { before, patch } = editedFields(editing, f)
+            const seriesChanged = 'series' in patch || 'seriesIndex' in patch
+            const undo = await updateBook(book.id, {
+              ...patch,
+              ...(seriesChanged ? { seriesSource: 'manual' as const } : {}),
+              ...marks(changedFields(before, f)),
+            })
+            setEditing(null)
             toast({ message: 'Datos guardados', undo: () => restore(undo) })
           }}
         >
@@ -132,7 +143,7 @@ export function BookDetail({ id }: { id: string }) {
 
   return (
     <main className="screen book">
-      <Nav onEdit={() => setEditing(true)} />
+      <Nav onEdit={() => setEditing(book)} />
       <h1 className="book-title">{book.title}</h1>
       <div className="book-layout">
         <aside className="book-aside">
@@ -166,6 +177,15 @@ export function BookDetail({ id }: { id: string }) {
                   </dd>
                 </div>
               )}
+              <div className="book-genres">
+                <dt className="caps">{genreText.title}</dt>
+                <dd>
+                  {genresOf(book).map(genreName).join(' · ') || genreText.none}
+                  <button type="button" className="link-accent caps" aria-expanded={genres} onClick={() => setGenres(!genres)}>
+                    {genreText.change}
+                  </button>
+                </dd>
+              </div>
               {(book.publisher || book.year) && (
                 <div>
                   <dt className="caps">{t.book.edition}</dt>
@@ -190,11 +210,12 @@ export function BookDetail({ id }: { id: string }) {
               )}
             </dl>
           </div>
+          {genres && <GenreEditor book={book} onClose={() => setGenres(false)} />}
           {editions && <EditionPicker book={book} onClose={() => setEditions(false)} />}
         </aside>
 
         <div className="book-main">
-          <BookCheck book={book} onEdit={() => setEditing(true)} onEditions={() => setEditions(true)} />
+          <BookCheck book={book} onEdit={() => setEditing(book)} onEditions={() => setEditions(true)} />
           <Section n={1} title={t.book.status} as="h2" />
           <Segmented
             variant="wide"

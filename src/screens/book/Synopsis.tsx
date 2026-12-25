@@ -6,6 +6,7 @@ import { wikipediaSummary } from '../../catalog/wikidata'
 import { db } from '../../db/db'
 import { t } from '../../strings'
 import { Description } from '../../ui/Description'
+import { Translatable } from '../../ui/Translatable'
 
 /**
  * Sinopsis de la obra. Si tiene artículo en la Wikipedia en español (lo dice
@@ -73,8 +74,7 @@ export function Synopsis({ workId }: { workId?: string }) {
             </button>
             {showOl && (
               <div className="synopsis-alt">
-                <Description text={ol} />
-                <p className="source caps">{t.book.source('Open Library')}</p>
+                <Translatable key={workId} workId={workId} text={ol} />
               </div>
             )}
           </>
@@ -84,10 +84,5 @@ export function Synopsis({ workId }: { workId?: string }) {
   }
 
   if (!ol) return <p className="empty">{t.book.noSynopsis}</p>
-  return (
-    <>
-      <Description text={ol} />
-      <p className="source caps">{t.book.source('Open Library')}</p>
-    </>
-  )
+  return <Translatable key={workId} workId={workId} text={ol} />
 }

@@ -75,9 +75,10 @@ describe('limpieza de copias', () => {
     ).toEqual([{ date: '2026-01-02', fraction: 1 }])
   })
 
-  it('ajustes: lo que no vale, el valor de siempre', () => {
-    expect(sanitizeSettings({ accent: 'chartreuse', theme: 'dark', updatedAt: 5 }, DEFAULT_SETTINGS)).toMatchObject({
-      accent: 'blue',
+  it('ajustes: lo que no vale o no viene, no se rellena (el valor de siempre se pone al leer)', () => {
+    expect(sanitizeSettings({ accent: 'chartreuse', theme: 'dark', updatedAt: 5 }, DEFAULT_SETTINGS)).toEqual({
+      id: 'settings',
+      deleted: 0,
       theme: 'dark',
       updatedAt: 5,
     })
@@ -116,5 +117,51 @@ describe('CSV exportado', () => {
     expect(csvCell('@SUM(A1)')).toBe("'@SUM(A1)")
     expect(csvCell('Dune')).toBe('Dune')
     expect(csvCell(-3)).toBe('-3')
+  })
+})
+
+describe('géneros en las copias', () => {
+  const base = { id: 'g', title: 'Dune', authors: ['F. H.'], status: 'read', updatedAt: 1, deleted: 0 }
+
+  it('en una copia se quitan los desconocidos y repetidos, hasta tres; en la sincronización, tal cual', () => {
+    const genres = { ids: ['scifi', 'scifi', 'inventado', 'fantasy', 'horror', 'crime', 7], source: 'manual' }
+    expect(sanitizeBook({ ...base, genres }, TODAY)!.genres).toEqual({ ids: ['scifi', 'fantasy', 'horror'], source: 'manual' })
+    const future = { ids: ['scifi', 'generoNuevo'], source: 'auto' }
+    expect(sanitizeBook({ ...base, genres: future }, TODAY, { sync: true })!.genres).toEqual(future)
+  })
+
+  it('sin lista o sin origen válido, el campo se descarta; una lista vacía se conserva', () => {
+    for (const genres of ['scifi', { ids: 'scifi', source: 'auto' }, { ids: ['scifi'] }, { ids: [], source: 'otro' }])
+      expect(sanitizeBook({ ...base, genres }, TODAY)!.genres).toBeUndefined()
+    expect(sanitizeBook({ ...base, genres: { ids: [], source: 'manual' } }, TODAY)!.genres).toEqual({ ids: [], source: 'manual' })
+  })
+
+  it('van en la copia JSON (ida y vuelta) y en el CSV', async () => {
+    const { backupToCsv, buildBackup } = await import('./backup')
+    await importBackup(
+      JSON.stringify({ format: 'incipit-backup', version: 2, books: [{ ...base, genres: { ids: ['scifi', 'fantasy'], source: 'manual' } }], readings: [] }),
+      TODAY,
+    )
+    const copy = await buildBackup()
+    expect(backupToCsv(copy)).toContain('"Ciencia ficción, Fantasía"')
+    await db.books.clear()
+    await importBackup(JSON.stringify(copy), TODAY)
+    expect((await db.books.get('g'))!.genres).toEqual({ ids: ['scifi', 'fantasy'], source: 'manual' })
+  })
+})
+
+describe('el país en los ajustes', () => {
+  it('sale tal cual si vale, y si no viene no se inventa', () => {
+    expect(sanitizeSettings({ country: 'MX', updatedAt: 1 }, DEFAULT_SETTINGS)!.country).toBe('MX')
+    for (const v of [{}, { country: 'FR' }, { editionCountry: 'ES' }]) expect(sanitizeSettings(v, DEFAULT_SETTINGS)).not.toHaveProperty('country')
+  })
+
+  it('importar una copia antigua, sin país, no cambia el elegido', async () => {
+    await db.settings.put({ ...DEFAULT_SETTINGS, country: 'AR', updatedAt: 1 })
+    await importBackup(
+      JSON.stringify({ format: 'incipit-backup', version: 2, books: [], readings: [], settings: { id: 'settings', editionCountry: 'ES', accent: 'red', updatedAt: Date.now() + 1000 } }),
+      TODAY,
+    )
+    expect(await db.settings.get('settings')).toMatchObject({ accent: 'red', country: 'AR' })
   })
 })

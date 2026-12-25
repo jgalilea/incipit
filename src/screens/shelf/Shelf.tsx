@@ -11,6 +11,8 @@ import { useIncremental } from '../../ui/useIncremental'
 import { ratingText } from '../../lib/rating'
 import { SortControl, type SortOption } from '../../ui/SortControl'
 import { Link } from '../../ui/TabBar'
+import { genreText } from '../../genreStrings'
+import { GENRES, genresOf, type GenreId } from '../../lib/genres'
 
 type Sort = keyof typeof t.shelf.sorts
 
@@ -89,6 +91,7 @@ interface ShelfState {
   filter: string
   sort: Sort
   reversed: boolean
+  genre: GenreId | null
 }
 const shelfState = new Map<Status, ShelfState>()
 
@@ -115,28 +118,41 @@ export function Shelf({ status }: { status: Status }) {
   const [filter, setFilterRaw] = useState(saved?.filter ?? '')
   const [sort, setSortRaw] = useState<Sort>(saved?.sort ?? 'added')
   const [reversed, setReversedRaw] = useState(saved?.reversed ?? false)
+  const [genre, setGenreRaw] = useState<GenreId | null>(saved?.genre ?? null)
   const setFilter = (v: string) => {
     setFilterRaw(v)
-    shelfState.set(status, { filter: v, sort, reversed })
+    shelfState.set(status, { filter: v, sort, reversed, genre })
+  }
+  const setGenre = (v: GenreId | null) => {
+    setGenreRaw(v)
+    shelfState.set(status, { filter, sort, reversed, genre: v })
   }
   const setOrder = (v: Sort, r: boolean) => {
     setSortRaw(v)
     setReversedRaw(r)
-    shelfState.set(status, { filter, sort: v, reversed: r })
+    shelfState.set(status, { filter, sort: v, reversed: r, genre })
   }
   const [view, setView] = useShelfView()
+
+  // Solo los géneros que hay en el estante, cada uno con cuántos libros lo tienen (no solo de principal).
+  const chips = useMemo(() => {
+    const inShelf = (books ?? []).filter((b) => b.status === status).map(genresOf)
+    return GENRES.map((g) => ({ ...g, count: inShelf.filter((ids) => ids.includes(g.id)).length })).filter((g) => g.count)
+  }, [books, status])
+  // Si el elegido ya no está en el estante, se ven todos.
+  const active = chips.some((g) => g.id === genre) ? genre : null
 
   const list = useMemo(() => {
     if (!books || !readings) return []
     const q = normalize(filter)
-    const inShelf = books.filter((b) => b.status === status)
+    const inShelf = books.filter((b) => b.status === status && (!active || genresOf(b).includes(active)))
     const filtered = q ? inShelf.filter((b) => normalize(`${b.title} ${b.authors.join(' ')} ${b.series ?? ''}`).includes(q)) : inShelf
     return sortBooks(filtered, sort, readings, reversed)
-  }, [books, readings, status, filter, sort, reversed])
+  }, [books, readings, status, filter, sort, reversed, active])
 
   const total = books?.filter((b) => b.status === status).length ?? 0
   // Las listas largas se pintan por tandas (vuelven al principio al cambiar el filtro, el orden o la vista).
-  const { count, sentinel, more } = useIncremental(list.length, `${status}|${filter}|${sort}|${reversed}|${view}`)
+  const { count, sentinel, more } = useIncremental(list.length, `${status}|${filter}|${sort}|${reversed}|${view}|${active}`)
   const visible = list.slice(0, count)
 
   return (
@@ -170,6 +186,18 @@ export function Shelf({ status }: { status: Status }) {
           </button>
         </div>
       </div>
+      {chips.length > 0 && (
+        <div className="chips shelf-genres" role="group" aria-label={genreText.one}>
+          <button type="button" className="chip" aria-pressed={!active} onClick={() => setGenre(null)}>
+            {genreText.all(total)}
+          </button>
+          {chips.map((g) => (
+            <button key={g.id} type="button" className="chip" aria-pressed={active === g.id} onClick={() => setGenre(active === g.id ? null : g.id)}>
+              {genreText.chip(g.name, g.count)}
+            </button>
+          ))}
+        </div>
+      )}
       {books && list.length === 0 && <p className="empty">{total ? t.shelf.noMatches : t.shelf.empty}</p>}
       {view === 'grid' ? (
         <ul className="cover-grid shelf-grid">

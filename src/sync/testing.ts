@@ -27,6 +27,10 @@ type Actions = typeof import('./actions')
 type Wipe = typeof import('../db/wipe')
 type Log = typeof import('./log')
 type Duplicates = typeof import('../db/duplicates')
+type Enrich = typeof import('../catalog/enrich')
+type Queue = typeof import('../import/queue')
+type Recountry = typeof import('../import/recountry')
+type SettingsModule = typeof import('../db/settings')
 
 export interface Device {
   name: string
@@ -39,6 +43,11 @@ export interface Device {
   wipe: Wipe
   log: Log
   duplicates: Duplicates
+  /** Las tareas automáticas (con las fuentes simuladas por la prueba que las use). */
+  enrich: Enrich
+  queue: Queue
+  recountry: Recountry
+  settings: SettingsModule
   cookies: Map<string, string>
   /** Se ejecuta antes de mandar cada petición (para simular cambios mientras viaja). */
   beforeSend?: (path: string, body: unknown) => Promise<void>
@@ -88,7 +97,7 @@ export async function device(name: string): Promise<Device> {
     const mod = await original<DbModule>()
     return { ...mod, db: new mod.IncipitDB(`incipit-${name}-${Math.random()}`) }
   })
-  const [engine, repo, dbm, state, apim, actions, wipe, log, duplicates] = await Promise.all([
+  const [engine, repo, dbm, state, apim, actions, wipe, log, duplicates, enrich, queue, recountry, settings] = await Promise.all([
     import('./engine'),
     import('../db/repo'),
     import('../db/db'),
@@ -98,9 +107,13 @@ export async function device(name: string): Promise<Device> {
     import('../db/wipe'),
     import('./log'),
     import('../db/duplicates'),
+    import('../catalog/enrich'),
+    import('../import/queue'),
+    import('../import/recountry'),
+    import('../db/settings'),
   ])
   vi.doUnmock('../db/db')
-  return { name, engine, repo, db: dbm.db, state, api: apim.api, actions, wipe, log, duplicates, cookies: new Map() }
+  return { name, engine, repo, db: dbm.db, state, api: apim.api, actions, wipe, log, duplicates, enrich, queue, recountry, settings, cookies: new Map() }
 }
 
 /** Ejecuta algo «en» un dispositivo (sus peticiones llevan sus cookies). */

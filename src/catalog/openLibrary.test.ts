@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/db'
-import { CatalogError, catalogUrl, getAuthor, getEditions, getWork, olJson, resetSlots, trimHttpCache } from './openLibrary'
+import { CatalogError, catalogUrl, exploreWorks, getAuthor, getEditions, getWork, olJson, resetSlots, trimHttpCache } from './openLibrary'
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
@@ -264,5 +264,37 @@ describe('peticiones compartidas y canceladas (segunda revisión)', () => {
     expect(await keptB).toEqual({ ok: WD('y') })
     await Promise.all(busy)
     expect(urls).not.toContain(WD('x'))
+  })
+})
+
+describe('explorar por temática', () => {
+  const urls: URL[] = []
+  beforeEach(() => {
+    urls.length = 0
+    resetSlots()
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(new URL(url))
+      return Response.json({ numFound: 45, docs: [{ key: '/works/OL1W', title: 'Uno' }, { key: '/works/OL2W' }] })
+    })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('pide los temas fijos del género, en español, por más leídos, de 40 en 40 y desde donde se diga', async () => {
+    const res = await exploreWorks('scifi', { offset: 40 })
+    expect(urls[0]!.pathname).toBe('/search.json')
+    expect(urls[0]!.searchParams.get('q')).toBe('subject:"science fiction" language:spa')
+    expect(Object.fromEntries(urls[0]!.searchParams)).toMatchObject({ sort: 'readinglog', lang: 'es', limit: '40', offset: '40' })
+    expect(urls[0]!.searchParams.get('fields')!.split(',')).toContain('subject')
+    // Cuántos devolvió el servidor, aunque uno no valga.
+    expect(res).toMatchObject({ total: 45, count: 2 })
+    expect(res.docs.map((d) => d.key)).toEqual(['/works/OL1W'])
+    await exploreWorks('comics')
+    expect(urls[1]!.searchParams.get('q')).toBe('subject:("comic books, strips, etc." OR "manga") language:spa')
+  })
+
+  it('lo que no es un género no llega a ninguna consulta', async () => {
+    expect((await exploreWorks('x" OR y' as never)).docs).toEqual([])
+    expect((await exploreWorks('toString' as never)).docs).toEqual([])
+    expect(urls).toHaveLength(0)
   })
 })

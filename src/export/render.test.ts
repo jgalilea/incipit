@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { wallLayout } from './render'
+import { genreRows, wallLayout } from './render'
 
 const FORMATS = { '9:16': [360, 640], '4:5': [360, 450], '1:1': [360, 360] } as const
 // Placa aproximada de «Mi año en libros · 2026» con la cifra a 64 (a 44 en 1:1).
@@ -39,5 +39,21 @@ describe('muro de portadas', () => {
     const L = wallLayout(4, 360, 640, 150, 110)
     expect(L.cols).toBe(2)
     expect(L.box.y).toBeGreaterThan(400)
+  })
+})
+
+describe('filas de la plantilla «Géneros»', () => {
+  it('pocas van a tamaño completo; muchas se encogen; si no caben, se resumen las últimas', () => {
+    expect(genreRows(3, '916', 400)).toEqual({ shown: 3, scale: 1 })
+    const shrunk = genreRows(8, '916', 220)
+    expect(shrunk.shown).toBe(8)
+    expect(shrunk.scale).toBeGreaterThanOrEqual(0.62)
+    expect(shrunk.scale).toBeLessThan(1)
+    for (const format of ['916', '45', '11'] as const) {
+      const all = genreRows(18, format, 180)
+      expect(all.shown).toBeLessThan(18)
+      expect(all.shown).toBeGreaterThan(1)
+      expect(all.scale).toBeGreaterThanOrEqual(0.6)
+    }
   })
 })

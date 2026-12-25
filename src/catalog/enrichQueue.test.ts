@@ -9,7 +9,7 @@ import type { Book } from '../lib/model'
 import { authorQidsOf, enrichBook } from './enrich'
 import { getEnrichPending, subscribeEnrichPending } from './enrichProgress'
 import { queueTiming, RETRY_AFTER, startEnrichment } from './enrichQueue'
-import { wikidataByAuthors, wikidataForWorks } from './wikidata'
+import { wikidataByAuthors, wikidataForWorks, wikidataGenres } from './wikidata'
 
 vi.mock('./enrich', () => ({
   enrichBook: vi.fn(async (id: string) => (await db.books.update(id, { enrichedAt: Date.now() }), true)),
@@ -19,6 +19,7 @@ const rejected = vi.hoisted(() => ({ now: false }))
 vi.mock('./wikidata', () => ({
   WORKS_PER_QUERY: 20,
   wikidataForWorks: vi.fn(async () => new Map()),
+  wikidataGenres: vi.fn(async (items: string[]) => new Map(items.map((q) => [q, []]))),
   wikidataByAuthors: vi.fn(async (works: { workId: string }[]) => new Map(works.map((w) => [w.workId, null]))),
   wikidataRejected: () => rejected.now,
 }))
@@ -27,6 +28,7 @@ const batch = vi.mocked(wikidataForWorks)
 const byAuthors = vi.mocked(wikidataByAuthors)
 const enrich = vi.mocked(enrichBook)
 const qidsOf = vi.mocked(authorQidsOf)
+const genres = vi.mocked(wikidataGenres)
 
 const book = (i: number): Book =>
   ({
@@ -56,6 +58,7 @@ beforeEach(async () => {
   batch.mockImplementation(async () => new Map())
   qidsOf.mockImplementation(async (workId: string) => ({ qids: [`Q${workId.slice(2, -1)}`], title: 'Obra', complete: true }))
   byAuthors.mockImplementation(async (works: { workId: string }[]) => new Map(works.map((w) => [w.workId, null])))
+  genres.mockImplementation(async (items: string[]) => new Map(items.map((q) => [q, []])))
   rejected.now = false
   queueTiming.pauseMs = 0
   await db.books.bulkPut(Array.from({ length: 45 }, (_, i) => book(i + 1)))
@@ -179,5 +182,42 @@ describe('cola de completar', () => {
     await startEnrichment()
     expect(byAuthors).toHaveBeenCalledTimes(1)
     expect(enrich).not.toHaveBeenCalled()
+  })
+})
+
+describe('géneros en la cola', () => {
+  const linked = async (works: string[]) => new Map(works.map((w) => [w, { item: `Q${w.slice(2, -1)}`, countries: [] }]))
+
+  it('una consulta para cada 50 libros, de fondo, y cada libro la recibe', async () => {
+    batch.mockImplementation(linked)
+    await db.books.bulkPut(Array.from({ length: 15 }, (_, i) => book(i + 46)))
+    await startEnrichment()
+    expect(genres.mock.calls.map((c) => c[0].length)).toEqual([50, 10])
+    expect(genres.mock.calls.every((c) => c[1]?.background === true)).toBe(true)
+    expect(enrich).toHaveBeenCalledTimes(60)
+    expect(enrich.mock.calls.every((c) => c[3] instanceof Map)).toBe(true)
+  })
+
+  it('no pregunta por los ya completados (repaso) ni por los que tienen géneros puestos a mano', async () => {
+    batch.mockImplementation(linked)
+    await db.books.clear()
+    await db.books.bulkPut([
+      book(1),
+      { ...book(2), enrichedAt: 1 },
+      { ...book(3), genres: { ids: ['horror'], source: 'manual' } },
+    ])
+    await startEnrichment()
+    expect(genres.mock.calls.map((c) => c[0])).toEqual([['Q1']])
+    expect(enrich).toHaveBeenCalledTimes(3)
+  })
+
+  it('si la consulta de géneros falla, esa tanda no se da por completada y no se sigue', async () => {
+    batch.mockImplementation(linked)
+    genres.mockRejectedValue(new Error('500'))
+    await db.books.bulkPut(Array.from({ length: 15 }, (_, i) => book(i + 46)))
+    await startEnrichment()
+    expect(genres).toHaveBeenCalledTimes(1)
+    expect(enrich).toHaveBeenCalledTimes(50)
+    expect(enrich.mock.calls.every((c) => c[3] === null)).toBe(true)
   })
 })

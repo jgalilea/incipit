@@ -55,6 +55,7 @@ describe('Wikidata a través del servidor', () => {
       // Las de completar la biblioteca: lo de fondo nunca viene por aquí (decidido con el usuario).
       { kind: 'detailsForWorks', works: ['OL1W'] },
       { kind: 'detailsForItems', items: ['Q1'] },
+      { kind: 'genres', items: ['Q1'] },
       'texto',
     ]
     for (const body of bad) expect((await ask(d, body)).status, JSON.stringify(body).slice(0, 60)).toBe(400)
@@ -135,6 +136,8 @@ describe('Wikidata a través del servidor: topes y caché (segunda revisión)', 
     const items = (n: number) => Array.from({ length: n }, (_, i) => `Q${i + 1}`)
     expect(buildSparql({ kind: 'detailsForItems', items: items(25) })).toContain('VALUES ?w { wd:Q1 wd:Q2')
     for (const bad of [[], items(26), ['Q1 } ?x {'], ['OL1W'], 'Q1']) expect(buildSparql({ kind: 'detailsForItems', items: bad })).toBeNull()
+    expect(buildSparql({ kind: 'genres', items: items(50) })).toContain('wdt:P136')
+    for (const bad of [[], items(51), ['Q1 } ?x {']]) expect(buildSparql({ kind: 'genres', items: bad })).toBeNull()
   })
 
   it('una consulta repetida sale de la caché de Cloudflare sin llegar a Wikidata', async () => {

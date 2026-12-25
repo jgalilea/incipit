@@ -117,7 +117,7 @@ export function Review() {
                     const m = await resolveWork(hit.workId, b.language)
                     if (!m) throw new Error('Sin obra')
                     setSeen((s) => [...s, b.id])
-                    void enrichBook(await applyMatch(b.id, m, { reviewed: true, confidence: 'high' })).catch(() => undefined)
+                    void enrichBook(await applyMatch(b.id, m, { reviewed: true, confidence: 'high', replaceManual: true })).catch(() => undefined)
                     setPicking(null)
                   }}
                 />

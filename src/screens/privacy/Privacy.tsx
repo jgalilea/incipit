@@ -1,5 +1,6 @@
 import { back } from '../../router'
-import { t } from '../../strings'
+import { settingsText } from '../../settingsStrings'
+import { privacyText } from '../../syncStrings'
 import { Section } from '../../ui/Section'
 
 /** Política de privacidad (fase 3): breve, en claro y fiel a lo que hace el código. */
@@ -8,17 +9,27 @@ export function Privacy() {
     <main className="screen privacy">
       <nav className="subnav caps">
         <button type="button" className="link" onClick={() => back({ name: 'settings' })}>
-          ← {t.settings.title}
+          ← {settingsText.title}
         </button>
       </nav>
-      <h1 className="page-title">{t.privacy.title}</h1>
-      <p className="lead">{t.privacy.lead}</p>
+      <h1 className="page-title">{privacyText.title}</h1>
+      <p className="lead">{privacyText.lead}</p>
 
       <Section n={1} title="Sin sincronizar" />
       <p>
         Todo se queda en este dispositivo. Para buscar libros y completar sus datos, la app pregunta a Open Library, Wikidata, Wikipedia y la
         Biblioteca Nacional de España solo por lo que buscas (título, autor o ISBN). Si Wikidata no responde desde tu navegador,
         esas consultas pasan por el servidor de Incipit, que no las guarda. Las portadas vienen de Open Library.
+      </p>
+
+      <p>
+        <strong>La cámara</strong> lee el código QR de vincular y el código de barras de los libros en el propio dispositivo: ninguna
+        imagen se envía ni se guarda.
+      </p>
+      <p>
+        <strong>Traducir una sinopsis:</strong> si el navegador sabe, se traduce en el dispositivo. Si no, al servidor de Incipit solo
+        va el identificador de la obra en Open Library; el servidor pide allí la sinopsis (que es pública) y la traduce la inteligencia
+        artificial de Cloudflare. No se guarda quién la pidió.
       </p>
 
       <Section n={2} title="Con la sincronización activada" />
@@ -59,7 +70,7 @@ export function Privacy() {
         </a>{' '}
         (Ajustes → Sugerencias y errores).
       </p>
-      <p className="note">{t.privacy.updated}</p>
+      <p className="note">{privacyText.updated}</p>
     </main>
   )
 }

@@ -6,6 +6,7 @@
  */
 import { normalize } from '../catalog/text'
 import { db } from '../db/db'
+import { genreName, genresOf } from '../lib/genres'
 import { newId, stamp } from '../db/repo'
 import { DEFAULT_SETTINGS, SETTINGS_ID, type Book, type IsoDate, type Reading, type Settings, type Status } from '../lib/model'
 import { clampRating } from '../lib/rating'
@@ -58,6 +59,7 @@ export function backupToCsv(b: Backup): string {
     'Autores',
     'Saga',
     'Número',
+    'Géneros',
     'Estado',
     'Puntuación (1-10)',
     'Páginas',
@@ -83,6 +85,7 @@ export function backupToCsv(b: Backup): string {
       book.authors.join(', '),
       book.series,
       book.seriesIndex,
+      genresOf(book).map(genreName).join(', '),
       STATUS_LABEL[book.status],
       book.rating || '',
       book.pages,
@@ -177,7 +180,8 @@ async function importV2(b: Backup, today: IsoDate): Promise<BackupResult> {
     const settings = b.settings ? sanitizeSettings(b.settings, DEFAULT_SETTINGS) : null
     if (settings) {
       const cur = await db.settings.get(SETTINGS_ID)
-      if (!cur || cur.updatedAt < settings.updatedAt) await db.settings.put(settings)
+      // Sobre lo que hay: lo que la copia no trae (el país, en una antigua) se queda.
+      if (!cur || cur.updatedAt < settings.updatedAt) await db.settings.put({ ...cur, ...settings })
     }
   })
   return res
