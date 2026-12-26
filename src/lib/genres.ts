@@ -47,6 +47,12 @@ export const genreName = (id: GenreId): string => NAMES.get(id)!
 /** Los géneros de un libro que se pueden mostrar, con el principal primero. */
 export const genresOf = (b: Book): GenreId[] => (b.genres?.ids ?? []).filter(isGenreId)
 
+/** «Inés Vidal · Fantasía»: los autores y el género principal, para las filas de la biblioteca. */
+export const authorsAndGenre = (b: Book): string => {
+  const main = genresOf(b)[0]
+  return [b.authors.join(', '), main && genreName(main)].filter(Boolean).join(' · ')
+}
+
 /** Libros por su género principal, de más a menos; si empatan, en el orden de la lista de géneros. */
 export function byMainGenre(books: Book[]): { id: GenreId; books: Book[] }[] {
   return GENRES.map((g) => ({ id: g.id, books: books.filter((b) => genresOf(b)[0] === g.id) }))

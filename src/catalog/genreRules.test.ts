@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { genresFromSources, genresOfTerm } from './genreRules'
+import { authorsAndGenre } from '../lib/genres'
+import type { Book } from '../lib/model'
 
 describe('términos de las fuentes', () => {
   it('reconoce español, inglés y francés, con o sin tildes', () => {
@@ -65,5 +67,14 @@ describe('los géneros de un libro', () => {
   it('sin fuentes, nada', () => {
     expect(genresFromSources({})).toEqual([])
     expect(genresFromSources({ wikidata: [], bne: [], openLibrary: ['Fiction', 'Social life and customs'] })).toEqual([])
+  })
+})
+
+describe('autores y género principal en las filas', () => {
+  const book = (authors: string[], ids: string[]) => ({ authors, genres: { ids, source: 'auto' } }) as unknown as Book
+  it('solo el principal, y sin separador suelto si falta algo', () => {
+    expect(authorsAndGenre(book(['Inés Vidal', 'Teo Marín'], ['fantasy', 'adventure']))).toBe('Inés Vidal, Teo Marín · Fantasía')
+    expect(authorsAndGenre(book(['Inés Vidal'], []))).toBe('Inés Vidal')
+    expect(authorsAndGenre(book([], ['essay']))).toBe('Ensayo')
   })
 })

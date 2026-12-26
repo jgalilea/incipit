@@ -269,6 +269,8 @@ país de habla hispana para las ediciones y traducir una sinopsis.
 
 ### 4.2 Géneros y temáticas en la app
 - [x] Mostrarlos en la ficha y filtrar los estantes.
+- [x] También en la ficha previa de Buscar (hasta tres) y, el principal, en las filas de los estantes y en «Leyendo
+  ahora» (26-12-2026, pedido por el usuario al probarlo).
 - [x] En el resumen, y plantilla de imagen «Géneros».
 - [x] Explorar por temática en Buscar.
 
@@ -277,14 +279,14 @@ país de habla hispana para las ediciones y traducir una sinopsis.
 
 ### 4.4 Escáner de ISBN
 - [x] Escáner en Buscar, con respaldo sin `BarcodeDetector` y sus salidas (biblioteca, Open Library, BNE, a mano).
-- [ ] Que el usuario lo pruebe con un móvil de verdad (enfoque y lectura): las pruebas usan vídeo simulado.
+- [x] Probado por el usuario con su móvil (26-12-2026): funciona.
 
 ### 4.5 Ediciones de otros países de habla hispana
 - [x] País en Ajustes, «También los que tengo» y los datos escritos a mano protegidos.
 
 ### 4.6 Traducir sinopsis
 - [x] Traductor del navegador o Workers AI, con límites y privacidad (sin caché compartida: ver «Pendiente de decidir»).
-- [ ] Probar una traducción de verdad en producción (en local responde simulado).
+- [x] Probada en producción: por el servidor (25-12-2026) y por el usuario en su móvil, con Brave (26-12-2026).
 
 ### Cierre
 - [x] **Revisión independiente** (25-12-2026): un fallo alto (lo automático de un dispositivo pisaba lo escrito en otro),
@@ -292,8 +294,8 @@ país de habla hispana para las ediciones y traducir una sinopsis.
 - [x] **Segunda revisión independiente** (25-12-2026), sobre todo el cambio: un fallo alto (las marcas de lo escrito a
   mano se perdían al fundir), cuatro medios y dos bajos, arreglados con sus pruebas (ídem §8).
 - [x] Unir `fase-4` con `main` y desplegar (25-12-2026, con permiso del usuario).
-- [ ] Que el usuario añada un libro escaneándolo, vea sus géneros y estadísticas en el móvil, cambie de país y traduzca
-  una sinopsis (condición de «terminada»).
+- [ ] Que el usuario vea sus estadísticas en el móvil y pruebe el país de las ediciones: lo que queda de la condición de
+  «terminada» (escanear y traducir ya los ha probado, 26-12-2026).
 
 ---
 

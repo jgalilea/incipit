@@ -214,6 +214,13 @@ del boceto. Sus respuestas, literales:
 - ¿Filtrar las novelas para adultos también en los demás temas de Explorar (hoy, solo en Juvenil e Infantil)? **«Déjalo
   así.»**
 
+## Ronda 20 — Tras probar la fase 4 en el móvil (26-12-2026)
+
+- «En la vista detalle de la búsqueda y en la biblioteca no aparecen las temática/género, ¿es correcto, no deberían
+  aparecer?» (captura: la ficha previa de «Viento y verdad»). En los estantes faltaba respecto al boceto H; en la ficha
+  previa no estaba previsto. Añadido en las dos y en «Leyendo ahora».
+- «El escáner funciona.»
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

@@ -180,6 +180,26 @@ export async function enrichment(
 
 const autoGenresOf = (sources: GenreSources): NonNullable<Book['genres']> => ({ ids: genresFromSources(sources), source: 'auto' })
 
+/**
+ * Los géneros que tendría una obra al añadirla (la ficha previa de Buscar), con las mismas fuentes que
+ * al completarla: lo preguntado queda guardado y añadirla no lo repite. Vale con las que respondan.
+ */
+export async function previewGenres(
+  of: { titles: string[]; subjects?: string[]; item?: string; isbn?: string },
+  opts: FetchOptions = {},
+): Promise<GenreId[]> {
+  const o = { persist: true, ...opts }
+  const [wikidata, bne] = await Promise.all([
+    of.item ? wikidataGenres([of.item], o).then((m) => m.get(of.item!)).catch(() => undefined) : undefined,
+    of.isbn && isSpanishIsbn(of.isbn) ? bneByIsbn(of.isbn, o).catch(() => null) : null,
+  ])
+  return genresFromSources({
+    wikidata,
+    bne: bne && bneTitleFits(bne.title, of.titles) ? bne.genres : undefined,
+    openLibrary: of.subjects,
+  })
+}
+
 /** Los libros vivos de la misma saga. */
 const seriesBooks = async (series: string): Promise<Book[]> =>
   (await db.books.where('deleted').equals(0).toArray()).filter((b) => b.series && normalize(b.series) === normalize(series))

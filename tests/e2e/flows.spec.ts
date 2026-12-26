@@ -195,6 +195,8 @@ test('buscar: ficha previa con sinopsis y páginas antes de añadir', async ({ p
   await expect(preview).toContainText('Destino, 2020')
   await expect(preview).toContainText('312')
   await expect(preview).toContainText('1945')
+  // El género que tendrá, antes de añadirlo (el de la BNE: Wikidata no lo tiene).
+  await expect(preview.locator('.hit-genres')).toContainText('Narrativa')
   // Una línea explica que es la edición en español que se guardará.
   await expect(preview).toContainText('Es la edición en español que se guardará')
   // Al añadir, el detalle sigue abierto con la confirmación; «Deshacer» lo quita de la biblioteca.

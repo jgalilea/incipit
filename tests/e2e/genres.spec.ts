@@ -95,7 +95,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(chips.getByRole('button', { name: 'Terror' })).toHaveCount(0)
     await chips.getByRole('button', { name: 'Ciencia ficción 1' }).click()
     await expect(page.locator('.book-item')).toHaveCount(1)
-    await expect(page.locator('.book-item')).toContainText('Dune')
+    // Cada fila dice su género principal, junto al autor.
+    await expect(page.locator('.book-item')).toContainText('Frank Herbert · Ciencia ficción')
     await page.getByRole('searchbox').fill('sombra')
     await expect(page.getByText('Ningún libro coincide con el filtro.')).toBeVisible()
     await page.getByRole('searchbox').fill('')

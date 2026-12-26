@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/db'
 import type { Book } from '../lib/model'
 import { bneByIsbn } from './bne'
-import { enrichBook, enrichment, restoreAutoGenres, wikidataForWork } from './enrich'
+import { enrichBook, enrichment, previewGenres, restoreAutoGenres, wikidataForWork } from './enrich'
 import { getAuthor, getEditions, getWork, type OLEdition } from './openLibrary'
 import { findWikidata, latinAuthorNames, wikidataForWorks, wikidataGenres, type WikidataInfo } from './wikidata'
 
@@ -531,5 +531,25 @@ describe('géneros al completar', () => {
     await db.books.put(book({ genres: { ids: ['horror'], source: 'manual' }, enrichedAt: 1 }))
     await expect(restoreAutoGenres('b1')).rejects.toThrow('503')
     expect(await saved()).toMatchObject({ genres: { ids: ['horror'], source: 'manual' }, enrichedAt: 1 })
+  })
+})
+
+describe('géneros antes de añadir (ficha previa de Buscar)', () => {
+  const of = { titles: ['Viento y verdad', 'Wind and Truth'], item: 'Q1', isbn: '9788419260543', subjects: ['series:Stormlight Archive'] }
+
+  it('usa la BNE cuando las demás no dicen nada', async () => {
+    bne.mockResolvedValue({ title: 'Viento y verdad', genres: ['Novelas fantásticas', 'Novelas de acción y aventuras'] })
+    expect(await previewGenres(of)).toEqual(['fantasy', 'adventure'])
+  })
+
+  it('con Wikidata rechazando al navegador, valen las demás', async () => {
+    vi.mocked(wikidataGenres).mockRejectedValueOnce(new Error('403'))
+    bne.mockResolvedValue({ title: 'Viento y verdad', genres: ['Novelas fantásticas'] })
+    expect(await previewGenres(of)).toEqual(['fantasy'])
+  })
+
+  it('no usa los de un ISBN que en la BNE es de otro libro', async () => {
+    bne.mockResolvedValue({ title: 'Casa', genres: ['Novelas de terror'] })
+    expect(await previewGenres(of)).toEqual([])
   })
 })

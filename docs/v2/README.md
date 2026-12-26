@@ -21,7 +21,7 @@ Material de apoyo:
 | `herramientas/importacion-goodreads/` | Prototipo del emparejador de Goodreads con Open Library | Sí |
 | `datos/` | **Datos personales:** exportación de Goodreads, resultados libro a libro, caché de consultas | **No** (ignorado) |
 
-## Estado actual (25-12-2026)
+## Estado actual (26-12-2026)
 
 - **Fase 0 (definición): terminada.**
 - **Fase 1 (base local): construida, probada y desplegada** en **https://incipit.jgalilea.workers.dev**. Falta que el usuario
@@ -40,8 +40,8 @@ Material de apoyo:
 
 - **Fase 4 (escáner, géneros, estadísticas, ediciones hispanas y traducción): construida, probada y unida a `main` el
   25-12-2026** (con permiso del usuario), tras dos revisiones independientes; la despliega Workers Builds. Los géneros solo
-  llegan a los libros que se añadan o importen desde esta versión. Falta que el usuario pruebe el escáner con un móvil de
-  verdad y una traducción real.
+  llegan a los libros que se añadan o importen desde esta versión. El usuario ya ha probado el escáner y la traducción en su
+  móvil (26-12-2026); falta que vea las Estadísticas y pruebe el país de las ediciones.
 
 ### Qué hay
 
@@ -85,7 +85,7 @@ local, el secreto de Turnstile sale de `.dev.vars` (copia `.dev.vars.example`) y
 4. **Fase 3** (cuentas y sincronización): **unida a `main` y en producción el 24-12-2026**, tras tres revisiones
    independientes. El usuario ya la usa con el móvil y el ordenador; falta que pruebe a desvincular un dispositivo y a
    borrar los datos de sincronización (condición de «terminada»).
-5. **Fase 4**: unida a `main` el 25-12-2026. Falta que el usuario la pruebe en el móvil (condición de «terminada»).
+5. **Fase 4**: unida a `main` el 25-12-2026. Falta que el usuario vea las Estadísticas en el móvil y pruebe el país.
    **Fase 5** (siguiente): rendimiento, arreglos y el resto. Ver [plan.md](plan.md).
 
 Para desplegar: push a `main` (Workers Builds construye y publica con `npx cf deploy --prebuilt`). A mano, `npm run deploy` (`npm run build && cf deploy

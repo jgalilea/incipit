@@ -5,6 +5,7 @@ import { finishBook, restore, setProgress, updateBook } from '../../db/repo'
 import { formatDayMonth, today } from '../../lib/dates'
 import type { Book, ProgressUnit, Reading } from '../../lib/model'
 import { clampFraction, currentFraction, effectiveUnit, fromInput, pageOf, percentOf, step } from '../../lib/progress'
+import { authorsAndGenre } from '../../lib/genres'
 import { t } from '../../strings'
 import { Cover } from '../../ui/Cover'
 import { Rating } from '../../ui/Rating'
@@ -98,7 +99,7 @@ export function ReadingRow({
         <h3>
           <Link to={{ name: 'book', id: book.id }}>{book.title}</Link>
         </h3>
-        <p>{book.authors.join(', ')}</p>
+        <p>{authorsAndGenre(book)}</p>
         {book.series && <p className="now-series caps">{t.book.seriesLine(book.series, book.seriesIndex)}</p>}
         {meta && <p className="now-meta caps num">{meta}</p>}
       </div>

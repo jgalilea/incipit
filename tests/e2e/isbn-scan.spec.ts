@@ -122,6 +122,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(await page.evaluate(() => document.querySelectorAll('video').length)).toBe(0)
     await expect(page.locator('.hit-preview')).toContainText('Debolsillo, 2019')
+    // Con su género, como al buscarlo por título.
+    await expect(page.locator('.hit-genres')).toContainText('Ciencia ficción')
     await expect(page.getByText('Es la edición que has escaneado')).toBeVisible()
     await check(page, 'ficha previa del escaneo')
     await shot(page, `1-escaneado-${scheme}`)

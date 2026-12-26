@@ -12,7 +12,7 @@ import { ratingText } from '../../lib/rating'
 import { SortControl, type SortOption } from '../../ui/SortControl'
 import { Link } from '../../ui/TabBar'
 import { genreText } from '../../genreStrings'
-import { GENRES, genresOf, type GenreId } from '../../lib/genres'
+import { authorsAndGenre, GENRES, genresOf, type GenreId } from '../../lib/genres'
 
 type Sort = keyof typeof t.shelf.sorts
 
@@ -223,7 +223,7 @@ export function Shelf({ status }: { status: Status }) {
                 <Cover book={b} className="book-item-cover" />
                 <span className="book-item-text">
                   <b>{b.title}</b>
-                  <small>{b.authors.join(', ')}</small>
+                  <small>{authorsAndGenre(b)}</small>
                   <ShelfMeta book={b} />
                 </span>
                 {b.rating > 0 && (

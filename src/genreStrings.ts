@@ -8,6 +8,7 @@ export const genreText = {
   title: 'Géneros',
   one: 'Género',
   none: 'Sin género',
+  loading: 'Buscando…',
   change: 'Cambiar géneros',
   close: 'Cerrar los géneros',
   hint: 'Hasta tres. El primero es el principal.',

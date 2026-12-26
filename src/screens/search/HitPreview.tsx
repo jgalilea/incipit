@@ -4,9 +4,11 @@ import { splitTitle } from '../../catalog/text'
 import type { MatchResult } from '../../catalog/match'
 import { descriptionOf, getWork, type OLWork } from '../../catalog/openLibrary'
 import { resolveWork, type SearchHit } from '../../catalog/search'
-import { wikidataForWork } from '../../catalog/enrich'
+import { previewGenres, wikidataForWork } from '../../catalog/enrich'
 import { wikipediaSummary, type WikidataInfo, type WikidataSeries } from '../../catalog/wikidata'
 import { STATUSES, type Status } from '../../lib/model'
+import { genreName, type GenreId } from '../../lib/genres'
+import { genreText } from '../../genreStrings'
 import { STATUS_LABEL, t } from '../../strings'
 import { editionsText, searchText } from '../../searchStrings'
 import { Cover } from '../../ui/Cover'
@@ -110,6 +112,20 @@ export function HitPreview({
     // Solo cuando llega la edición elegida.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [edition?.id])
+  // Los géneros que tendrá al añadirlo: cuando ya se conocen la obra, la edición y lo de Wikidata.
+  const [genres, setGenres] = useState<GenreId[] | undefined>(undefined)
+  const ready = work !== undefined && wd !== undefined && (resolved !== undefined || !!picked)
+  const isbn = edition?.isbn13 ?? edition?.isbn10
+  useEffect(() => {
+    if (!ready) return
+    const ctrl = new AbortController()
+    const titles = [hit.title, edition?.title, work?.title, wd?.info?.titleEs].filter((x): x is string => !!x)
+    previewGenres({ titles, subjects: work?.subjects, item: wd?.info?.item, isbn }, { signal: ctrl.signal })
+      .then((ids) => !ctrl.signal.aborted && setGenres(ids))
+      .catch(() => !ctrl.signal.aborted && setGenres((old) => old ?? []))
+    return () => ctrl.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, isbn, wd?.info?.item])
   const text = work ? descriptionOf(work.description) : undefined
   const loadingEdition = resolved === undefined && !picked
 
@@ -151,6 +167,13 @@ export function HitPreview({
               </dd>
             </div>
           )}
+          {/* Siempre ocupa su sitio, también mientras se buscan: que nada salte. */}
+          <div className="hit-genres">
+            <dt className="caps">{genreText.title}</dt>
+            <dd>
+              {genres ? genres.map(genreName).join(' · ') || genreText.none : <span className="muted">{genreText.loading}</span>}
+            </dd>
+          </div>
           {hit.year && (
             <div>
               <dt className="caps">{searchText.preview.firstPublished}</dt>
