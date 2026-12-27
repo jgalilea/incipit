@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { BackupError, backupToCsv, buildBackup, download, importBackup } from '../../backup/backup'
+import { BackupError, backupToCsv, buildBackup, download, downloadBackup, importBackup } from '../../backup/backup'
+import { lastExport } from '../../backup/reminder'
 import { useSettings } from '../../db/hooks'
 import { saveSettings } from '../../db/settings'
 import { db } from '../../db/db'
@@ -13,7 +14,7 @@ import { today } from '../../lib/dates'
 import type { Theme } from '../../lib/model'
 import { back, navigate } from '../../router'
 import { t } from '../../strings'
-import { settingsText } from '../../settingsStrings'
+import { backupText, settingsText } from '../../settingsStrings'
 import { syncText } from '../../syncStrings'
 import { Icon } from '../../ui/Icon'
 import { Section } from '../../ui/Section'
@@ -80,11 +81,17 @@ export function Settings() {
     return () => mq.removeEventListener('change', on)
   }, [])
 
+  // Cuándo fue la última copia: `null` si nunca; `undefined` mientras se lee.
+  const copiedAt = useLiveQuery(async () => (await lastExport()) ?? null, [])
+
   const exportAs = async (kind: 'json' | 'csv') => {
-    const b = await buildBackup()
-    const date = today()
-    if (kind === 'json') download(`incipit-${date}.json`, JSON.stringify(b, null, 1), 'application/json')
-    else download(`incipit-${date}.csv`, backupToCsv(b), 'text/csv;charset=utf-8')
+    try {
+      // El CSV no cuenta como copia: no se puede volver a importar.
+      if (kind === 'json') await downloadBackup()
+      else download(`incipit-${today()}.csv`, backupToCsv(await buildBackup()), 'text/csv;charset=utf-8')
+    } catch {
+      toast({ message: backupText.failed })
+    }
   }
 
   const importFile = async (file: File) => {
@@ -229,6 +236,7 @@ export function Settings() {
         <b>JSON</b>
         <Icon name="chevron" size={14} />
       </button>
+      {copiedAt !== undefined && <p className="note">{backupText.settings(copiedAt ?? undefined, Date.now())}</p>}
       <button type="button" className="setting-row link-row" onClick={() => exportAs('csv')}>
         <span>{settingsText.exportCsv}</span>
         <b>CSV</b>

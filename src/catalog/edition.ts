@@ -81,6 +81,10 @@ export function rankEditions(editions: OLEdition[], language: LangCode = 'spa', 
     .sort((a, b) => b.score - a.score || (yearIn(b.edition.publish_date) ?? 0) - (yearIn(a.edition.publish_date) ?? 0))
 }
 
+/** Cuántas candidatas se comprueban a la vez: la que toca y la siguiente. */
+const COVER_PAIR = 2
+const COVER_CANDIDATES = 6
+
 /**
  * La edición principal. Antes de darla por buena se comprueba la portada de
  * las mejores candidatas (que exista y tenga forma de portada): si no vale,
@@ -93,10 +97,26 @@ export async function pickMainEdition(
   country: CountryId = 'ES',
 ): Promise<Candidate | undefined> {
   const ranked = rankEditions(editions, language, country)
-  for (let i = 0; i < Math.min(ranked.length, 6); i++) {
+  const limit = Math.min(ranked.length, COVER_CANDIDATES)
+  // Las portadas se piden por parejas (cada una tarda), pero se deciden de una en una y en orden: gana la
+  // misma que comprobando en serie, y como mucho se comprueba una de más.
+  const checks = new Map<number, Promise<boolean>>()
+  const check = (i: number) => {
+    const id = ranked[i]?.edition.covers?.[0]
+    if (i >= limit || !id || id <= 0 || checks.has(id)) return
+    const p = checkCover(id)
+    // La de más puede fallar sin que nadie la espere.
+    p.catch(() => undefined)
+    checks.set(id, p)
+  }
+  for (let i = 0; i < limit; i++) {
     const c = ranked[i]!
     const id = c.edition.covers?.[0]
-    if (id && id > 0 && !(await checkCover(id))) {
+    if (i % COVER_PAIR === 0) {
+      check(i)
+      check(i + 1)
+    }
+    if (id && id > 0 && !(await checks.get(id))) {
       c.score -= 3
       c.flags.push('portada no válida')
       c.edition = { ...c.edition, covers: [] }

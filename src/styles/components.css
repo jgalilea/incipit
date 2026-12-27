@@ -1237,6 +1237,10 @@
 }
 
 .book-item {
+  /* Las filas fuera de la pantalla no se maquetan: con el estante entero cargado (miles de libros),
+     abrir uno o volver tardaba más de un segundo (analisis.md §13). Miden siempre lo mismo. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 86px;
   display: grid;
   grid-template-columns: 40px 1fr auto;
   align-items: center;
@@ -2682,6 +2686,53 @@
   right: 14px;
   bottom: 10px;
   font: 700 22px/1 var(--sans);
+}
+
+/* Recordatorio de copia (boceto I). La confirmación se apila sobre el aviso: nada se mueve al pulsar. */
+.backup-notice {
+  display: grid;
+  margin: 14px 0 4px;
+  padding: 12px 14px 0;
+  border: 1.5px solid var(--rule);
+  border-left: 4px solid var(--accent);
+}
+
+.backup-notice > * {
+  grid-area: 1 / 1;
+}
+
+.backup-notice.done .backup-notice-ask {
+  visibility: hidden;
+}
+
+.backup-notice p {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.backup-notice .backup-notice-done {
+  align-self: center;
+  margin: 0 0 12px;
+}
+
+.backup-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin-top: 4px;
+}
+
+.backup-notice-actions button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+}
+
+.backup-notice-actions .later {
+  color: var(--ink-2);
 }
 
 /* «Por revisar» en la Biblioteca: dudosos y datos incompletos */

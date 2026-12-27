@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/db'
-import { CatalogError, catalogUrl, exploreWorks, getAuthor, getEditions, getWork, olJson, resetSlots, trimHttpCache } from './openLibrary'
+import { CatalogError, catalogUrl, exploreWorks, getAuthor, getEditions, getWork, olJson, resetSlots, searchWorks, trimHttpCache } from './openLibrary'
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
@@ -296,5 +296,66 @@ describe('explorar por temática', () => {
     expect((await exploreWorks('x" OR y' as never)).docs).toEqual([])
     expect((await exploreWorks('toString' as never)).docs).toEqual([])
     expect(urls).toHaveLength(0)
+  })
+})
+
+describe('búsquedas recientes (en memoria)', () => {
+  beforeEach(() => resetSlots())
+
+  const answer = () => json({ numFound: 1, docs: [{ key: '/works/OL1W', title: 'Dune', author_name: ['Frank Herbert'] }] })
+  const calls = () => {
+    const fetch = vi.fn(async (_url: string) => answer())
+    vi.stubGlobal('fetch', fetch)
+    return fetch
+  }
+
+  it('la misma búsqueda no se repite durante 10 minutos', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const fetch = calls()
+    await searchWorks('dune')
+    vi.setSystemTime(Date.now() + 9 * 60_000)
+    expect((await searchWorks('dune')).docs[0]!.title).toBe('Dune')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    vi.setSystemTime(Date.now() + 61_000)
+    await searchWorks('dune')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('quien recibe los resultados puede cambiarlos sin tocar lo guardado', async () => {
+    calls()
+    const first = await searchWorks('dune')
+    first.docs[0]!.author_name!.push('Otra')
+    const second = await searchWorks('dune')
+    second.docs[0]!.title = 'Cambiado'
+    expect((await searchWorks('dune')).docs[0]).toMatchObject({ title: 'Dune', author_name: ['Frank Herbert'] })
+  })
+
+  it('un error no se guarda', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(json({}, 500)).mockImplementation(async () => answer())
+    vi.stubGlobal('fetch', fetch)
+    await expect(searchWorks('dune', { retries: 0 })).rejects.toThrow(CatalogError)
+    expect((await searchWorks('dune')).total).toBe(1)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('solo las 20 últimas', async () => {
+    const fetch = calls()
+    for (let i = 0; i < 20; i++) await searchWorks(`libro ${i}`)
+    await searchWorks('libro 0') // usada: pasa a ser la más reciente
+    await searchWorks('libro 20')
+    expect(fetch).toHaveBeenCalledTimes(21)
+    await searchWorks('libro 0')
+    expect(fetch).toHaveBeenCalledTimes(21)
+    await searchWorks('libro 1')
+    expect(fetch).toHaveBeenCalledTimes(22)
+  })
+
+  it('la búsqueda no pide los temas; explorar, sí', async () => {
+    const fetch = calls()
+    await searchWorks('dune')
+    await exploreWorks('fantasy')
+    const fields = fetch.mock.calls.map(([url]) => new URL(url).searchParams.get('fields')!.split(','))
+    expect(fields[0]).not.toContain('subject')
+    expect(fields[1]).toContain('subject')
   })
 })

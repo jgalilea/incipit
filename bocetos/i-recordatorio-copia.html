@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Boceto I · Recordatorio de copia — Incipit 2.0</title>
+<link rel="preconnect" href="https://fonts.bunny.net" />
+<link href="https://fonts.bunny.net/css?family=inter-tight:400,500,600,700,800" rel="stylesheet" />
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#0b0b0b;--ink-2:#5c5c5c;--ink-3:#767676;--soft:#e6e6e6;--accent:#2347ff;--act:#2347ff;--sans:'Inter Tight','Helvetica Neue',Arial,sans-serif}
+:root.osc{color-scheme:dark;--bg:#0e0e0e;--ink:#f2f2f2;--ink-2:#a8a8a8;--ink-3:#8a8a8a;--soft:#272727;--act:#8c9cff}
+*{box-sizing:border-box}
+body{margin:0;background:#dcdcdc;color:#0b0b0b;font:400 15px/1.4 var(--sans)}
+.cab{max-width:1240px;margin:0 auto;padding:28px 20px 6px}
+.cab h1{margin:0;font:800 34px/1 var(--sans);letter-spacing:-.045em}
+.cab p{max-width:70ch;margin:10px 0}
+.cab button{border:1px solid #0b0b0b;background:#fff;color:#0b0b0b;padding:8px 12px;font:600 13px/1 var(--sans);cursor:pointer}
+.tres{display:flex;flex-wrap:wrap;gap:28px;max-width:1240px;margin:0 auto;padding:16px 20px 50px}
+.col{width:376px;max-width:100%}
+.col h2{margin:0 0 4px;font:700 17px/1.2 var(--sans)}
+.col>p{margin:0 0 12px;font-size:13.5px;color:#444;min-height:58px}
+.tel{background:var(--bg);color:var(--ink);padding:26px 20px;min-height:600px;letter-spacing:-.01em}
+.caps{font:600 10.5px/1.2 var(--sans);letter-spacing:.04em;text-transform:uppercase}
+.top{display:flex;align-items:flex-end;gap:10px;margin-bottom:18px}
+.top b{flex:1;font:800 34px/.9 var(--sans);letter-spacing:-.06em}
+.sec{display:flex;gap:10px;align-items:baseline;border-top:2px solid var(--ink);padding-top:8px;margin:20px 0 8px}
+.sec b{flex:1;font-size:14px}.sec i{font-style:normal;color:var(--ink-3)}
+.now{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center}
+.cub{aspect-ratio:2/3;background:#0b0b0b;color:#f2f2f2;padding:5px;font:700 8px/1.05 var(--sans)}
+.osc .cub{background:#262626}
+.now small{display:block;color:var(--ink-2)}
+.fila{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--soft);font:600 15.5px/1.2 var(--sans)}
+.fila span{flex:1}.fila em{font-style:normal;font-weight:500;color:var(--ink-3);font-size:14px}
+.nota{color:var(--ink-3);font-size:13.5px;margin:8px 0 0}
+.aviso{margin:14px 0 4px;padding:12px 14px;border:1.5px solid var(--ink);border-left:4px solid var(--accent)}
+.aviso p{margin:6px 0 0;color:var(--ink-2);font-size:14px}
+.acc{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:4px}
+button.l{border:0;background:none;padding:13px 0;color:var(--act);cursor:pointer;font:600 10.5px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase}
+button.l.g{color:var(--ink-2)}
+.linea{display:flex;align-items:center;gap:14px;border-top:1px solid var(--soft);border-bottom:1px solid var(--soft);margin:14px 0 4px}
+.linea span{flex:1;color:var(--ink-2);font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="cab">
+<h1>Recordatorio de copia de seguridad</h1>
+<p>Sale solo si este dispositivo <b>no sincroniza</b>, hay 10 libros o más, han pasado 30 días desde la última copia (o desde el primer libro) y algo ha cambiado desde entonces. «Ahora no» lo calla otros 30 días. Los botones funcionan.</p>
+<button id="tema">Claro / oscuro</button> <button id="otra">Volver a mostrar los avisos</button>
+</header>
+<div class="tres">
+<section class="col"><h2>A · Aviso en la Biblioteca (elegida)</h2><p>Con la forma del aviso «Por revisar», debajo de «Leyendo ahora». Se ve sin buscarlo y se resuelve ahí mismo.</p>
+<div class="tel"><div class="top"><b>Incipit</b><span class="caps">26.12.26</span></div>
+<div class="sec"><i>1</i><b>Leyendo ahora</b></div>
+<div class="now"><div class="cub">Pedro Páramo</div><div><b>Pedro Páramo</b><small>Juan Rulfo · Narrativa</small></div><b>45 %</b></div>
+<div class="aviso" data-aviso><b class="caps">Copia de seguridad</b><p>Tus 312 libros solo están en este dispositivo. Última copia: hace 47 días.</p><div class="acc"><button class="l" data-ok>Guardar copia</button><button class="l" data-sync>Activar la sincronización</button><button class="l g" data-no>Ahora no</button></div></div>
+<p class="nota" data-hecho hidden></p>
+<div class="sec"><i>2</i><b>Estantes</b><i>312</i></div>
+<div class="fila"><span>Leyendo</span><b>1</b></div><div class="fila"><span>Pendientes</span><b>104</b></div><div class="fila"><span>Leídos</span><b>196</b></div><div class="fila"><span>Abandonados</span><b>11</b></div></div></section>
+<section class="col"><h2>B · Una línea al final (descartada)</h2><p>Más discreta: una sola línea sin marco, debajo de los estantes. Es fácil no verla nunca.</p>
+<div class="tel"><div class="top"><b>Incipit</b><span class="caps">26.12.26</span></div>
+<div class="sec"><i>1</i><b>Leyendo ahora</b></div>
+<div class="now"><div class="cub">Pedro Páramo</div><div><b>Pedro Páramo</b><small>Juan Rulfo · Narrativa</small></div><b>45 %</b></div>
+<div class="sec"><i>2</i><b>Estantes</b><i>312</i></div>
+<div class="fila"><span>Leyendo</span><b>1</b></div><div class="fila"><span>Pendientes</span><b>104</b></div><div class="fila"><span>Leídos</span><b>196</b></div><div class="fila"><span>Abandonados</span><b>11</b></div>
+<div class="linea" data-aviso><span>Sin copia desde hace 47 días</span><button class="l" data-ok>Guardar</button><button class="l g" data-no>Ahora no</button></div>
+<p class="nota" data-hecho hidden></p></div></section>
+<section class="col"><h2>En Ajustes, con A o con B</h2><p>La fila de exportar dice siempre cuándo fue la última copia. No es un aviso: solo se ve al entrar.</p>
+<div class="tel"><div class="sec"><i>3</i><b>Tus datos</b></div>
+<div class="fila"><span>Sincronizar dispositivos</span><em>No activada</em>›</div><div class="fila"><span>Importar de Goodreads</span>›</div><div class="fila"><span>Importar copia</span><em>JSON</em>›</div>
+<div class="fila"><span>Exportar copia</span><em>JSON</em>›</div><p class="nota">Última copia en este dispositivo: hace 47 días.</p><div class="fila"><span>Exportar para hoja de cálculo</span><em>CSV</em>›</div></div></section>
+</div>
+<script>
+document.getElementById('tema').onclick=()=>document.documentElement.classList.toggle('osc')
+document.querySelectorAll('.tel').forEach(t=>{const a=t.querySelector('[data-aviso]'),h=t.querySelector('[data-hecho]');if(!a)return
+const fin=x=>{a.hidden=true;h.hidden=false;h.textContent=x}
+t.querySelector('[data-ok]').onclick=()=>fin('Copia guardada en tus descargas.')
+const s=t.querySelector('[data-sync]');if(s)s.onclick=()=>fin('Aquí se abre «Sincronizar dispositivos». El aviso no vuelve a salir mientras esté activada.')
+t.querySelector('[data-no]').onclick=()=>fin('De acuerdo. Te lo recordaré dentro de 30 días.')})
+document.getElementById('otra').onclick=()=>document.querySelectorAll('[data-aviso]').forEach(a=>{a.hidden=false;a.parentElement.querySelector('[data-hecho]').hidden=true})
+</script>
+</body>
+</html>

@@ -7,6 +7,9 @@
  * - Solo una lectura abierta por libro: si dos dispositivos abrieron una cada
  *   uno, se juntan en la que empezó antes, con el progreso de las dos.
  * - El estado se deduce de las lecturas si no cuadra con ellas.
+ * - Un emparejado «con error» que ya tiene obra y edición (el intento fallido de un dispositivo junto
+ *   a lo que encontró otro) queda como emparejado. Si lo había pedido el usuario (cambiar de idioma en
+ *   Revisar), el error se queda a la vista.
  *
  * Las reglas son deterministas (orden estable por fecha de alta e id), así que
  * dos dispositivos con los mismos datos llegan al mismo resultado. Lo que se
@@ -15,6 +18,8 @@
 import { db } from '../db/db'
 import { byAge, mergeDuplicates } from '../db/duplicates'
 import { stamp } from '../db/stamp'
+import { automatic, isUndecided } from './clocks'
+import type { SyncRecord } from './merge'
 import type { Book, ProgressMark, Reading } from '../lib/model'
 import { deduceStatus } from '../lib/readings'
 
@@ -87,6 +92,12 @@ export async function normalizeBooks(bookIds: Iterable<string>): Promise<number>
         changed++
         book = await db.books.get(kept)
         if (!book || book.deleted) return
+      }
+      if (book.match?.state === 'error' && book.workId && book.editionId && isUndecided(book as unknown as SyncRecord, 'match')) {
+        book = { ...book, match: { ...book.match, state: 'matched' }, updatedAt: stamp() }
+        await db.books.put(automatic(book))
+        changed++
+        book = (await db.books.get(book.id))!
       }
       const readings = live(await db.readings.where('bookId').equals(book.id).toArray())
       const joined = joinOpenReadings(readings)

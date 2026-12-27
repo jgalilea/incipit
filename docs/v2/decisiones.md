@@ -207,6 +207,69 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
 - Si una sinopsis no está en español, se muestra como es, con un botón «Traducir»: el traductor del navegador si lo hay y,
   si no, Workers AI, y la traducción se guarda en el dispositivo (ver «Fase 4»).
 
+## Fase 5: alcance (26-12-2026)
+
+Decidido con el usuario; tareas en [plan.md](plan.md).
+
+- **Cómics y manga, fuera** de Incipit: ya hay otras apps. **Email con enlace mágico, fuera.**
+- **Nada se publica sin pasar las pruebas**, con GitHub Actions, que prueba y, si todo pasa, publica (opción
+  A). Sustituye a Workers Builds cuando esté montado; hasta entonces, sigue publicando él.
+- **Google Books, por investigar**, con la clave de cada usuario como opción (antes, una nuestra como secreto del Worker).
+- **Recordatorio discreto de copia de seguridad.**
+- El README del repositorio se rehace al final de la fase.
+
+## Recordatorio de copia de seguridad (fase 5)
+
+Boceto I (`bocetos/i-recordatorio-copia.html`), opción A: aviso en la Biblioteca, debajo de «Leyendo ahora», y la fecha de la
+última copia en Ajustes. El usuario pidió además «Activar la sincronización» (26-12-2026).
+
+- **Sale** solo si este dispositivo no sincroniza, con 10 libros o más, 30 días desde la última copia en JSON (o, sin ninguna,
+  desde que hay libros aquí) y, si hubo copia, con algún cambio desde entonces.
+- **Botones:** «Guardar copia», «Activar la sincronización» (si se vuelve sin activarla, el aviso sigue) y «Ahora no» (30 días).
+  La confirmación ocupa el mismo recuadro, para que nada se mueva, hasta salir de la pantalla.
+
+Decidido al construir (revisable):
+
+- «Desde que hay libros aquí» es la primera vez que la Biblioteca los ve en este dispositivo, no el `addedAt` (los de Goodreads
+  son de hace años). Quien ya usaba la app empieza a contar al abrir esta versión.
+- **Cambios:** libros y lecturas, borrados incluidos; no los ajustes. Lo que escriben las tareas automáticas no cuenta.
+- **Cuentan como copia** todas las descargas en JSON (Ajustes, antes de borrar, la pantalla de error y el aviso); el CSV no.
+  Restaurar una copia en un dispositivo **sin libros** también, con la fecha en que se hizo; juntarla con libros que ya había, no.
+  No se puede saber si el usuario canceló la descarga en el navegador.
+- Las fechas son de cada dispositivo (no se sincronizan), se borran con «Borrar los datos» y, si el reloj se atrasa, las que
+  queden en el futuro pasan a ser de ahora.
+
+## Navegadores (fase 5)
+
+- Versiones mínimas que exige el código: **Safari/iOS 17.5, Firefox 124 y Chrome/Edge 123** (`light-dark()`,
+  `AbortSignal.any`).
+- El almacenamiento persistente se pide solo cuando ya hay libros: Firefox lo pregunta con un aviso.
+- Un fallo del recorrido básico en Firefox o WebKit impide publicar (usuario, 26-12-2026). En local, el que no arranque se
+  salta con un aviso.
+
+## Fase 5: decidido al construir (27-12-2026)
+
+En la rama `fase-5`, sin unir. Lo marcado «usuario» se decidió al aprobar el plan (requisitos.md, ronda 22); el resto se
+puede revisar.
+
+- **Publicar:** dos trabajos. `pruebas` (tipos, lógica, CPU, build, e2e y `cf deploy --dry-run`) no tiene secretos;
+  `publicar` solo en un push a `main` y sube **la misma build probada**, sin volver a construirla. El token solo existe en
+  su último paso; acciones fijadas por SHA; secretos en el entorno `produccion`.
+- **CPU del Worker:** 6 ms en local; en GitHub el límite se escala con una carga de referencia medida en la misma máquina,
+  y nunca baja de 6.
+- **Velocidad:** la obra y sus ediciones se piden a la vez; volver a una búsqueda reciente no la repite (20 búsquedas, 10
+  minutos, en memoria); el primer resultado se adelanta tras 0,8 s (usuario), aunque gasta peticiones si no se abre; de las
+  ediciones se guardan solo los campos que se usan; los «Leídos» van por tandas. La imagen se dibuja como antes: reducir
+  al descodificar la hacía más lenta ([analisis.md](analisis.md) §13).
+- **Listas virtualizadas: sin decidir.** Recomendación: no hacerlas.
+- **Registros borrados:** no se purgan (podrían resucitar libros en otro dispositivo).
+- **«Cambiar edición»** vacía lo que la nueva edición no tiene.
+- **Sin espacio en la cuenta:** se sigue bajando y lo local queda pendiente.
+- **Ediciones mezcladas:** los datos de la edición llevan el mismo reloj y al fundir gana un lado entero
+  ([sincronizacion.md](sincronizacion.md) §3). No se cambia la fusión ni el Worker.
+- **`npm audit`:** `overrides` de `glob` solo para `workbox-build`; 0 avisos.
+- **Google Books:** de momento solo se mide; no se integra en la app.
+
 ## Fase 4: géneros, estadísticas, escáner, país y traducción (25-12-2026)
 
 Decidido con el usuario sobre el boceto H (`bocetos/h-fase-4.html`), salvo lo marcado como decidido al construir

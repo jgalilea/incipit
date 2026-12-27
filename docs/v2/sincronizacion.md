@@ -48,6 +48,28 @@ Decidido con el usuario el 23-12-2026 (antes era «de cada registro»).
   `editionPinned`, `editionId`, `coverId` y título, páginas, editorial, año e ISBN con sus marcas (al elegir la obra,
   también los autores). Un reloj en un campo vacío se guarda y viaja como cualquiera. «Deshacer» devuelve la saga, y cada
   dato con su marca, enteros, o no los toca si alguien los ha escrito después.
+- **Los datos de la edición, juntos** (fase 5, 27-12-2026; `src/sync/clocks.ts`): `editionId`, `workId`, `coverId`, título,
+  autores, páginas, editorial, año, ISBN, idioma, año original y `enrichedAt`. Cuando algo automático cambia alguno, los
+  que nadie ha decidido reciben **el mismo reloj**: la parte entera del mayor de ellos **más uno, o más 16 si cambia la
+  edición o la obra**, más una fracción (0–1, en pasos de 1/4096) sacada de los valores. Al fundir gana un lado entero,
+  también a igual número de escrituras (antes, «campo a campo»: lo de arriba sobre mezclar la edición ya no pasa). Los
+  vacíos también entran.
+  - **Por qué 16:** la edición nueva que pide el usuario (cambiar de idioma o de país) la escribe lo automático, con reloj
+    débil. Tiene que ganar a la anterior aunque otro dispositivo, sin saberlo, la haya completado (hasta 15 veces). Entre
+    dos ediciones con los mismos cambios, gana la completada.
+  - **Qué cuenta como «sin decidir»:** un contador (< 10¹²) o un reloj dentro del primer segundo desde el alta
+    (`clocks.addedAt`). Lo que ya venía al dar de alta un libro (título o páginas de Goodreads) tiene la hora del alta, no
+    un contador, y lo automático le suma de uno en uno. Los campos escritos a mano (con su marca) y lo decidido después no
+    entran, y ganan como siempre. En ese segundo caben unos 60 cambios de edición de un mismo libro.
+  - No se junta: sin edición (ni antes ni ahora), con la edición fijada, en las escrituras con lista de campos (fundir
+    gemelos), ni por cambios que no son de estos datos (un intento de emparejar, géneros o saga sin `enrichedAt`).
+  - Los relojes del usuario siguen siendo enteros, y `updatedAt` también (nunca menor que un reloj). El servidor no cambia.
+  - **Límites:** un dispositivo con la versión anterior sigue sumando uno campo a campo y puede mezclar (también si es él
+    quien cambia de edición mientras uno nuevo la completa); lo escrito antes conserva sus relojes; dos contenidos
+    distintos comparten fracción 1 de cada 4.096 veces (entonces, campo a campo). En un libro añadido desde Buscar, la
+    edición que se escribe en el primer segundo **sí se junta**; la que llega después lleva relojes de usuario y no.
+  - Si queda un emparejado «con error» junto a una obra y una edición, al revisar lo recibido pasa a «emparejado», salvo
+    que lo hubiera pedido el usuario (el reloj de `match` no es débil): ese error se queda a la vista.
 - **Fusionar dos versiones** (`src/sync/merge.ts`, la misma función en el navegador y en el Worker): para cada campo gana el
   de reloj mayor; si empatan, gana el de mayor JSON (determinista y simétrico). `updatedAt` = el mayor de los relojes.
 - Campos que no se funden: `id`, `clocks`, `updatedAt` (se calcula) y `dirty` (es local y no viaja).
@@ -98,6 +120,18 @@ En el navegador (`src/sync/engine.ts`):
   repite mientras haya `more` o queden pendientes.
 - Un registro deja de estar pendiente solo si no ha cambiado mientras viajaba (mismo `updatedAt`).
 - Los registros que llegan se limpian con `src/backup/sanitize.ts`, como una copia importada.
+- **Los libros se revisan al acabar la bajada** (fase 5): los libros llegan antes que sus lecturas, y revisados con media
+  biblioteca, los «Leyendo» pasaban a «Pendiente». Los que faltan por revisar se apuntan en `meta` (`normalizePending`)
+  en la misma transacción que se guardan, así que cerrar la app a media bajada no los pierde.
+  - **Límite conocido:** «la bajada ha acabado» no quiere decir que el servidor lo tenga todo. Si un dispositivo sube un
+    lote grande (la primera vez, o una importación entre dos ya vinculados) y otro sincroniza a medias, recibe libros cuyas
+    lecturas aún no han subido: los «Leyendo» pasan a «Pendiente», eso se sube, y se arregla cuando el primero termina
+    (reproducido en la revisión con 200 libros: 119 afectados, todos restaurados al final; ya pasaba antes de la fase 5).
+    Un arreglo de raíz sería subir cada libro junto con sus lecturas (`collectDirty`): **no está hecho**, lo decide el
+    usuario.
+- **Sin espacio** (`quota` o `serverFull`, fase 5): se deja de subir y se sigue bajando con el mismo cursor; lo local queda
+  pendiente y el error, a la vista (no cuenta como sincronizado). Los avisos automáticos solo bajan; abrir la app o
+  «Sincronizar ahora» vuelven a probar a subir. Si ni bajando responde, no se reintenta solo.
 - **Cuándo:** al abrir la app, 2 s después de cada cambio, al volver a la pestaña o a la ventana (el foco), al recuperar
   la conexión, cada minuto mientras se usa (ventana con foco) y cada 5 minutos si solo está a la vista. Sin cuenta, nunca.
   Con errores, reintentos espaciados.
@@ -386,6 +420,25 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
     señal no se sabe (sale el botón). Algunas frases españolas muy cortas quedan así («Poemas de amor»).
   - **CPU:** con las seis marcas en todos los libros de un lote, el peor caso de fusión pasa de 5,0–5,3 a 5,6–5,9 ms
     (límite de la prueba: 6; el del plan gratuito: 10). La prueba fija no las lleva.
+
+- **Fase 5: «Pendiente, sin arreglar» de la primera revisión** (arriba): con la cuota llena ya se sigue bajando (§4). Vale
+  también para `serverFull`, porque bajar solo lee (la sesión escribe `last_seen` una vez al día; si eso fallara, se para
+  como antes). El texto de la cuota lo dice. Lo demás de ese punto (el simulador de D1 y `cpu.test.ts`) sigue igual.
+  Los relojes con fracción no están en los datos de `cpu.test.ts`; medidos a mano (27-12-2026), el peor caso de fusión
+  quedó en 4,8–5,8 ms, con el límite en 6.
+- **Revisión independiente de la fase 5 (27-12-2026), lo de la sincronización.** Comprobado contra el código y arreglado,
+  cada uno con su prueba (`src/sync/rematch.test.ts` y `editionClocks.test.ts`, comprobadas quitando el arreglo en una
+  copia):
+  - **Alto (lo metió juntar la edición):** completar un libro sumaba uno a todo el grupo, así que un dispositivo que solo
+    completaba la edición anterior empataba o ganaba al que había pedido otra (idioma original: quedaba «original» con la
+    edición en español y «emparejado», sin reintento) → cambiar de edición o de obra suma 16 (§3).
+  - **Medio:** un cambio de idioma que fallaba pasaba a «emparejado» al sincronizar, como la mezcla que se quería
+    reparar → solo se repara si nadie lo pidió.
+  - **Bajo (documentación):** lo de los libros añadidos desde Buscar estaba dicho al revés (§3), y la fase 5.2 sin marcar
+    en `plan.md`.
+- **Segunda revisión independiente de la fase 5 (27-12-2026):** ningún fallo crítico, alto ni medio; tres bajos,
+  arreglados: la prueba del recorte de ediciones solo exigía un 25 % (el criterio es un 50 %), el límite de «Leyendo» →
+  «Pendiente» estaba descrito de menos (§4) y las cifras de pruebas de `README.md` estaban atrasadas.
 
 ## 9. Pruebas
 

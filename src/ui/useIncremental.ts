@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 /**
  * Pinta una lista larga poco a poco: los primeros `step` elementos al momento
@@ -18,14 +18,15 @@ export function useIncremental(total: number, key: string, step = 60) {
       remembered.set(key, next)
       return next
     })
-  const sentinel = useRef<HTMLLIElement>(null)
+  // En estado, no en una referencia: la lista puede salir más tarde (la pestaña «Resumen») sin que cambie
+  // nada más, y hay que empezar a vigilar su centinela.
+  const [el, sentinel] = useState<HTMLLIElement | null>(null)
   const [lastKey, setLastKey] = useState(key)
   if (key !== lastKey) {
     setLastKey(key)
     setShownRaw(remembered.get(key) ?? step)
   }
   useEffect(() => {
-    const el = sentinel.current
     if (!el || shown >= total) return
     // Con margen: la tanda siguiente está pintada antes de llegar al final.
     const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setShown((n) => n + step * 2), {
@@ -34,6 +35,6 @@ export function useIncremental(total: number, key: string, step = 60) {
     io.observe(el)
     return () => io.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, total, step, key])
+  }, [el, shown, total, step, key])
   return { count: Math.min(shown, total), sentinel, more: shown < total }
 }

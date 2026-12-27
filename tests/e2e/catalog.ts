@@ -389,8 +389,38 @@ function themePage(raw: string, offset: number) {
   return { numFound: total, docs: Array.from({ length: Math.max(0, Math.min(40, total - from)) }, (_, i) => doc(from + i)) }
 }
 
+export interface MockOptions {
+  /**
+   * Respuestas del tamaño de las de verdad (para las medidas): temas en la búsqueda si se piden, y en las
+   * ediciones, los campos que Open Library manda y la app no usa (~1 KB cada una) y 150 ediciones más.
+   */
+  bulky?: boolean
+}
+
+const SUBJECTS = Array.from({ length: 40 }, (_, i) => `Fiction, subject heading number ${i}`)
+
+const bulk = (workId: string) => {
+  const extra = (key: string) => ({
+    type: { key: '/type/edition' },
+    authors: [{ key: '/authors/OL1A' }],
+    works: [{ key: `/works/${workId}` }],
+    identifiers: { goodreads: ['1234567'], librarything: ['7654321'] },
+    classifications: {},
+    lc_classifications: ['PQ6676.U37 S66 2001'],
+    dewey_decimal_class: ['863/.64'],
+    source_records: ['marc:marc_loc_updates/v36.i21.records.utf8:1234567:890', `amazon:${key.slice(-8)}`, 'bwb:9781234567897'],
+    table_of_contents: Array.from({ length: 6 }, (_, i) => ({ level: 0, title: `Capítulo ${i + 1} del libro`, pagenum: String(i * 30) })),
+    notes: { type: '/type/text', value: 'Includes bibliographical references and index of the original work.' },
+    latest_revision: 9,
+    revision: 9,
+    created: { type: '/type/datetime', value: '2008-04-01T03:28:50.625462' },
+    last_modified: { type: '/type/datetime', value: '2024-01-12T10:00:00.000000' },
+  })
+  return { extra }
+}
+
 /** Intercepta Open Library y sus portadas. Devuelve el registro de peticiones. */
-export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
+export async function mockOpenLibrary(page: Page, opts: MockOptions = {}): Promise<CatalogLog> {
   const log: CatalogLog = { urls: [] }
   await page.route('https://query.wikidata.org/**', (route) => {
     const q = new URL(route.request().url()).searchParams.get('query') ?? ''
@@ -403,7 +433,7 @@ export async function mockOpenLibrary(page: Page): Promise<CatalogLog> {
     log.urls.push(`servidor wikidata ${(q ?? '').slice(0, 80)}`)
     return q ? json(route, wikidataAnswer(q.replace(/\s+/g, ' '))) : json(route, { error: 'badRequest' }, 400)
   })
-  await mockRest(page, log)
+  await mockRest(page, log, opts)
   return log
 }
 
@@ -515,7 +545,7 @@ function wikidataAnswer(q: string): { results: { bindings: unknown[] } } {
   return { results: { bindings: [] } }
 }
 
-async function mockRest(page: Page, log: CatalogLog): Promise<void> {
+async function mockRest(page: Page, log: CatalogLog, opts: MockOptions): Promise<void> {
   await page.route('https://es.wikipedia.org/api/rest_v1/page/summary/**', (route) => {
     const title = decodeURIComponent(route.request().url().split('/summary/')[1]!).replace(/_/g, ' ')
     const d = Object.values(WIKIDATA).find((x) => x.wiki === title)
@@ -563,8 +593,10 @@ async function mockRest(page: Page, log: CatalogLog): Promise<void> {
       return json(route, {
         numFound: hits.length,
         docs: hits.map((w) => {
+          const subject = opts.bulky && url.searchParams.get('fields')?.split(',').includes('subject') ? { subject: SUBJECTS } : {}
           const es = w.editions.find((e) => /^97884/.test(e.isbn_13?.[0] ?? '') && !/Columna/.test(e.publishers[0]!)) ?? w.editions[0]!
           return {
+            ...subject,
             key: `/works/${w.id}`,
             title: w.title,
             author_name: [w.author.name],
@@ -586,10 +618,21 @@ async function mockRest(page: Page, log: CatalogLog): Promise<void> {
     if (m) {
       const w = WORKS.find((x) => x.id === m![1])
       const offset = Number(url.searchParams.get('offset') ?? 0)
-      return json(route, {
-        size: w?.editions.length ?? 0,
-        entries: offset ? [] : (w?.editions ?? []).map((e) => ({ ...e, works: [{ key: `/works/${w!.id}` }] })),
-      })
+      let entries: object[] = (w?.editions ?? []).map((e) => ({ ...e, works: [{ key: `/works/${w!.id}` }] }))
+      if (opts.bulky && w) {
+        const { extra } = bulk(w.id)
+        const more = Array.from({ length: 150 }, (_, i) => ({
+          key: `/books/OL${900_000 + i}M`,
+          title: `${w.title} (another edition ${i})`,
+          publishers: ['Some Publisher'],
+          publish_date: String(1970 + (i % 50)),
+          isbn_13: [`9780${String(100_000_000 + i)}`],
+          number_of_pages: 300 + i,
+          languages: [{ key: '/languages/eng' }],
+        }))
+        entries = [...entries, ...more].map((e) => ({ ...extra((e as { key: string }).key), ...e }))
+      }
+      return json(route, { size: entries.length, entries: offset ? [] : entries })
     }
     m = p.match(/^\/works\/(OL\d+W)\.json$/)
     if (m) {

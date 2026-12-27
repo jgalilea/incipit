@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CatalogError } from '../../catalog/openLibrary'
-import { addFromSearch, explore, hitsByIds, romanizeHits, search, type SearchHit } from '../../catalog/search'
+import { addFromSearch, explore, hitsByIds, preloadWork, romanizeHits, search, type SearchHit } from '../../catalog/search'
 import { deleteBook } from '../../db/repo'
 import { seriesByTitle, seriesForWorks, seriesMembers, type WikidataSeries } from '../../catalog/wikidata'
 import { normalize, splitTitle } from '../../catalog/text'
@@ -29,7 +29,7 @@ const HIT_SORTS: SortOption<HitSort>[] = [
   { value: 'title', label: searchText.sorts.title, dir: 'asc', says: t.sortSays.alpha },
 ]
 
-/** Pausa antes de pedir las sagas a Wikidata (si se sigue escribiendo, no se piden). */
+/** Pausa antes de pedir las sagas a Wikidata y de adelantar el primer resultado (si se sigue escribiendo, no se piden). */
 const SERIES_DELAY = 800
 
 type State =
@@ -65,6 +65,11 @@ export function Search({ initial, initialTheme }: { initial?: string; initialThe
   const offset = useRef((theme && themeResults.get(theme)?.offset) || 0)
   const exhausted = useRef((theme && themeResults.get(theme)?.done) || false)
   const [open, setOpen] = useState<string | null>(null)
+  // El resultado abierto, al día también dentro de los temporizadores.
+  const openRef = useRef(open)
+  openRef.current = open
+  // Lo que se está adelantando: el primer resultado de la última búsqueda.
+  const preload = useRef<{ workId: string; ctrl: AbortController }>(undefined)
   // Edición que se guardaría de cada resultado ya abierto: la cabecera muestra su título y portada.
   const [chosen, setChosen] = useState<Record<string, { title: string; coverId?: number }>>({})
   // Lo añadido desde aquí (obra → libro y estado): su detalle sigue abierto con la confirmación.
@@ -179,6 +184,30 @@ export function Search({ initial, initialTheme }: { initial?: string; initialThe
       })
   }
 
+  /**
+   * Pide de antemano la obra y las ediciones del primer resultado, tras la misma pausa que las sagas. Se
+   * cancela con otra búsqueda, al salir o al abrir otro resultado (lo que pide el usuario va antes).
+   */
+  const preloadFirst = (hits: SearchHit[], search: AbortController) => {
+    const first = hits[0]
+    if (!first) return
+    const ctrl = new AbortController()
+    search.signal.addEventListener('abort', () => ctrl.abort())
+    preload.current = { workId: first.workId, ctrl }
+    const timer = setTimeout(() => {
+      // Con un resultado ya abierto, no se le quita sitio.
+      if (!hits.some((h) => h.workId === openRef.current)) void preloadWork(first.workId, ctrl.signal).catch(() => undefined)
+    }, SERIES_DELAY)
+    ctrl.signal.addEventListener('abort', () => clearTimeout(timer))
+  }
+
+  /** Abrir o cerrar un resultado. */
+  const toggleHit = (workId: string) => {
+    const next = open === workId ? null : workId
+    if (next && preload.current && preload.current.workId !== next) preload.current.ctrl.abort()
+    setOpen(next)
+  }
+
   const run = async (term: string) => {
     abort.current?.abort()
     if (!term.trim()) return setState({ kind: 'idle' })
@@ -190,6 +219,7 @@ export function Search({ initial, initialTheme }: { initial?: string; initialThe
       if (ctrl.signal.aborted) return
       setState({ kind: 'done', hits, total })
       loadSeries(hits, ctrl, term)
+      preloadFirst(hits, ctrl)
     } catch (e) {
       if (e instanceof CatalogError && e.kind === 'aborted') return
       setState({ kind: 'error', offline: e instanceof CatalogError && e.kind === 'offline' })
@@ -516,7 +546,7 @@ export function Search({ initial, initialTheme }: { initial?: string; initialThe
                   onClick={(e) =>
                     mine
                       ? navigate({ name: 'book', id: mine.id }, { cover: e.currentTarget.querySelector<HTMLElement>('.cover') })
-                      : setOpen(expanded ? null : h.workId)
+                      : toggleHit(h.workId)
                   }
                 >
                   <Cover book={shown} size="M" className="hit-cover" />

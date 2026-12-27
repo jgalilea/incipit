@@ -9,6 +9,14 @@ export interface CoverSource {
   coverId?: number
 }
 
+/**
+ * El nombre de un enlace que es solo la portada: título, autor y, si se pinta encima, la nota. Sin
+ * imagen (o mientras carga) eso es lo que se lee en la portada tipográfica, y el nombre tiene que
+ * contenerlo (WCAG 2.5.3).
+ */
+export const coverLabel = (book: CoverSource, rating?: string): string =>
+  [book.title, book.authors[0], rating].filter(Boolean).join(', ')
+
 /** Si la imagen llega antes de esto, sale de la caché: se muestra sin fundido. */
 const INSTANT_MS = 120
 
@@ -94,7 +102,8 @@ export function Cover({
     >
       {!loaded && (under === null || !hasImage) && (
         <div className="cover-empty" aria-hidden="true">
-          <span className="cover-empty-title">{book.title}</span>
+          {/* El espacio separa título y autor al leer el texto (no se ve: el contenedor es flex). */}
+          <span className="cover-empty-title">{book.title}</span>{' '}
           <span className="cover-empty-author">{book.authors[0] ?? ''}</span>
         </div>
       )}

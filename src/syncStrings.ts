@@ -55,7 +55,7 @@ export const syncText = {
   lastTime: (ago: string) => `Última vez: ${ago}`,
   offline: (pending: number) => (pending ? `Sin conexión · ${plural(pending, 'cambio por subir', 'cambios por subir')}` : 'Sin conexión'),
   failed: 'No se ha podido sincronizar; se reintentará sola',
-  quota: 'Tu biblioteca ha llegado al límite por cuenta (20 MB o 20.000 registros) y la sincronización se ha parado; tus libros siguen en este dispositivo',
+  quota: 'Tu biblioteca ha llegado al límite por cuenta (20 MB o 20.000 registros): lo nuevo de este dispositivo no se sube y sigue aquí; lo de los demás sí llega',
   dailyLimit: (time: string) =>
     `El servidor gratuito ha llegado a su límite de hoy: tus cambios esperan en este dispositivo y se subirán solos a partir de las ${time}`,
   serverFull: 'El servidor de Incipit está lleno y no admite más datos por ahora: lo tuyo sigue en este dispositivo',

@@ -5,6 +5,8 @@
  *   fundiéndolo campo a campo con lo local y guarda el cursor del servidor.
  *   Repite mientras quede algo por bajar o por subir.
  * - Un registro deja de estar pendiente solo si no cambió mientras viajaba.
+ * - Los libros recibidos se revisan (normalize.ts) al acabar la bajada, nunca con una página a medias.
+ * - Sin espacio (en la cuenta o en el servidor) deja de subir, pero sigue bajando.
  * - Lo que llega se limpia como una copia importada (src/backup/sanitize.ts).
  * - Va en segundo plano: la interfaz nunca lo espera. Sin vincular, no hace
  *   ninguna petición.
@@ -133,11 +135,40 @@ async function countDirty(): Promise<number> {
   return counts.reduce((a, b) => a + b, 0)
 }
 
-/** Aplica la respuesta: quita la marca a lo subido que no cambió y funde lo que llega. Devuelve los libros afectados. */
-async function applyResponse(sent: WireRecord[], changes: WireRecord[], stale: () => boolean): Promise<Set<string> | null> {
+/**
+ * Libros recibidos que faltan por revisar. En `meta`: el cursor se guarda página a página, así que si la
+ * app se cierra a media bajada ya no vuelven a llegar.
+ */
+const NORMALIZE_KEY = 'normalizePending'
+/** De cuántos en cuántos se revisan (cada tanda, dentro del plazo de `local`). */
+const NORMALIZE_BATCH = 200
+
+const pendingIds = async (): Promise<string[]> => ((await db.meta.get(NORMALIZE_KEY))?.value as string[] | undefined) ?? []
+
+/**
+ * Revisa los libros apuntados. Solo con la bajada completa: los libros llegan antes que sus lecturas, y con
+ * media biblioteca un «Leyendo» aún sin lectura pasaría a «Pendiente» (encontrado al medir, fase 5).
+ */
+async function normalizePending(stale: () => boolean): Promise<void> {
+  for (;;) {
+    if (stale()) return
+    const ids = await local(pendingIds(), 'revisar los libros')
+    if (!ids.length) return
+    const batch = ids.slice(0, NORMALIZE_BATCH)
+    await local(normalizeBooks(batch), 'revisar los libros')
+    const done = new Set(batch)
+    await local(
+      db.transaction('rw', db.meta, async () => db.meta.put({ key: NORMALIZE_KEY, value: (await pendingIds()).filter((id) => !done.has(id)) })),
+      'revisar los libros',
+    )
+  }
+}
+
+/** Aplica la respuesta: quita la marca a lo subido que no cambió, funde lo que llega y apunta los libros por revisar. */
+async function applyResponse(sent: WireRecord[], changes: WireRecord[], stale: () => boolean): Promise<boolean> {
   const affected = new Set<string>()
   let skipped = false
-  await db.transaction('rw', db.books, db.readings, db.settings, async () => {
+  await db.transaction('rw', db.books, db.readings, db.settings, db.meta, async () => {
     // Dentro de la transacción: si entretanto se desvinculó (y quizá se borraron los libros), no se escribe nada.
     if (stale()) {
       skipped = true
@@ -160,8 +191,9 @@ async function applyResponse(sent: WireRecord[], changes: WireRecord[], stale: (
       if (c.kind === 'book') affected.add(clean.id)
       else if (c.kind === 'reading') affected.add((clean as unknown as Reading).bookId)
     }
+    if (affected.size) await db.meta.put({ key: NORMALIZE_KEY, value: [...new Set([...(await pendingIds()), ...affected])] })
   })
-  return skipped ? null : affected
+  return !skipped
 }
 
 /** Marca de que ya se puso el cursor a cero al estrenar los géneros. */
@@ -230,6 +262,7 @@ export function syncNow(opts: { force?: boolean; allowHidden?: boolean } = {}): 
   if (opts.force) {
     epoch++
     queued = null
+    full = null
     return start(true)
   }
   // Una de otra generación (la de antes de desvincular o vincular) no se espera: se descarta sola.
@@ -254,11 +287,18 @@ let pendingChange = false
 let lastStart = 0
 
 /**
+ * Sin espacio en la cuenta (`quota`) o en el servidor (`serverFull`): no se sube más, pero se sigue
+ * bajando (leer no ocupa). Lo de aquí queda pendiente y el error, a la vista. Se vuelve a probar a subir
+ * al abrir la app o con «Sincronizar ahora».
+ */
+let full: 'quota' | 'serverFull' | null = null
+
+/**
  * Tras chocar con un límite del servidor, hasta cuándo no se reintenta solo: el
- * límite diario (hasta las 00:00 UTC), sin espacio (hasta abrir otra vez la app)
- * o demasiadas peticiones (un minuto). Lo respetan todos los avisos automáticos
- * (volver a la app, el intervalo, un cambio local); «Sincronizar ahora» y abrir
- * la app, no.
+ * límite diario (hasta las 00:00 UTC), demasiadas peticiones (un minuto) o sin
+ * espacio incluso para bajar (hasta abrir otra vez la app). Lo respetan todos los
+ * avisos automáticos (volver a la app, el intervalo, un cambio local);
+ * «Sincronizar ahora» y abrir la app, no.
  */
 let holdUntil = 0
 const held = () => Date.now() < holdUntil
@@ -312,7 +352,8 @@ async function run(force: boolean): Promise<void> {
     const progress = (): SyncProgress => ({ sent: Math.min(sentCount, total), total, received })
     if (stale()) return
     syncLog(`sincronización: empieza (${total} cambios por subir${force ? ', a mano' : ''})`)
-    setSyncStatus({ phase: 'syncing', lastSync: state.lastSync, progress: progress() })
+    // Sin espacio, solo se baja: el aviso sigue a la vista, no «Sincronizando…».
+    if (!full) setSyncStatus({ phase: 'syncing', lastSync: state.lastSync, progress: progress() })
     let maxRecords: number = LIMITS.pushBatch
     let maxBytes = PUSH_BYTES
     const skip = new Set<string>()
@@ -320,11 +361,18 @@ async function run(force: boolean): Promise<void> {
     // Vueltas seguidas en las que todo lo subido sigue pendiente después (no avanza).
     let stuck = 0
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const sent = await local(collectDirty(maxRecords, maxBytes, skip), 'preparar la subida')
+      const sent = full ? [] : await local(collectDirty(maxRecords, maxBytes, skip), 'preparar la subida')
       let res
       try {
         res = await api.sync({ cursor: state.cursor, changes: sent })
       } catch (e) {
+        // Sin espacio para lo que se sube: se repite sin subir nada, con el mismo cursor. Si tampoco así, error.
+        if (e instanceof SyncApiError && (e.code === 'quota' || e.code === 'serverFull') && sent.length) {
+          if (stale()) return
+          full = e.code
+          syncLog(`sincronización: error ${e.code}; se sigue solo bajando`)
+          continue
+        }
         // Un fallo del servidor con un lote grande puede ser que se pasó de CPU (error 1102 de
         // Cloudflare): se parte y se repite enseguida, en vez de reintentar siempre el mismo lote.
         if (e instanceof SyncApiError && e.code === 'server' && sent.length > MIN_BATCH) {
@@ -348,20 +396,19 @@ async function run(force: boolean): Promise<void> {
         throw e
       }
       if (stale()) return
-      const affected = await local(applyResponse(sent, res.changes, stale), 'guardar lo recibido')
-      if (!affected) return
+      if (!(await local(applyResponse(sent, res.changes, stale), 'guardar lo recibido'))) return
       // El cursor, también con la comprobación dentro de la transacción: una sincronización de antes de
       // desvincular y volver a vincular no puede dejar su cursor en el estado nuevo.
       const saved = await local(saveSyncState({ cursor: res.cursor }, () => !stale()), 'guardar el cursor')
       if (!saved) return
       state = saved
-      if (affected.size && !stale()) await local(normalizeBooks(affected), 'revisar los libros')
+      if (!res.more) await normalizePending(stale)
       sentCount += sent.length
       received += res.changes.length
       if (stale()) return
-      setSyncStatus({ phase: 'syncing', lastSync: state.lastSync, progress: progress() })
+      if (!full) setSyncStatus({ phase: 'syncing', lastSync: state.lastSync, progress: progress() })
       const left = await local(countDirty(), 'contar los cambios')
-      if (!res.more && left - skip.size <= 0) {
+      if (!res.more && (full || left - skip.size <= 0)) {
         finished = true
         break
       }
@@ -383,6 +430,14 @@ async function run(force: boolean): Promise<void> {
     failures = 0
     holdUntil = 0
     retryAt = 0
+    // Con cambios que no caben, no está sincronizado. Si ya no queda ninguno pendiente, sí.
+    if (full && (await local(countDirty(), 'contar los cambios')) > 0) {
+      syncLog(`sincronización: bajada hecha (${received} recibidos); lo de aquí no cabe`)
+      if (received) notifyReceived()
+      setSyncStatus({ phase: 'error', error: full, lastSync: state.lastSync })
+      return
+    }
+    full = null
     state = await local(saveSyncState({ lastSync: Date.now() }), 'guardar la hora')
     syncLog(`sincronización: hecha (${sentCount} subidos, ${received} recibidos)`)
     if (received) notifyReceived()
@@ -405,7 +460,7 @@ async function handleError(e: unknown, lastSync?: number): Promise<void> {
   }
   const offline = code === 'network' || (typeof navigator !== 'undefined' && navigator.onLine === false)
   setSyncStatus({ phase: offline ? 'offline' : 'error', error: code, lastSync })
-  // Sin espacio (en la cuenta o en el servidor): reintentar no sirve; se vuelve a probar al abrir la app o a mano.
+  // Sin espacio incluso sin subir nada: reintentar no sirve; se vuelve a probar al abrir la app o a mano.
   if (code === 'quota' || code === 'serverFull') {
     holdUntil = Infinity
     return
@@ -444,6 +499,7 @@ export async function startLinked(patch: { key?: string; keyId?: string } = {}):
   epoch++
   clearTimeout(timer)
   syncLog('vincular: empieza')
+  full = null
   holdUntil = 0
   retryAt = 0
   await local(resetSyncState({ linked: true, cursor: 0, linkedAt: Date.now(), ...patch }), 'guardar la vinculación')
@@ -457,6 +513,7 @@ export async function stopLinked(erase = false): Promise<void> {
   epoch++
   clearTimeout(timer)
   syncLog(`desvincular: guardar en local${erase ? ' y borrar los libros' : ''}`)
+  full = null
   holdUntil = 0
   retryAt = 0
   await local(resetSyncState(), 'guardar la desvinculación')

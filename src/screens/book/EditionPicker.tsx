@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react'
-import { editionFields, applyMatch } from '../../catalog/apply'
+import { applyMatch, chooseEdition } from '../../catalog/apply'
 import { rankEditions, toEdition, type Candidate } from '../../catalog/edition'
 import { editionLanguage } from '../../catalog/language'
 import { getEditions } from '../../catalog/openLibrary'
 import { resolveWork } from '../../catalog/search'
-import { db } from '../../db/db'
 import { useSettings } from '../../db/hooks'
-import { EDITION_FIELDS } from '../../lib/groups'
-import { noMarks } from '../../lib/manual'
 import { updateBook } from '../../db/repo'
 import type { Book } from '../../lib/model'
 import { t } from '../../strings'
@@ -113,9 +110,7 @@ export function EditionList({
  */
 export function EditionPicker({ book, onClose }: { book: Book; onClose: () => void }) {
   const choose = async (c: Candidate) => {
-    await db.editions.put(toEdition(c.edition, book.workId!))
-    // Elegir la edición es pedir sus datos: también sobre lo escrito a mano.
-    await updateBook(book.id, { ...editionFields(c, book.workId!), editionPinned: true, ...noMarks(EDITION_FIELDS) })
+    await chooseEdition(book, c)
     onClose()
   }
 

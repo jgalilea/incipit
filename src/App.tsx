@@ -160,6 +160,13 @@ function Shell() {
     return () => (idle ? cancelIdleCallback(id as number) : clearTimeout(id))
   }, [books])
 
+  // Que el navegador no borre los datos para liberar espacio. Solo cuando ya hay libros: Firefox lo
+  // pregunta con un aviso, y en la primera visita no hay nada que proteger.
+  const hasBooks = !!books?.length
+  useEffect(() => {
+    if (hasBooks) void navigator.storage?.persist?.().catch(() => undefined)
+  }, [hasBooks])
+
   // La apariencia guardada en IndexedDB manda (puede venir de una copia importada).
   useEffect(() => applyAppearance(settings.theme, settings.accent), [settings.theme, settings.accent])
 
@@ -181,8 +188,6 @@ function Shell() {
       void resumeCountry()
     }
     window.addEventListener('online', onOnline)
-    // Que el navegador no borre los datos para liberar espacio.
-    void navigator.storage?.persist?.()
     const onUpdate = () => setUpdate(true)
     window.addEventListener(UPDATE_EVENT, onUpdate)
     return () => {

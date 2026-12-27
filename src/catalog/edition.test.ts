@@ -152,12 +152,72 @@ describe('edición principal', () => {
     expect(mala.covers).toEqual([1])
   })
 
-  it('si la primera tiene portada válida, solo se comprueba esa', async () => {
+  it('si la primera tiene portada válida, como mucho se comprueba además la segunda (van por parejas)', async () => {
     const checkCover = vi.fn(async () => true)
     const best = ed()
-    const main = await pickMainEdition([ed({ number_of_pages: undefined }), best], 'spa', checkCover)
+    const main = await pickMainEdition([ed({ number_of_pages: undefined }), ed({ number_of_pages: undefined }), best], 'spa', checkCover)
     expect(main!.edition).toBe(best)
-    expect(checkCover).toHaveBeenCalledTimes(1)
+    expect(checkCover).toHaveBeenCalledTimes(2)
+  })
+
+  it('las candidatas se comprueban de dos en dos: la segunda sale sin esperar a la primera', async () => {
+    const asked: number[] = []
+    const answer: (() => void)[] = []
+    const checkCover = (id: number) => new Promise<boolean>((resolve) => (asked.push(id), answer.push(() => resolve(false))))
+    const main = pickMainEdition([ed({ covers: [1] }), ed({ covers: [2] }), ed({ covers: [3] })], 'spa', checkCover)
+    await Promise.resolve()
+    expect(asked).toEqual([1, 2])
+    answer.forEach((a) => a())
+    await vi.waitFor(() => expect(asked).toEqual([1, 2, 3]))
+    answer[2]!()
+    expect((await main)!.flags).toContain('portada no válida')
+  })
+
+  it('gana la misma edición que comprobando de una en una, con cualquier mezcla de portadas malas', async () => {
+    // El algoritmo de antes, tal cual (en serie).
+    const sequential = async (editions: OLEdition[], check: (id: number) => Promise<boolean>) => {
+      const ranked = rankEditions(editions, 'spa')
+      for (let i = 0; i < Math.min(ranked.length, 6); i++) {
+        const c = ranked[i]!
+        const id = c.edition.covers?.[0]
+        if (id && id > 0 && !(await check(id))) {
+          c.score -= 3
+          c.flags.push('portada no válida')
+          c.edition = { ...c.edition, covers: [] }
+        }
+        const best = [...ranked].sort((a, b) => b.score - a.score)[0]!
+        if (best === c && (c.edition.covers?.[0] ?? 0) > 0) break
+      }
+      return ranked.sort((a, b) => b.score - a.score)[0]
+    }
+    // Azar con semilla, para que un fallo se pueda repetir.
+    let seed = 7
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n
+    let severalInvalid = 0
+    for (let round = 0; round < 3000; round++) {
+      const editions = Array.from({ length: random(10) }, () =>
+        ed({
+          covers: [[], [-1], [1 + random(12)], [1 + random(12)], [1 + random(12)]][random(5)],
+          number_of_pages: random(2) ? 300 : undefined,
+          publish_date: String(1990 + random(30)),
+          isbn_13: [random(2) ? '9788466658898' : '9780765311788'],
+          physical_format: random(4) ? 'Tapa blanda' : 'ebook',
+          languages: lang('spa'),
+        }),
+      )
+      const bad = new Set(Array.from({ length: 12 }, (_, i) => i + 1).filter(() => random(3) < 2))
+      const before: number[] = []
+      const after: number[] = []
+      const old = await sequential(editions, async (id) => (before.push(id), !bad.has(id)))
+      const now = await pickMainEdition(editions, 'spa', async (id) => (after.push(id), !bad.has(id)))
+      expect(now, `vuelta ${round}`).toEqual(old)
+      const needed = new Set(before)
+      // Las mismas, y como mucho una de más.
+      for (const id of needed) expect(after, `vuelta ${round}`).toContain(id)
+      expect(after.length, `vuelta ${round}`).toBeLessThanOrEqual(needed.size + 1)
+      if ([...needed].filter((id) => bad.has(id)).length > 1) severalInvalid++
+    }
+    expect(severalInvalid).toBeGreaterThan(200)
   })
 
   it('las ediciones sin portada no se comprueban', async () => {

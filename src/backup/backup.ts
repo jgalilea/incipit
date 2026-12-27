@@ -8,9 +8,11 @@ import { normalize } from '../catalog/text'
 import { db } from '../db/db'
 import { genreName, genresOf } from '../lib/genres'
 import { newId, stamp } from '../db/repo'
+import { today } from '../lib/dates'
 import { DEFAULT_SETTINGS, SETTINGS_ID, type Book, type IsoDate, type Reading, type Settings, type Status } from '../lib/model'
 import { clampRating } from '../lib/rating'
 import { sortReadings } from '../lib/readings'
+import { recordExport, recordRestore } from './reminder'
 import { date, ISBN, sanitizeBook, sanitizeReading, sanitizeSettings, text } from './sanitize'
 import { RESULT_LABEL, STATUS_LABEL } from '../strings'
 
@@ -118,10 +120,15 @@ export function download(name: string, content: string, type: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-/** Descarga la copia completa en JSON (también desde la pantalla de error). */
+/**
+ * Descarga la copia completa en JSON y apunta cuándo (para el recordatorio). Todas las copias salen de
+ * aquí: Ajustes, el aviso de la Biblioteca y la pantalla de error.
+ */
 export async function downloadBackup(): Promise<void> {
   const b = await buildBackup()
-  download(`incipit-${b.exportedAt.slice(0, 10)}.json`, JSON.stringify(b, null, 1), 'application/json')
+  download(`incipit-${today()}.json`, JSON.stringify(b, null, 1), 'application/json')
+  // La copia ya está descargada: que no se pueda apuntar la fecha no es un fallo de la copia.
+  await recordExport().catch(() => undefined)
 }
 
 /* ---------------------------------------------------------- importar */
@@ -160,6 +167,8 @@ async function importV2(b: Backup, today: IsoDate): Promise<BackupResult> {
   const books = b.books.map((x) => sanitizeBook(x, today))
   const readings = b.readings.map((x) => sanitizeReading(x))
   res.invalid = books.filter((x) => !x).length + readings.filter((x) => !x).length
+  // En un dispositivo sin libros (restaurar), la copia tiene todo lo que habrá: cuenta como la última.
+  const restoring = !(await db.books.where('deleted').equals(0).count())
   await db.transaction('rw', db.books, db.readings, db.settings, async () => {
     for (const book of books) {
       if (!book) continue
@@ -184,6 +193,7 @@ async function importV2(b: Backup, today: IsoDate): Promise<BackupResult> {
       if (!cur || cur.updatedAt < settings.updatedAt) await db.settings.put({ ...cur, ...settings })
     }
   })
+  if (restoring && res.added && !res.invalid && typeof b.exportedAt === 'string') await recordRestore(b.exportedAt)
   return res
 }
 

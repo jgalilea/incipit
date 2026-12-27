@@ -2,7 +2,11 @@
 
 Incipit es un diario de lecturas personal en español: una PWA sin red social, alternativa a Goodreads.
 
-- **`main` es Incipit 2.0.** Cada push a `main` lo despliega Cloudflare (Workers Builds) en https://incipit.jgalilea.workers.dev.
+- **`main` es Incipit 2.0.** Cada push a `main` lo despliega Cloudflare (Workers Builds) en https://incipit.jgalilea.workers.dev,
+  por su cuenta y **sin pasar las pruebas**.
+- **GitHub Actions** (`.github/workflows/publicar.yml`, fase 5) está preparado para probar y publicar, pero **nunca se ha
+  ejecutado en GitHub**. Faltan los secretos, unir, desconectar Workers Builds y comprobarlo: pasos en
+  [`docs/v2/README.md`](docs/v2/README.md). Mientras tanto, pasa las pruebas en local antes de unir a `main`.
 - **La v1 está archivada** en la etiqueta `v1.0.0` y en la rama `v1`: no se toca. GitHub Pages sigue sirviendo su última
   publicación (https://jgalilea.github.io/incipit/) y ya no se actualiza.
 
@@ -36,6 +40,8 @@ Lee **[`docs/v2/README.md`](docs/v2/README.md)**: estado actual, siguiente paso 
 
 - **Node no está en el `PATH` de `sh`:** usa `~/.nvm/versions/node/v24.16.0/bin/node` (y su `npm`).
 - Hay un Chromium de Playwright en `~/.cache/ms-playwright/`, que usan las pruebas de `herramientas/bocetos/` (ver [`herramientas/README.md`](herramientas/README.md)).
+- Si el entorno cambia `XDG_CACHE_HOME` (como el OpenCode de Flatpak), Playwright no encuentra Firefox ni WebKit:
+  ejecuta las pruebas con `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright`.
 - Open Library es lenta y a veces da errores 5xx: haz reintentos y no esperes a que la red quede inactiva en las pruebas.
 - Desde la fase 3 el Worker tiene código (`worker/`, la API en `/api/*`): la build deja la app y el Worker en
   `.cloudflare/output/` (no en `dist/`). En local, la API usa D1 en `.cloudflare/state/` y el secreto de `.dev.vars`

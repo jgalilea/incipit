@@ -4,69 +4,10 @@
  * cada pantalla y falla si alguna se pasa del presupuesto.
  */
 import { expect, test, type Page } from '@playwright/test'
+import { syntheticBackup } from './biblioteca'
 import { mockOpenLibrary } from './catalog'
 
 const N = 1000
-
-function backup() {
-  const books = []
-  const readings = []
-  const sagas = ['El archivo de las tormentas', 'Nacidos de la bruma', 'Canción de hielo y fuego', undefined, undefined]
-  for (let i = 0; i < N; i++) {
-    const status = i % 10 === 0 ? 'reading' : i % 7 === 0 ? 'toRead' : i % 13 === 0 ? 'abandoned' : 'read'
-    books.push({
-      id: `b${i}`,
-      updatedAt: 1,
-      deleted: 0,
-      editionPinned: false,
-      language: 'es',
-      title: `Libro número ${i} de la prueba`,
-      authors: [`Autora ${i % 120}`],
-      pages: 150 + (i % 600),
-      coverId: i % 3 === 0 ? undefined : 10000 + i,
-      status,
-      rating: i % 11,
-      notes: '',
-      progressUnit: null,
-      addedAt: '2015-01-01',
-      source: 'manual',
-      series: sagas[i % 5],
-      seriesIndex: sagas[i % 5] ? String((i % 9) + 1) : undefined,
-      countries: [['España', 'Reino Unido', 'Estados Unidos', 'México'][i % 4]],
-      enrichedAt: 1,
-      originalYear: 1900 + (i % 125),
-      genres: { ids: [['fantasy', 'scifi', 'crime', 'essay', 'youngAdult'][i % 5]], source: 'auto' },
-    })
-    const year = 2015 + (i % 12)
-    const month = String((i % 12) + 1).padStart(2, '0')
-    if (status === 'read' || status === 'abandoned')
-      readings.push({
-        id: `r${i}`,
-        bookId: `b${i}`,
-        start: `${year}-${month}-01`,
-        end: `${year}-${month}-20`,
-        result: status === 'read' ? 'finished' : 'abandoned',
-        progress: [],
-        updatedAt: 1,
-        deleted: 0,
-      })
-    if (status === 'reading')
-      readings.push({ id: `r${i}`, bookId: `b${i}`, start: '2026-12-01', result: 'ongoing', progress: [], updatedAt: 1, deleted: 0 })
-    // Algunas relecturas.
-    if (i % 5 === 0 && status === 'read')
-      readings.push({
-        id: `rr${i}`,
-        bookId: `b${i}`,
-        start: '2012-03-01',
-        end: '2012-03-15',
-        result: 'finished',
-        progress: [],
-        updatedAt: 1,
-        deleted: 0,
-      })
-  }
-  return { format: 'incipit-backup', version: 2, exportedAt: '2026-12-21T10:00:00Z', books, readings }
-}
 
 async function timed(label: string, budget: number, act: () => Promise<unknown>) {
   const t0 = Date.now()
@@ -88,7 +29,7 @@ test('biblioteca de 1.000 libros: cada pantalla se pinta a tiempo', async ({ pag
   await page.goto('/ajustes')
   await page
     .getByLabel(/Importar copia/)
-    .setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup())) })
+    .setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(syntheticBackup(N))) })
   await expect(page.getByRole('status')).toContainText('Copia importada', { timeout: 30_000 })
   await throttle(page)
 
@@ -152,7 +93,7 @@ test('lista larga: se pinta por tandas al bajar y «atrás» vuelve al mismo lib
   await page.goto('/ajustes')
   await page
     .getByLabel(/Importar copia/)
-    .setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup())) })
+    .setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(syntheticBackup(N))) })
   await expect(page.getByRole('status')).toContainText('Copia importada', { timeout: 30_000 })
   await page.goto('/estante/leidos')
   await page.getByRole('group', { name: 'Ordenar' }).getByRole('button', { name: 'Título' }).click()
@@ -161,9 +102,19 @@ test('lista larga: se pinta por tandas al bajar y «atrás» vuelve al mismo lib
   // Al bajar llegan más, hasta el final.
   for (let i = 0; i < 20 && (await items.count()) < 650; i++) await page.mouse.wheel(0, 20_000)
   await expect.poll(() => items.count()).toBeGreaterThan(600)
+  // Las filas lejos de la pantalla no se maquetan, pero ocupan lo mismo (la barra de desplazamiento no salta).
+  const rows = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('.book-item')]
+    const drawn = (e: Element) => e.firstElementChild!.checkVisibility({ contentVisibilityAuto: true })
+    const onScreen = all.find((e) => e.getBoundingClientRect().top > 0)!
+    return { onScreen: drawn(onScreen), first: drawn(all[0]!), heights: [...new Set(all.map((e) => e.getBoundingClientRect().height))] }
+  })
+  expect(rows).toEqual({ first: false, onScreen: true, heights: [86] })
   // Abrir uno de muy abajo y volver: está otra vez en pantalla.
   const target = items.nth(500)
-  const title = await target.locator('b').innerText()
+  // `textContent`, no `innerText`: de una fila que aún no se ha maquetado, `innerText` da una cadena vacía.
+  const title = (await target.locator('b').textContent())!
+  expect(title).toMatch(/^Libro número \d+/)
   await target.scrollIntoViewIfNeeded()
   await target.click()
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()

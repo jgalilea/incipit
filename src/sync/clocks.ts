@@ -15,12 +15,16 @@
  * marca `AUTOMATIC` y recibe un **reloj débil**: el anterior del campo más uno, no la hora. Así lo que
  * el usuario haga en cualquier dispositivo gana siempre, se hiciera cuando se hiciera.
  *
+ * Los datos de la edición van además juntos (`shareClock`): si no, al fundir dos dispositivos que
+ * completaron el mismo libro quedaban las páginas de una edición con el título de otra.
+ *
  * Lo que el usuario decide lleva además `BY_USER` con los campos que van juntos (src/lib/groups.ts):
  * todos reciben la hora, aunque su valor no cambie o estén vacíos.
  */
 import type { DBCore, DBCoreMutateRequest, DBCoreTable, Middleware } from 'dexie'
 import { stamp } from '../db/stamp'
-import { clocksOf, touchClocks, type SyncRecord } from './merge'
+import { markOf, type ManualField } from '../lib/manual'
+import { clocksOf, stableJson, touchClocks, type Clocks, type SyncRecord } from './merge'
 
 /** Tablas locales que se sincronizan. */
 export const SYNCED_TABLES = new Set(['books', 'readings', 'settings'])
@@ -48,6 +52,56 @@ function maxClock(rec: SyncRecord): number {
   return m
 }
 
+/** Lo que describe la edición de un libro: lo que escribe lo automático de aquí se funde entero. */
+const EDITION_DATA = ['editionId', 'workId', 'coverId', 'title', 'authors', 'pages', 'publisher', 'year', 'isbn', 'language', 'originalYear', 'enrichedAt']
+
+/**
+ * Un reloj débil es un contador (los relojes en milisegundos pasan de un billón desde 2001) o, en un
+ * campo que ya venía al dar de alta el libro, el del alta más las escrituras automáticas: nadie lo ha
+ * decidido después. El margen de un segundo desde el alta cubre esas sumas de uno en uno, y es
+ * demasiado corto para un cambio hecho a mano. Caben unos 60 cambios de edición (`EDITION_STEP`).
+ */
+const isWeak = (clock: number, created: number) => clock < 1e12 || (clock >= created && clock < created + 1000)
+
+/** Nadie ha decidido este campo del registro: su reloj es débil. */
+export function isUndecided(rec: SyncRecord, field: string): boolean {
+  const clocks = clocksOf(rec)
+  return isWeak(clocks[field] ?? 0, Math.floor(clocks.addedAt ?? 0))
+}
+
+/**
+ * Lo que suma cambiar de edición o de obra; completar la que hay suma uno. Así una edición nueva (la que
+ * el usuario pide al cambiar de idioma o de país) gana a la anterior aunque otro dispositivo la haya
+ * completado varias veces sin saberlo (hasta 15).
+ */
+const EDITION_STEP = 16
+
+/** Un número en [0, 1) que sale del contenido (FNV-1a). En pasos de 1/4096: exacto junto a una hora en ms. */
+function fraction(text: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)
+  return (h & 4095) / 4096
+}
+
+/**
+ * Cuando algo automático cambia un dato de la edición, todos los que nadie ha decidido reciben el mismo
+ * reloj: el mayor de ellos más uno (más `EDITION_STEP` si cambia la edición o la obra), con una fracción
+ * sacada del contenido. Al fundir gana un lado entero, también si los dos escribieron las mismas veces.
+ * Devuelve ese reloj.
+ */
+function shareClock(before: Stored, value: Stored, old: Clocks, clocks: Clocks): number {
+  // Sin edición no hay nada que mantener junto, y la fijada la eligió el usuario.
+  if (!(before.editionId || value.editionId) || value.editionPinned) return 0
+  const created = Math.floor(old.addedAt ?? 0)
+  // También los vacíos: una edición sin páginas no se queda con las de la otra.
+  const members = EDITION_DATA.filter((k) => value[markOf(k as ManualField)] !== true && isWeak(old[k] ?? 0, created))
+  const step = before.editionId !== value.editionId || before.workId !== value.workId ? EDITION_STEP : 1
+  // De la parte entera: las fracciones no se acumulan.
+  const shared = Math.max(0, ...members.map((k) => Math.floor(old[k] ?? 0))) + step + fraction(stableJson(EDITION_DATA.map((k) => value[k] ?? null)))
+  for (const k of members) clocks[k] = shared
+  return shared
+}
+
 /** El registro que se va a guardar, con sus relojes y su marca de pendiente. */
 export function withClocks(before: Stored | undefined, written: Stored): Stored {
   const { [AUTOMATIC]: auto, [BY_USER]: chosen, ...value } = written as Stored & { id: string; updatedAt: number }
@@ -60,12 +114,20 @@ export function withClocks(before: Stored | undefined, written: Stored): Stored 
   // tiene el reloj adelantado, un cambio hecho aquí después de ver el suyo tiene
   // que ganarle igualmente.
   let at = value.updatedAt || stamp()
-  if (before) at = Math.max(at, maxClock(before) + 1)
+  // Entera: los relojes de los datos de la edición llevan fracción, y la hora de un cambio no.
+  if (before) at = Math.max(at, Math.floor(maxClock(before)) + 1)
   const clocks = touchClocks(before, value as Stored, at)
+  let updatedAt = at
   if (auto) {
     const old = before ? clocksOf(before) : {}
     // Los que cambian son los que han recibido `at` (mayor que todo lo anterior).
-    for (const k of Object.keys(clocks)) if (clocks[k] === at && (auto === true || auto.includes(k))) clocks[k] = (old[k] ?? 0) + 1
+    const written = Object.keys(clocks).filter((k) => clocks[k] === at && (auto === true || auto.includes(k)))
+    for (const k of written) clocks[k] = Math.floor(old[k] ?? 0) + 1
+    // Con una lista (al fundir gemelos) lo demás lo decide el usuario: no se junta.
+    if (auto === true && before && written.some((k) => EDITION_DATA.includes(k))) {
+      // `updatedAt` nunca queda por debajo de un reloj, y sigue siendo entero.
+      updatedAt = Math.max(at, Math.ceil(shareClock(before, value as Stored, old, clocks)))
+    }
   }
   for (const k of chosen ?? []) clocks[k] = at
   const changed = !before || Object.keys(clocks).some((k) => clocks[k] !== clocksOf(before)[k])
@@ -73,7 +135,7 @@ export function withClocks(before: Stored | undefined, written: Stored): Stored 
     // Nada cambió de verdad: se queda como estaba (también su `dirty`).
     return { ...value, clocks: before.clocks ?? clocksOf(before), updatedAt: before.updatedAt, dirty: before.dirty ?? 0 }
   }
-  return { ...value, clocks, updatedAt: at, dirty: 1 }
+  return { ...value, clocks, updatedAt, dirty: 1 }
 }
 
 let onLocalChange: (() => void) | null = null

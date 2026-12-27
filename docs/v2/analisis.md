@@ -241,6 +241,19 @@ Sus «series» (campo 490) son colecciones de la editorial (Bestseller, Bibliote
 
 Sin clave responde 429 (cuota a cero), igual que el 20-12-2026. **Pendiente de medir con una clave propia.**
 
+**Fase 5.** `herramientas/fuentes/google-books.mjs` mide qué aportaría sobre Open Library (ediciones en español, portadas,
+páginas y sinopsis en español). **No se ha ejecutado contra Google** (no hay clave): solo contra un servidor falso, así que
+no hay ninguna cifra.
+
+- **Desde el navegador se puede:** `www.googleapis.com/books/v1` responde con CORS a cualquier origen (comprobado el
+  26-12-2026 sobre una respuesta 429) y el *preflight* admite la clave en la cabecera `X-Goog-Api-Key` (27-12-2026). Así que
+  es técnicamente posible que la app llame con la clave de cada usuario.
+- **Sin saber:** cuánto aporta; si con una clave válida las respuestas y las miniaturas de portada se pueden usar igual
+  desde la app (las miniaturas salen de `books.google.com`: CORS y caché sin comprobar, y habría que añadirlo a la CSP);
+  cómo restringir una clave que vive en el navegador; cuánto le cuesta a un usuario sacarla; las condiciones de atribución
+  y enlace que Google exige al mostrar sus datos ([branding](https://developers.google.com/books/branding)) y si permiten
+  guardarlos en la biblioteca; y la cuota real (1.000 consultas al día, según lo comprobado en §3).
+
 ### Otras
 
 - **ISBNdb:** de pago. **Hardcover:** API abierta pero centrada en libros en inglés. **Casa del Libro, Todostuslibros:** sin
@@ -444,3 +457,209 @@ Con 10.000 neuronas al día gratis para toda la cuenta, unas 1.000 traducciones 
 El JS al arrancar estaba en 119,7 de 120 KB. Los textos que solo usan pantallas que se cargan aparte salieron de
 `strings.ts` a módulos propios (360 textos comprobados idénticos): quedó en 115,7 KB, y al acabar la fase en 116 KB. ZXing
 va aparte (14 KB comprimidos) y solo se carga al escanear.
+
+## 13. Fase 5: medidas antes de optimizar (26-12-2026)
+
+Con el código de la app en `3d59e5e`, en el equipo de desarrollo (i5-12450H). Datos sintéticos (`tests/e2e/biblioteca.ts`),
+sin salir a la red. Los resultados en crudo están en `datos/medidas/antes/` (fuera de git). Para repetirlo igual después:
+
+```sh
+npm run build && MEDIR=despues npx playwright test medidas        # pantallas y llamadas (~11 min)
+MEDIR=despues npx vitest run src/sync/medidas.test.ts             # sincronización y D1
+```
+
+**Método.** Pantallas: CPU ×4, mediana de 3 vueltas recargando la app; el tiempo se mide dentro de la página, de la acción
+al fotograma que enseña el resultado. Las portadas, ya descargadas (JPEG sintéticos de ~11 KB en la caché del service
+worker). Llamadas: cada petición de fuera tarda 400 ms y las respuestas tienen un tamaño parecido al real. El equipo no
+está aislado: diferencias de menos del 10 % no dicen nada, y algún caso baila más (abajo).
+
+### Pantallas (ms)
+
+El estante «Leídos» tiene 214, 712, 2.136 y 3.560 libros. «Estante entero» es después de bajar hasta el final.
+
+| Acción | 300 | 1.000 | 3.000 | 5.000 |
+|---|---:|---:|---:|---:|
+| Arranque en frío (Biblioteca) | 300 | 405 | 1.262 | 1.928 |
+| Abrir «Leídos» | 95 | 102 | 134 | 160 |
+| Filtrar / ordenar / cuadrícula (primera tanda) | 13–57 | 25–63 | 37–75 | 43–80 |
+| Estante entero: bajar hasta el final | 234 | 1.062 | 5.111 | 10.868 |
+| Estante entero: la tanda más lenta | 129 | 222 | 408 | **579** |
+| Estante entero: pasar a lista | 99 | 307 | **930** | **1.844** |
+| Estante entero: abrir un libro | 142 | 293 | **836** | **1.518** |
+| Estante entero: volver atrás | 155 | 453 | **1.481** | **2.194** |
+| Estante entero: filtrar | 18 | 44 | 132 | 248 |
+| Resumen (año) | 73 | 103 | 182 | 273 |
+| Resumen «Siempre» | 133 | 283 | **830** | **1.421** |
+| Estadísticas «Siempre» | 59 | 113 | 314 | **516** |
+| Biblioteca (volver) | 67 | 136 | 359 | **617** |
+| **Imagen «Completa» 9:16** | 645 | 1.237 | 3.249 | 5.253 |
+| Imagen «Muro» | 542 | 688 | 2.625 | 4.838 |
+| Imagen «Tipográfica» (sin portadas) | 183 | 227 | 354 | 465 |
+
+En negrita, más de 500 ms. Bailan el arranque (1.187–1.944 ms con 5.000) y el «Muro» de 5.000 (3.037–5.111 ms). Los
+5.000 libros no rompen nada. Con 3.000 libros y el estante cargado entero hay acciones de más de 500 ms, el umbral puesto
+para plantear las listas virtualizadas.
+
+### Memoria y disco
+
+| | 300 | 1.000 | 3.000 | 5.000 |
+|---|---:|---:|---:|---:|
+| Memoria JS / nodos al arrancar | 6 MB / 2.077 | 8 MB / 6.165 | 14 MB / 17.805 | 19 MB / 29.419 |
+| Memoria JS / nodos con el estante entero | 8 MB / 6.365 | 14 MB / 21.245 | 31 MB / 64.039 | 47 MB / 106.621 |
+| IndexedDB | 0,5 MB | 1,6 MB | 4,6 MB | 7,6 MB |
+| Cachés (armazón y portadas M) | 10 MB | 20 MB | 39 MB | 58 MB |
+
+Con 5.000 libros hay 3.333 portadas, más de las 3.000 que admite la caché (aquí se meten directamente, sin recortar).
+
+### En qué se va la imagen «Completa» (ms)
+
+| Parte | 300 | 1.000 | 3.000 | 5.000 |
+|---|---:|---:|---:|---:|
+| Cargar las portadas | 233 | 532 | 1.476 | 2.239 |
+| Dibujar | 17 | 350 | 1.263 | 1.989 |
+| Pintar lo pendiente | 175 | 121 | 40 | 109 |
+| Crear el PNG | 204 | 194 | 415 | 876 |
+| Referencia: cargar las mismas portadas sin la app | 83 | 300 | 935 | 1.582 |
+| Referencia: dibujarlas (descodificando al dibujar) | 274 | 540 | 1.409 | 2.251 |
+| Referencia: solo descodificarlas, fuera del hilo principal | 41 | 99 | 294 | 316 |
+
+- Casi todo son las **portadas**: cargarlas y dibujarlas es el 70–85 % desde 1.000 libros. El PNG, un 15 %.
+- Dibujar es caro porque cada imagen se descodifica y se reduce en el hilo principal (la referencia de solo descodificar,
+  que va fuera, es de 4 a 7 veces más rápida). Apunta a `createImageBitmap` al tamaño final.
+- Cargarlas tarda más en la app que sueltas. El JavaScript de toda la creación (React incluido, que repinta el Resumen con
+  cada portada) es un 10–13 %.
+- **Los ~9 s de `large-library.spec.ts` (y el 9,1 s del plan) son sobre todo de la prueba:** allí cada portada se pide a la
+  red simulada, sin caché. Con las portadas ya descargadas, con 1.000 libros son 1,2 s. En un móvil sin ellas, lo que
+  tarde Open Library.
+
+### Llamadas por recorrido
+
+Retraso fijo de 400 ms. «En cadena»: peticiones que van una detrás de otra en la serie más larga. «Ya pedidas»: direcciones
+que se habían pedido en un recorrido anterior.
+
+| Recorrido | Peticiones | En cadena | Ya pedidas | Bajado | Se ve en |
+|---|---:|---:|---:|---:|---:|
+| Buscar «dune» | 3 | 3 | 0 | 2 KB | 1,6 s |
+| Abrir el detalle | 9 | 6 | 0 | 194 KB | 1,9 s |
+| Añadir como «Leído» | 1 | 1 | 1 | 0 | 0,2 s |
+| Abrir la ficha del añadido | 2 | 1 | 1 | 0 | 0,1 s |
+| Volver atrás a la búsqueda | 2 | 2 | 2 | 2 KB | 1,3 s |
+| Importar el CSV de ejemplo | 25 | 12 | 0 | 589 KB | 3,4 s (todo, 8,8 s) |
+
+- En el detalle: obra → autor → ediciones → portada → saga… una detrás de otra. Las ediciones son 188 de los 194 KB, y
+  casi todo lo guardado (192 de 194 KB).
+- Volver atrás repite la búsqueda y la consulta a Wikidata.
+- Buscar incluye los 0,45 s de espera al escribir. El tamaño de la búsqueda no refleja aquí el ahorro de `subject`: el
+  catálogo simulado tiene una sola obra para «dune».
+
+### Sincronización y D1
+
+Con el motor y el Worker de verdad y el D1 simulado. Las filas son las que cambia cada sentencia (con los *triggers*), no las
+que factura D1, que cuenta además los índices.
+
+| | Libros | Peticiones | Viajes a D1 | Filas escritas | Sube | Baja |
+|---|---:|---:|---:|---:|---:|---:|
+| Activar | 300 | 6 | 28 | 1.180 | 272 KB | 0 |
+| | 1.000 | 18 | 88 | 3.922 | 908 KB | 1 KB |
+| | 3.000 | 51 | 253 | 11.755 | 2,7 MB | 2 KB |
+| | 5.000 | 83 | 413 | 19.591 | 4,6 MB | 3 KB |
+| Un cambio | cualquiera | 1 | 4 | 3 | 0,8 KB | 0 |
+| Sin cambios | cualquiera | 1 | 2 | 0 | 0 | 0 |
+| Vincular otro | 1.000 | 6 | 20 | 405 | 148 KB | 976 KB |
+| | 5.000 | 22 | 82 | 2.020 | 744 KB | 4,9 MB |
+
+- Activar con 5.000 libros son 83 peticiones, cerca del límite de 120 por minuto y usuario.
+- **Encontrado al medir:** un dispositivo vacío que se vincula no debería subir nada, y sube. La bajada va por páginas de
+  500 registros y los libros llegan antes que sus lecturas: los que están «Leyendo» pasan un momento a «Pendiente», eso se
+  sube, y al llegar la lectura vuelven a «Leyendo» y se sube otra vez. Acaba bien, pero gasta subidas y escrituras y, si
+  la vinculación se corta a medias, el «Pendiente» llega a los demás dispositivos hasta que se termine. **Arreglado** en la
+  fase 5 (27-12-2026): los libros se revisan al acabar la bajada (`sincronizacion.md` §4).
+
+### Después de optimizar (27-12-2026)
+
+Mismo método y mismo equipo (resultados en crudo en `datos/medidas/despues/`). Un cambio en la herramienta, obligado por las
+tandas: el arranque espera a la primera tanda de «Leídos» del año, no a todas sus portadas.
+
+**Qué se ha hecho**
+
+- **Buscar:** la obra y sus ediciones se piden a la vez; las portadas candidatas, por parejas (gana la misma); el primer
+  resultado se adelanta tras 0,8 s; las 20 últimas búsquedas (y sus sagas) quedan 10 minutos en memoria; la búsqueda ya no
+  pide `subject`.
+- **Ediciones guardadas:** solo los campos que usa la app. Con las 156 de «Dune» de verdad: 153 → 47 KB (−70 %), y todo lo
+  que se calcula con ellas sale igual.
+- **Listas:** «Leídos» del Resumen y de la Biblioteca, por tandas; en el estante, las filas fuera de la pantalla no se
+  maquetan (`content-visibility`) y no se repintan (`memo`).
+- **Portadas por adelantado:** como mucho las 3.000 que caben, por prioridad.
+- **Imagen:** el aviso de progreso se actualiza como mucho diez veces por segundo. El dibujo es el de antes (abajo).
+
+**Pantallas (ms, antes → después)**
+
+| Acción | 300 | 1.000 | 3.000 | 5.000 |
+|---|---:|---:|---:|---:|
+| Arranque en frío (Biblioteca) | 300 → 301 | 405 → 468 (*) | 1.262 → 777 | 1.928 → 1.115 |
+| Abrir «Leídos» | 95 → 89 | 102 → 95 | 134 → 118 | 160 → 150 |
+| Estante entero: bajar hasta el final | 234 → 149 | 1.062 → 598 | 5.111 → 2.746 | 10.868 → 5.978 |
+| Estante entero: la tanda más lenta | 129 → 86 | 222 → 127 | 408 → 232 | 579 → 391 |
+| Estante entero: pasar a lista | 99 → 56 | 307 → 146 | 930 → 422 | 1.844 → **764** |
+| Estante entero: abrir un libro | 142 → 108 | 293 → 171 | 836 → 382 | 1.518 → **674** |
+| Estante entero: volver atrás | 155 → 98 | 453 → 202 | 1.481 → **519** | 2.194 → **862** |
+| Resumen «Siempre» | 133 → 86 | 283 → 134 | 830 → 299 | 1.421 → 480 |
+| Estadísticas «Siempre» | 59 → 60 | 113 → 103 | 314 → 233 | 516 → 373 |
+| Biblioteca (volver) | 67 → 62 | 136 → 137 | 359 → 275 | 617 → 417 |
+| Imagen «Completa» 9:16 | 645 → 590 | 1.237 → 1.117 | 3.249 → 2.754 | 5.253 → 4.308 |
+| Imagen «Muro» | 542 → 493 | 688 → 1.198 (*) | 2.625 → 2.388 | 4.838 → 2.695 |
+| Imagen «Tipográfica» | 183 → 174 | 227 → 285 (*) | 354 → 214 | 465 → 232 |
+
+En negrita, lo que sigue por encima de 500 ms. Filtrar, ordenar, cambiar de vista con la primera tanda y las barras de
+Estadísticas quedan como estaban (diferencias de pocos ms).
+
+(*) **Repetido aparte**, con la build de antes y la de después alternadas (7 vueltas, dos veces, 1.000 libros), porque salían
+peor y bailaban mucho: arranque 408 y 397 → 397 y 394 (igual); «Completa» 1.167 y 1.170 → 995 y 1.008 (−14 %);
+«Tipográfica» 220 y 219 → 179 y 172; «Muro» 668 y 853 → 730 y 737. **El «Muro» es lo único que queda algo peor:** unos
+70 ms sobre los ~665 ms habituales de antes (+10 %; +7 % frente a lo apuntado arriba). La build de antes tiene además
+vueltas de 850 a 1.300 ms.
+
+**Memoria:** con «Siempre» en el Resumen, los nodos bajan de 16.373 a 3.017 (1.000 libros) y de 81.008 a 8.780 (5.000), y la
+memoria JS de 33 a 18 MB (5.000). El disco no cambia.
+
+**Imagen: lo que se probó y se descartó.** Descodificar las portadas ya reducidas con `createImageBitmap` dejaba el dibujo en
+el hilo principal casi en nada, pero en la app la imagen **tardaba más**: «Muro» 638 → 1.667 ms con 1.000 libros y 2.556 →
+4.127 ms con 3.000, y «Completa» igual; ninguna calidad de reducción ni límite de descodificaciones lo arreglaba. Además, al
+tamaño justo las portadas salían más borrosas (había que descodificar al doble). Un experimento suelto, sin la app, no lo
+había enseñado. Se quitó. Quedaría dibujar en un *worker* (`OffscreenCanvas`, con las fuentes cargadas allí): no se ha
+probado.
+
+**Llamadas (mismo catálogo simulado, 400 ms por petición)**
+
+| Recorrido | Peticiones | En cadena | Bajado | Se ve en |
+|---|---:|---:|---:|---:|
+| Buscar «dune» | 3 → 5 | 3 → 3 | 2 → 193 KB | 1,6 → 1,7 s |
+| Abrir el detalle | 9 → 8 | 6 → 5 | 194 → 2 KB | 1,9 → 1,4 s |
+| Volver atrás a la búsqueda | 2 → 0 | 2 → 0 | 2 → 0 KB | 1,3 → 0,8 s |
+| Importar el CSV de ejemplo | 25 → 26 | 12 → 12 | 589 → 586 KB | 3,4 → 3,4 s |
+
+- Las dos peticiones de más al buscar son el primer resultado adelantado: **si no se abre, esos datos se gastan en balde**
+  (las ediciones de «Dune», ~150 KB). El detalle se midió con el adelanto ya terminado, que es su mejor caso.
+- La petición de más al importar (y en el detalle) es la segunda portada candidata, que se comprueba a la vez que la primera.
+- Lo guardado tras añadir un libro: 194 → 38 KB (las ediciones, 192 → 36 KB con los campos de relleno del simulado).
+- **Sincronización y D1:** sin cambios.
+
+**Listas virtualizadas** (3.000 libros, el estante entero cargado, CPU ×4; medido con un guion aparte, una tanda de 3)
+
+| Acción | Solo tandas (antes) | + `content-visibility` (ahora) | Ventana (prototipo tirado) |
+|---|---:|---:|---:|
+| Pasar a lista | 1.031 ms | 393 ms | ~25 ms |
+| Abrir un libro | 830 ms | 381 ms | ~190 ms |
+| Volver atrás | 1.430 ms | 511 ms | ~200 ms |
+
+**Recomendación: no virtualizar.** La ventana solo se nota con miles de libros y el estante bajado hasta el final (gana
+200–350 ms), y cuesta una dependencia o código propio para las dos columnas del escritorio, la cuadrícula, volver al mismo
+sitio y la transición de la portada, además de perder «buscar en la página» y que los lectores de pantalla vean la lista
+entera. Con `content-visibility`, 3.000 libros quedan en unos 500 ms o menos; con 5.000, entre 670 y 860 ms. El prototipo
+era solo de una columna y no se comprobó nada de lo anterior. **Lo decide el usuario.**
+
+Visto de paso, y sin tocar: en un estante muy bajado, al volver atrás la portada no vuela de vuelta a su fila (igual antes y
+después).
+
+**Registros borrados:** un libro borrado ocupa unos 840 bytes (más sus notas) y cada lectura borrada unos 230: alrededor de
+1 MB por cada mil libros borrados. **No se purgan**: podrían resucitar libros en otro dispositivo.

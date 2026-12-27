@@ -121,11 +121,44 @@ export async function search(q: string, opts: FetchOptions & { offset?: number }
   return { total, hits: docs.map(toHit) }
 }
 
+/**
+ * Adelanta lo que más tarda al abrir un resultado (la obra y sus ediciones), que queda guardado. No
+ * pregunta a Wikidata ni hace nada si el libro ya está en la biblioteca. Son las mismas peticiones que
+ * hace la ficha previa (no «de fondo»): si se abre a medias, se suma a ellas y no se piden dos veces.
+ */
+export async function preloadWork(workId: string, signal: AbortSignal): Promise<void> {
+  const mine = await db.books
+    .where('workId')
+    .equals(workId)
+    .filter((b) => !b.deleted)
+    .count()
+  if (mine || signal.aborted) return
+  const o = { persist: true, signal }
+  // Si falla, ya lo intentará la ficha previa al abrirlo.
+  await Promise.all([getWork(workId, o), getEditions(workId, o)]).catch(() => undefined)
+}
+
 /** Busca la obra completa y su edición principal (para añadir o para cambiar el emparejamiento). */
 export async function resolveWork(workId: string, language: Book['language'] = 'es', opts: FetchOptions = {}): Promise<MatchResult | null> {
   const o = { persist: true, ...opts }
-  const work = await getWork(workId, o)
-  if (!work) return null
+  // Las ediciones son lo que más tarda: se piden a la vez que la obra. Si la obra no existe (o falla), se
+  // cancelan; y si se cancela desde fuera, caen las dos.
+  const stop = new AbortController()
+  const signal = opts.signal ? AbortSignal.any([opts.signal, stop.signal]) : stop.signal
+  const request = getEditions(workId, { ...o, signal })
+  // Que un fallo de las ediciones antes de tiempo no quede sin atender: se recoge más abajo.
+  request.catch(() => undefined)
+  let work
+  try {
+    work = await getWork(workId, o)
+  } catch (e) {
+    stop.abort()
+    throw e
+  }
+  if (!work) {
+    stop.abort()
+    return null
+  }
   const keys = (work.authors ?? [])
     .map((a) => a.author?.key)
     .filter((k): k is string => !!k)
@@ -134,7 +167,7 @@ export async function resolveWork(workId: string, language: Book['language'] = '
   const entries = keys.map((key, i) => ({ key, doc: docs[i], name: docs[i]?.name ?? '' })).filter((e) => e.name)
   // En alfabeto latino: la ficha de Open Library trae a muchos en el suyo («Фёдор Достоевский»).
   const authors = await romanize(entries, o)
-  const editions = await getEditions(workId, o)
+  const editions = await request
   const original = originalLanguage(editions)
   const { country } = await loadSettings()
   let main = await pickMainEdition(editions, language === 'original' ? (writtenLanguage(editions) ?? original ?? 'eng') : 'spa', checkCover, country)
@@ -180,7 +213,8 @@ export async function addFromSearch(
         title: hit.title,
         authors: hit.authors,
         coverId: hit.coverId,
-        isbn: hit.isbn,
+        // El del resultado es de otra edición: con una elegida, vale solo el suyo.
+        isbn: opts.pinned && resolved?.main ? undefined : hit.isbn,
         originalYear: hit.year,
         workId: hit.workId,
         source: 'search',

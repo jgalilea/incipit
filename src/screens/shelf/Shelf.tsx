@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { normalize } from '../../catalog/text'
 import { missingData, needsReview } from '../../import/stats'
 import { useBooks, useReadingsByBook } from '../../db/hooks'
 import type { Book, Reading, Status } from '../../lib/model'
 import { back } from '../../router'
 import { STATUS_PLURAL, t } from '../../strings'
-import { Cover } from '../../ui/Cover'
+import { Cover, coverLabel } from '../../ui/Cover'
 import { Icon } from '../../ui/Icon'
 import { useIncremental } from '../../ui/useIncremental'
 import { ratingText } from '../../lib/rating'
@@ -86,6 +86,26 @@ function ShelfMeta({ book: b }: { book: Book }) {
     </small>
   )
 }
+
+const ShelfRow = memo(function ShelfRow({ book: b }: { book: Book }) {
+  return (
+    <li>
+      <Link to={{ name: 'book', id: b.id }} className="book-item">
+        <Cover book={b} className="book-item-cover" />
+        <span className="book-item-text">
+          <b>{b.title}</b>
+          <small>{authorsAndGenre(b)}</small>
+          <ShelfMeta book={b} />
+        </span>
+        {b.rating > 0 && (
+          <span className="book-item-rating num" aria-label={ratingText(b.rating)}>
+            {b.rating}
+          </span>
+        )}
+      </Link>
+    </li>
+  )
+})
 
 interface ShelfState {
   filter: string
@@ -203,8 +223,8 @@ export function Shelf({ status }: { status: Status }) {
         <ul className="cover-grid shelf-grid">
           {visible.map((b) => (
             <li key={b.id}>
-              <Link to={{ name: 'book', id: b.id }} aria-label={b.rating > 0 ? `${b.title}, ${ratingText(b.rating)}` : b.title}>
-                <Cover book={b} />
+              <Link to={{ name: 'book', id: b.id }} aria-label={coverLabel(b, b.rating > 0 ? ratingText(b.rating) : undefined)}>
+                <Cover book={b} />{' '}
                 {b.rating > 0 && (
                   <span className="cover-rating num" aria-hidden="true">
                     {b.rating}
@@ -218,21 +238,7 @@ export function Shelf({ status }: { status: Status }) {
       ) : (
         <ul className="book-list">
           {visible.map((b) => (
-            <li key={b.id}>
-              <Link to={{ name: 'book', id: b.id }} className="book-item">
-                <Cover book={b} className="book-item-cover" />
-                <span className="book-item-text">
-                  <b>{b.title}</b>
-                  <small>{authorsAndGenre(b)}</small>
-                  <ShelfMeta book={b} />
-                </span>
-                {b.rating > 0 && (
-                  <span className="book-item-rating num" aria-label={ratingText(b.rating)}>
-                    {b.rating}
-                  </span>
-                )}
-              </Link>
-            </li>
+            <ShelfRow key={b.id} book={b} />
           ))}
           {more && <li ref={sentinel} className="list-sentinel" aria-hidden="true" />}
         </ul>

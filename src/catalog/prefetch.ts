@@ -7,7 +7,7 @@
  * misma caché que usa el service worker, y al entrar en la Biblioteca ya están.
  */
 import type { Book } from '../lib/model'
-import { cacheable, COVERS_CACHE } from './coverCache'
+import { cacheable, COVERS_CACHE, MAX_COVERS } from './coverCache'
 import { coverUrl } from './covers'
 
 export { COVERS_CACHE }
@@ -41,13 +41,20 @@ async function work(cache: Cache): Promise<void> {
 /**
  * Pone en cola las portadas de estos libros (en este orden) que aún no estén
  * guardadas. Se puede llamar a menudo: no repite las que ya conoce.
+ *
+ * Solo las primeras que caben en la caché: con más libros, las del final expulsaban a las prioritarias.
  */
 export async function prefetchCovers(books: Book[]): Promise<void> {
   if (typeof caches === 'undefined') return
+  const fit = new Set<number>()
   for (const b of books) {
-    if (b.coverId && !known.has(b.coverId)) {
-      known.add(b.coverId)
-      pending.push(b.coverId)
+    if (fit.size >= MAX_COVERS) break
+    if (b.coverId) fit.add(b.coverId)
+  }
+  for (const id of fit) {
+    if (!known.has(id)) {
+      known.add(id)
+      pending.push(id)
     }
   }
   if (running || !pending.length) return

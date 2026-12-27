@@ -297,9 +297,10 @@ describe('plan B: si Wikidata rechaza al navegador, a través del servidor de In
 
   it('se recuerda una hora: mientras, no se insiste con Wikidata desde el navegador', async () => {
     const { direct, viaServer } = blocked()
+    // Obras distintas: la misma consulta seguida ya no se repite (se recuerda en memoria).
     await seriesForWorks(['OL1W'])
-    await seriesForWorks(['OL1W'])
-    await seriesForWorks(['OL1W'])
+    await seriesForWorks(['OL2W'])
+    await seriesForWorks(['OL3W'])
     expect(direct).toHaveLength(1)
     expect(viaServer).toHaveLength(3)
   })
@@ -477,5 +478,20 @@ describe('obras sin enlace, de varias a la vez (por autor y título)', () => {
     // Lo traído queda para el resto de la pasada: la siguiente tanda no vuelve a pedir esos autores.
     await wikidataByAuthors([{ workId: 'OL3W', authorQids: ['Q2'], titles: ['Otra'] }], {}, cache)
     expect(queries.filter((x) => x.includes('rdfs:label ?l'))).toHaveLength(3)
+  })
+})
+
+describe('las sagas de una búsqueda reciente', () => {
+  it('no se preguntan otra vez (y un fallo no se recuerda)', async () => {
+    const answer = () => new Response(JSON.stringify({ results: { bindings: [] } }), { status: 200 })
+    const fetch = vi.fn().mockResolvedValueOnce(new Response('{}', { status: 500 })).mockImplementation(async () => answer())
+    vi.stubGlobal('fetch', fetch)
+    await expect(seriesForWorks(['OL1W'])).rejects.toThrow()
+    await seriesForWorks(['OL1W'])
+    await seriesForWorks(['OL1W'])
+    expect(fetch).toHaveBeenCalledTimes(2)
+    // Lo de fondo no usa esa memoria.
+    await seriesForWorks(['OL1W'], { background: true })
+    expect(fetch).toHaveBeenCalledTimes(3)
   })
 })

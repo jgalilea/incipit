@@ -15,9 +15,6 @@ async function check(page: Page, where: string) {
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .disableRules(['meta-viewport'])
-    // La rejilla de portadas del Resumen no es de los géneros: con portadas tipográficas (libros sin portada),
-    // axe ya daba «label-content-name-mismatch» antes de esta fase.
-    .exclude('.summary-covers')
     .analyze()
   expect(r.violations.map((v) => `${where}: ${v.id} ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([])
 }

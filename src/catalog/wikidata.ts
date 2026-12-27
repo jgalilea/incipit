@@ -16,7 +16,7 @@
  * de Incipit («plan B», abajo).
  */
 import { db } from '../db/db'
-import { catalogFetch, CatalogError, type FetchOptions } from './openLibrary'
+import { catalogFetch, CatalogError, memoryCache, type FetchOptions } from './openLibrary'
 import { buildSparql, SPARQL_LIMITS, sparqlUrl, WIKIDATA_AGENT, WORKS_OF_AUTHORS_LIMIT, type SparqlRequest } from './sparql'
 import { normalize } from './text'
 import { isLatinName } from '../lib/names'
@@ -68,8 +68,12 @@ function rememberBlocked(): void {
 /** ¿Ha rechazado Wikidata a este navegador en la última hora? (Lo de fondo espera; la cola se para.) */
 export const wikidataRejected = (): boolean => throughServer()
 
-/** Para las pruebas: vuelve a ir directo. */
+/** Lo que pidió el usuario sin guardarlo en IndexedDB (las sagas de Buscar): para volver atrás sin repetirlo. */
+const answers = memoryCache<Binding[]>()
+
+/** Para las pruebas: vuelve a ir directo (y olvida lo respondido). */
 export function resetWikidataRoute(): void {
+  answers.clear()
   viaUntil = 0
   try {
     localStorage.removeItem(VIA_KEY)
@@ -121,6 +125,15 @@ async function ask(req: SparqlRequest, opts: FetchOptions): Promise<Binding[]> {
   const query = buildSparql(req)
   if (!query) return []
   const url = sparqlUrl(query)
+  if (opts.persist || opts.background) return fetchRows(req, url, opts)
+  const known = answers.get(url)
+  if (known) return known
+  const rows = await fetchRows(req, url, opts)
+  answers.set(url, rows)
+  return rows
+}
+
+async function fetchRows(req: SparqlRequest, url: string, opts: FetchOptions): Promise<Binding[]> {
   if (throughServer()) {
     if (opts.background) throw new CatalogError('Wikidata rechaza a este navegador: lo de fondo espera', 'server', 403)
     return viaServer(req, url, opts)

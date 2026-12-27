@@ -101,6 +101,8 @@ test('«También los que tengo»: cambia la edición de los libros, menos lo esc
   await page.getByRole('button', { name: 'Editar' }).click()
   await page.getByLabel('Páginas').fill('999')
   await page.getByRole('button', { name: 'Guardar' }).click()
+  // Se guarda en segundo plano: recargar antes de verlo en la ficha podía perder lo escrito.
+  await expect(page.locator('.book-data')).toContainText('999')
 
   await page.goto('/ajustes')
   const ask = page.getByRole('group', { name: '¿Cambiar también los libros que ya tienes?' })

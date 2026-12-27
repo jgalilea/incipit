@@ -221,6 +221,30 @@ del boceto. Sus respuestas, literales:
   previa no estaba previsto. Añadido en las dos y en «Leyendo ahora».
 - «El escáner funciona.»
 
+## Ronda 21 — Repaso de la fase 5 (26-12-2026)
+
+- La fase 4: «Funciona todo.»
+- Listas virtualizadas: «lo investigaremos». Arreglos del uso diario: «es cuestión de tiempo». Google Books: «hay que
+  investigarlo, igual opción de que cada usuario ponga su clave». Cómics y manga: «no, ya hay apps para eso
+  (MyAnimeList, AniList…)». Enlace mágico: «no».
+- Pruebas antes de publicar: «debería pasar por las actions de GitHub». Recordatorio de copia: «sí, hay que añadir el
+  recordatorio discreto». Probar en iPhone y Firefox: «ok». README: «al acabar la fase 5».
+- «Hay que optimizar y mejorar todo en la fase 5. Velocidades, cargas, datos, llamadas…»
+- Los fallos menores conocidos: «hay que analizarlos y trabajar en ello».
+- ¿Cómo se conectan GitHub Actions y Cloudflare? «Quiero la A [GitHub prueba y publica], pero no hagas nada ahora, solo
+  deja todo en el plan de la fase 5.»
+
+## Ronda 22 — El plan de la fase 5 (26-12-2026)
+
+La petición, literal: «@plan-build-review fase 5». Sus respuestas al plan (lo que va entre corchetes aclara a qué
+respondía):
+
+> 1. A pero ademas de guardar copia y ahora no ah ría que poner iniciar sincronizacion, eso también evita la perdida
+> 2. Si adelantalo, eso mejorara la experiencia de usuario
+> 3. Ok, si [un fallo del recorrido básico en Firefox o WebKit impide publicar]
+
+Y para terminar: «Plan aprobado».
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

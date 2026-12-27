@@ -248,7 +248,7 @@ desvincular y borrar la cuenta. Diseño técnico en [sincronizacion.md](sincroni
 
 ---
 
-## Fase 4 — Escáner, géneros, estadísticas, ediciones hispanas y traducción
+## Fase 4 — Escáner, géneros, estadísticas, ediciones hispanas y traducción ✅
 
 Reorganizada con el usuario el 25-12-2026: junta lo que antes estaba repartido entre la fase 4 («cuando apetezca») y
 la fase 5 (géneros y estadísticas, pedida el 23-12-2026). Los géneros van antes que las estadísticas, el resumen y las
@@ -294,33 +294,106 @@ país de habla hispana para las ediciones y traducir una sinopsis.
 - [x] **Segunda revisión independiente** (25-12-2026), sobre todo el cambio: un fallo alto (las marcas de lo escrito a
   mano se perdían al fundir), cuatro medios y dos bajos, arreglados con sus pruebas (ídem §8).
 - [x] Unir `fase-4` con `main` y desplegar (25-12-2026, con permiso del usuario).
-- [ ] Que el usuario vea sus estadísticas en el móvil y pruebe el país de las ediciones: lo que queda de la condición de
-  «terminada» (escanear y traducir ya los ha probado, 26-12-2026).
+- [x] El usuario lo ha probado todo en su móvil (26-12-2026: «Funciona todo»): **fase 4 terminada**.
 
 ---
 
 ## Fase 5 — Rendimiento, arreglos y resto
 
-Lo que quede, sin orden fijo (reorganizada con el usuario el 25-12-2026):
-- [ ] Rendimiento con bibliotecas grandes (listas virtualizadas) y lo que salga de medir.
-- [ ] Arreglos de lo que salga del uso diario.
-- [ ] **Google Books** con nuestra clave como secreto del Worker, solo como respaldo: ediciones españolas y portadas que
-  faltan en Open Library. Ojo con la cuota de 1.000 consultas al día.
-- [ ] Cómics y manga, si algún día interesan.
-- [ ] Email con enlace mágico, si algún día hay dominio propio.
+Repasada con el usuario el 26-12-2026 (requisitos.md, ronda 21). Al acabarla, la 2.0 se da por completa.
+
+**Terminada cuando:** nada se publica sin pasar las pruebas, las mejoras de velocidad están medidas (antes y después), los
+fallos conocidos están resueltos o decididos, la app está probada en Safari y Firefox y el README está al día.
+
+**Estado (27-12-2026):** construida en la rama local `fase-5`, sin unir ni desplegar. **No está terminada:** queda lo sin
+marcar.
+
+### 5.1 Pruebas antes de publicar
+Decidido el 26-12-2026 (opción A): **GitHub Actions prueba y publica**. Hoy Workers Builds publica cada push a `main` por
+su cuenta y solo hace la build. Descartada la B (Workers Builds sigue publicando, con `main` protegida y *pull requests*).
+- [ ] Flujo de GitHub Actions en cada push a `main`: tipos, pruebas, build y extremo a extremo; solo si todo pasa,
+  `npx cf deploy --prebuilt`. El token, solo en el paso de publicar.
+  Escrito (`.github/workflows/publicar.yml`), pero **nunca se ha ejecutado en GitHub**: se marca cuando publique bien.
+- [ ] Usuario: crear un token de Cloudflare con los permisos mínimos y guardarlo como secreto del repositorio en GitHub
+  (nunca en un archivo: el repositorio es público).
+- [ ] Usuario: desconectar la publicación automática de Workers Builds, cuando el flujo nuevo haya publicado bien una vez
+  (si no, se publicaría dos veces, y una sin probar).
+- [ ] Comprobar que una prueba que falla impide publicar y que se conservan el secreto de Turnstile, D1 y Workers AI.
+- [ ] Actualizar AGENTS.md y `docs/v2/` (hoy dicen que despliega Workers Builds).
+
+### 5.2 Medir (antes de tocar nada)
+Hecho el 26-12-2026 (en [analisis.md](analisis.md) §13).
+- [x] Punto de partida con 300, 1.000, 3.000 y 5.000 libros y la CPU frenada: arranque, estantes, Resumen, Estadísticas e
+  imagen; memoria y espacio en disco. Hoy, con 1.000: Biblioteca 0,8 s, estante 0,65 s, imagen 8,8 s.
+- [x] Llamadas de cada recorrido (buscar, abrir el detalle, añadir, importar): cuántas, cuáles se repiten, cuáles
+  esperan a otra y cuántos datos bajan.
+- [x] Peticiones y filas de D1 por sincronización.
+
+### 5.3 Optimizar
+Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
+- [x] Buscar y el detalle (hoy, varios segundos): adelantar, pedir en paralelo, pedir menos.
+- [x] La imagen para compartir y las portadas (reducir al descodificar la hacía más lenta: descartado; mejora por las
+  tandas, salvo «Muro» con 1.000 libros, +7–10 %).
+- [x] Datos guardados: caché de respuestas, portadas y registros borrados (no se purgan).
+- [x] **Listas virtualizadas: investigar** si compensan frente a las tandas de ahora (`src/ui/useIncremental.ts`), con lo
+  medido en 5.2. Recomendación: no virtualizar. **Falta que lo decida el usuario.**
+
+### 5.4 Fallos conocidos: analizarlos y resolverlos
+- [x] Etiqueta de accesibilidad de las portadas sin imagen de «Leídos» en el Resumen (`label-content-name-mismatch`).
+- [x] «Cambiar edición» a una sin páginas conserva las de la anterior.
+- [x] Con la cuota de la cuenta llena se para toda la sincronización, también bajar.
+- [x] Datos de dos ediciones mezclados si dos dispositivos completan el mismo libro sin sincronizarse.
+- [x] 4 avisos moderados de `npm audit` en herramientas de la build (ninguno llega al navegador).
+- [x] **Encontrado al medir** (`analisis.md` §13): un dispositivo vacío que se vinculaba a una biblioteca de más de 500
+  registros pasaba los «Leyendo» a «Pendiente» y lo subía. Ahora revisa los libros al acabar la bajada. **Sigue pudiendo
+  pasar** cuando un dispositivo sincroniza **mientras otro está subiendo un lote grande** (la primera subida, o una
+  importación entre dos ya vinculados): los libros llegan al servidor antes que sus lecturas, pasan a «Pendiente», se sube,
+  y se arregla cuando el primero termina (`sincronizacion.md` §4; el arreglo de raíz, sin decidir).
+
+### 5.5 Otros navegadores
+- [x] Pruebas automáticas en Firefox y WebKit (perfil de iPhone): el recorrido básico, escrito para local y para el flujo de
+  GitHub. En local pasa en Chromium y Firefox.
+- [ ] Primera ejecución en WebKit: no arranca en el equipo del usuario, así que **sin probar hasta que se ejecute en
+  GitHub**.
+- [x] Firefox ya no pide almacenamiento persistente en la primera visita (solo cuando hay libros).
+- [ ] Usuario: prueba real en iPhone y Firefox (cámara, passkeys, app instalada, compartir): lista en
+  [README.md](README.md).
+
+### 5.6 Recordatorio de copia de seguridad
+- [x] Discreto, si no se sincroniza y hace tiempo que no se exporta. Con boceto antes (`bocetos/i-recordatorio-copia.html`,
+  opción A). Reglas en [decisiones.md](decisiones.md).
+
+### 5.7 Google Books: investigar
+- [ ] Idea del usuario: que **cada usuario ponga su clave** (opcional). Medir con la biblioteca de ejemplo qué aporta
+  (ediciones, portadas, sinopsis en español) y si se puede llamar desde el navegador con la clave de cada uno. Hace falta
+  una clave para medir. Decidir después si se hace.
+  Guion listo (`herramientas/fuentes/google-books.mjs`), probado solo contra un servidor falso. **Sin medir: falta la
+  clave.** Se puede llamar desde el navegador (CORS); lo que queda por saber, en [analisis.md](analisis.md) §9.
+
+### 5.8 Arreglos del uso diario y cierre
+- [ ] Lo que salga con el uso.
+- [x] README del repositorio (27-12-2026): sincronización, escáner, géneros, estadísticas, dónde están los datos,
+  navegadores y comandos comprobados, con capturas de datos inventados.
+
+**Descartado** (26-12-2026): cómics y manga (ya hay apps para eso) y el email con enlace mágico.
 
 ---
 
 ## Pendiente de decidir o de recibir del usuario
 
+- Fase 5, del usuario: token y secretos en GitHub, permiso para unir y subir, desconectar Workers Builds y comprobar que
+  un fallo impide publicar (5.1); prueba real en iPhone y Firefox (5.5); clave de Google Books (5.7).
+- Fase 5, **sin decidir:** listas virtualizadas (5.3). La recomendación es no hacerlas.
+- Fase 5, **sin decidir:** subir cada libro junto con sus lecturas (`collectDirty`), para que un «Leyendo» no pase un rato a
+  «Pendiente» si otro dispositivo sincroniza a media subida (5.4). No está hecho.
+- El repositorio no tiene `LICENSE`: sin ella nadie tiene permiso para reutilizar el código. Lo elige el usuario.
 - **Limitación conocida de las traducciones** (el usuario decidió el 25-12-2026 dejarlo así de momento): hoy cada dispositivo gasta cupo de IA por la misma
   sinopsis, porque `caches.default` solo funciona con dominio propio y la app está en workers.dev. La caché de las
   consultas a Wikidata por el servidor tiene la misma limitación. Además, **cualquiera puede agotar la cuota del día en
   unos 100 minutos desde una sola dirección** (10 por minuto, unas 1.000 traducciones al día, y la misma obra gasta cada
   vez). No cuesta dinero: hasta las 00:00 UTC nadie puede traducir por el servidor y la app lo dice. Si llega a pasar,
   las opciones son una caché compartida en D1 y un tope diario por dirección.
-- Dos escrituras automáticas del mismo libro en dos dispositivos sin sincronizar pueden mezclar datos de dos ediciones
-  o dejar el emparejamiento «con error» teniendo edición (ver [sincronizacion.md](sincronizacion.md) §3): si hay que
-  resolverlo cambiando las reglas de fusión.
+- ~~Dos escrituras automáticas del mismo libro podían mezclar datos de dos ediciones~~: resuelto en la fase 5, en la rama
+  `fase-5` (5.4; límites en [sincronizacion.md](sincronizacion.md) §3).
 - Subir y desplegar: siempre preguntando antes (un push a `main` es producción: Workers Builds lo despliega).
 - Cierre de la fase 1: que el usuario confirme que usa a diario la app instalada con su biblioteca real.

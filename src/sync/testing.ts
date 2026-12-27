@@ -91,11 +91,11 @@ export async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}
 }
 
 /** Un dispositivo nuevo: su propia base (con otro nombre) y su propio motor. */
-export async function device(name: string): Promise<Device> {
+export async function device(name: string, dbName = `incipit-${name}-${Math.random()}`): Promise<Device> {
   vi.resetModules()
   vi.doMock('../db/db', async (original) => {
     const mod = await original<DbModule>()
-    return { ...mod, db: new mod.IncipitDB(`incipit-${name}-${Math.random()}`) }
+    return { ...mod, db: new mod.IncipitDB(dbName) }
   })
   const [engine, repo, dbm, state, apim, actions, wipe, log, duplicates, enrich, queue, recountry, settings] = await Promise.all([
     import('./engine'),
@@ -114,6 +114,13 @@ export async function device(name: string): Promise<Device> {
   ])
   vi.doUnmock('../db/db')
   return { name, engine, repo, db: dbm.db, state, api: apim.api, actions, wipe, log, duplicates, enrich, queue, recountry, settings, cookies: new Map() }
+}
+
+/** Como cerrar la app y volver a abrirla: los mismos datos y cookies, con el motor recién cargado. */
+export async function restart(dev: Device): Promise<Device> {
+  const dbName = dev.db.name
+  dev.db.close()
+  return { ...(await device(dev.name, dbName)), cookies: dev.cookies }
 }
 
 /** Ejecuta algo «en» un dispositivo (sus peticiones llevan sus cookies). */

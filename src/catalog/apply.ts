@@ -4,10 +4,10 @@
  * libro de la misma obra, se funden (src/db/duplicates.ts).
  */
 import { db } from '../db/db'
-import { stamp } from '../db/repo'
+import { stamp, updateBook } from '../db/repo'
 import { mergeDuplicates } from '../db/duplicates'
 import { manualOf, noMarks, withoutManual } from '../lib/manual'
-import { WORK_GROUP } from '../lib/groups'
+import { EDITION_FIELDS, WORK_GROUP } from '../lib/groups'
 import { automatic, byUser } from '../sync/clocks'
 import type { Book, MatchConfidence, Work } from '../lib/model'
 import { toEdition, type Candidate } from './edition'
@@ -36,6 +36,17 @@ const OF_EDITION = ['pages', 'isbn', 'publisher', 'year'] as const
 export function switchEdition(book: Book, fields: Partial<Book>): Partial<Book> {
   if (!book.editionId || fields.editionId === book.editionId) return fields
   return { ...Object.fromEntries(OF_EDITION.map((k) => [k, undefined])), ...fields }
+}
+
+/**
+ * El usuario elige una edición en la ficha: queda fijada y es pedir sus datos, también sobre lo
+ * escrito a mano. Lo que la nueva no tiene (páginas, ISBN, editorial, año) se vacía.
+ */
+export async function chooseEdition(book: Book, c: Candidate): Promise<void> {
+  await db.editions.put(toEdition(c.edition, book.workId!))
+  const current = (await db.books.get(book.id)) ?? book
+  const fields = switchEdition(current, editionFields(c, book.workId!))
+  await updateBook(book.id, { ...fields, editionPinned: true, ...noMarks(EDITION_FIELDS) })
 }
 
 /** Los datos del libro que salen de la edición elegida (sin los que la edición no tiene). */
@@ -85,7 +96,8 @@ export async function applyMatch(
     const otherWork = !!book.workId && book.workId !== m.workId
     const staleSeries = otherWork && (book.seriesSource === 'wikidata' || book.seriesSource === 'openlibrary')
     // Lo que el catálogo no tiene se conserva (las páginas de Goodreads, por ejemplo).
-    const fields: Partial<Book> = pinned ? {} : m.main ? editionFields(m.main, m.workId) : { title: work.title || book.title }
+    // Al pasar a otra edición, lo que la nueva no tiene se quita (no se quedan las páginas de la anterior).
+    const fields: Partial<Book> = pinned ? {} : m.main ? switchEdition(book, editionFields(m.main, m.workId)) : { title: work.title || book.title }
     const typed = opts.replaceManual ? noMarks() : book
     const next: Book = {
       ...book,

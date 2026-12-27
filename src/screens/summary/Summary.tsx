@@ -4,10 +4,11 @@ import { formatDateDots, MONTHS, today as todayOf, yearOf } from '../../lib/date
 import type { IsoDate } from '../../lib/model'
 import { seasonName, seasonOf, stepSeason, summarize, type Period } from '../../lib/stats'
 import { t } from '../../strings'
-import { Cover } from '../../ui/Cover'
+import { Cover, coverLabel } from '../../ui/Cover'
 import { Section } from '../../ui/Section'
 import { Segmented } from '../../ui/Segmented'
 import { useToast } from '../../ui/Toast'
+import { useIncremental } from '../../ui/useIncremental'
 import { Link } from '../../ui/TabBar'
 import { buckets, exportData, exportPeriodLabel } from '../../export/data'
 import { FORMATS, renderSummary, TEMPLATES, type ExportFormat, type Template } from '../../export/render'
@@ -94,6 +95,9 @@ export function Summary() {
   const summary = useMemo(() => (books && readings ? summarize(books, readings, period, today) : null), [books, readings, period, today])
   const favorite = summary?.favorites.find((b) => b.id === favoriteId) ?? summary?.favorites[0]
   const data = useMemo(() => (summary ? exportData(summary, period, favorite, today) : null), [summary, favorite?.id])
+  // Los libros del periodo, una vez cada uno. Sus portadas se pintan por tandas (con «Siempre» son miles).
+  const distinct = useMemo(() => [...new Map(summary?.entries.map((e) => [e.book.id, e.book])).values()], [summary])
+  const read = useIncremental(distinct.length, `resumen|${JSON.stringify(period)}`)
 
   // El calendario son meses con fecha: sin ninguna, no se ofrece. «Géneros», con dos al menos.
   const templates = (Object.keys(TEMPLATES) as Template[]).filter(
@@ -141,13 +145,19 @@ export function Summary() {
     setBusy('Preparando la imagen…')
     // Si mientras se dibuja cambia el periodo, la plantilla o el formato, el resultado ya no vale.
     const started = fingerprint
+    // El aviso cambia como mucho diez veces por segundo: con cada portada se repintaba todo el Resumen.
+    let shown = 0
     try {
       const canvas = await renderSummary(
         data,
         format,
         settings.accent,
         undefined,
-        (done, total) => setBusy(done < total ? `Descargando portadas: ${done} de ${total}` : 'Dibujando la imagen…'),
+        (done, total) => {
+          if (done < total && performance.now() - shown < 100) return
+          shown = performance.now()
+          setBusy(done < total ? `Descargando portadas: ${done} de ${total}` : 'Dibujando la imagen…')
+        },
         chosen,
       )
       const blob = await new Promise<Blob>((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error('Sin imagen'))), 'image/png'))
@@ -175,7 +185,6 @@ export function Summary() {
   const file = image ? new File([image.blob], fileName, { type: 'image/png' }) : null
   const canShare = !!file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
   const previous = previousPeriod(period)
-  const distinct = [...new Map(summary.entries.map((e) => [e.book.id, e.book])).values()]
   const genres = byMainGenre(distinct)
   const withoutGenre = distinct.length - genres.reduce((s, g) => s + g.books.length, 0)
   let n = 1
@@ -401,13 +410,14 @@ export function Summary() {
 
           <Section n={n++} title="Leídos" aside={distinct.length} />
           <ul className="cover-grid summary-covers">
-            {distinct.map((book) => (
+            {distinct.slice(0, read.count).map((book) => (
               <li key={book.id}>
-                <Link to={{ name: 'book', id: book.id }} aria-label={book.title}>
+                <Link to={{ name: 'book', id: book.id }} aria-label={coverLabel(book)}>
                   <Cover book={book} />
                 </Link>
               </li>
             ))}
+            {read.more && <li ref={read.sentinel} className="list-sentinel" aria-hidden="true" />}
           </ul>
         </>
       )}

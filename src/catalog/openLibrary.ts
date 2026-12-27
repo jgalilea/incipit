@@ -32,6 +32,8 @@ export interface FetchOptions {
   retries?: number
   /** Leer la respuesta como texto (la BNE responde en XML). */
   text?: boolean
+  /** Lo que se guarda y se devuelve de una respuesta correcta, para no arrastrar lo que no se usa. */
+  trim?: (body: unknown) => unknown
   /** Cabeceras extra (Wikidata pide un Accept concreto). */
   headers?: Record<string, string>
   /**
@@ -159,13 +161,44 @@ async function slot(host: string, background = false, signal?: AbortSignal): Pro
   }
 }
 
-/** Para las pruebas: vacía las colas y las esperas por sitio. */
+/**
+ * Lo respondido hace poco, solo en memoria: volver atrás a una búsqueda no la repite. Guarda y entrega
+ * copias (quien la recibe puede cambiarla sin tocar lo guardado) y solo respuestas correctas: los errores
+ * no se apuntan.
+ */
+export function memoryCache<T>(max = 20, maxAge = 10 * 60_000) {
+  const entries = new Map<string, { at: number; value: T }>()
+  const cache = {
+    get(key: string): T | undefined {
+      const hit = entries.get(key)
+      if (!hit) return undefined
+      entries.delete(key)
+      if (Date.now() - hit.at >= maxAge) return undefined
+      // Al final de la cola: se van las que hace más que no se usan.
+      entries.set(key, hit)
+      return structuredClone(hit.value)
+    },
+    set(key: string, value: T): void {
+      entries.delete(key)
+      entries.set(key, { at: Date.now(), value: structuredClone(value) })
+      if (entries.size > max) entries.delete(entries.keys().next().value!)
+    },
+    clear: () => entries.clear(),
+  }
+  return cache
+}
+
+/** Las últimas búsquedas de Buscar. */
+const searches = memoryCache<{ numFound: number; docs: OLSearchDoc[] }>()
+
+/** Para las pruebas: vacía las colas, las esperas por sitio y lo recordado. */
 export function resetSlots(): void {
   running.clear()
   waiting.clear()
   cooldown.clear()
   lastBackground.clear()
   inFlight.clear()
+  searches.clear()
   setLeaving(false)
 }
 
@@ -224,6 +257,7 @@ export async function olJson<T>(pathOrUrl: string, opts: FetchOptions = {}): Pro
 /** La promesa, o un error «Cancelado» en cuanto se cancele la señal (y entonces avisa con `onAbort`). */
 function untilAborted<T>(p: Promise<T>, signal: AbortSignal, abandoned: () => void = () => undefined): Promise<T> {
   if (signal.aborted) {
+    p.catch(() => undefined)
     abandoned()
     return Promise.reject(new CatalogError('Cancelado', 'aborted'))
   }
@@ -291,6 +325,7 @@ async function request<T>(url: string, opts: FetchOptions): Promise<T | null> {
       let body: T
       try {
         body = (opts.text ? await res.text() : await res.json()) as T
+        if (opts.trim) body = opts.trim(body) as T
       } catch {
         // Un 200 con HTML (página de error, portal cautivo): ni se usa ni se guarda.
         lastError = new CatalogError(`${site} devolvió una respuesta que no se entiende`, 'server')
@@ -390,7 +425,6 @@ const SEARCH_FIELDS = [
   'first_publish_year',
   'edition_count',
   'cover_i',
-  'subject',
   'editions',
   'editions.key',
   'editions.title',
@@ -415,7 +449,13 @@ export async function searchWorks(q: string, opts: FetchOptions & { limit?: numb
     limit: String(opts.limit ?? 20),
     offset: String(opts.offset ?? 0),
   })
-  const res = await olJson<{ numFound: number; docs: OLSearchDoc[] }>(`/search.json?${params}`, opts)
+  const url = `/search.json?${params}`
+  // Con `persist` (la importación) ya se guarda en IndexedDB.
+  let res = opts.persist ? undefined : searches.get(url)
+  if (!res) {
+    res = (await olJson<{ numFound: number; docs: OLSearchDoc[] }>(url, opts)) ?? undefined
+    if (res && !opts.persist) searches.set(url, res)
+  }
   return { total: res?.numFound ?? 0, docs: (res?.docs ?? []).filter((d) => d.key && d.title) }
 }
 
@@ -434,7 +474,8 @@ export async function exploreWorks(genre: GenreId, opts: FetchOptions & { offset
     q: `${subjects} language:spa`,
     sort: 'readinglog',
     lang: 'es',
-    fields: SEARCH_FIELDS,
+    // Los temas solo hacen falta aquí (themes.ts descarta con ellos) y pesan mucho.
+    fields: `${SEARCH_FIELDS},subject`,
     limit: String(EXPLORE_PAGE),
     offset: String(opts.offset ?? 0),
   })
@@ -472,13 +513,47 @@ export const getEditionByIsbn = async (isbn: string, opts?: FetchOptions) =>
   isIsbn(isbn) ? olJson<OLEdition>(`/isbn/${isbn}.json`, opts) : null
 export const getAuthor = async (key: string, opts?: FetchOptions) => (isAuthorKey(key) ? olJson<OLAuthor>(`${key}.json`, opts) : null)
 
+/**
+ * Lo que la app lee de una edición (el tipo obliga a que estén todos los campos de `OLEdition`). Open
+ * Library manda mucho más (índice, fuentes, clasificaciones…): sin ello, lo guardado ocupa un tercio.
+ */
+const EDITION_FIELDS = Object.keys({
+  key: true,
+  title: true,
+  subtitle: true,
+  publishers: true,
+  publish_date: true,
+  isbn_13: true,
+  isbn_10: true,
+  number_of_pages: true,
+  covers: true,
+  languages: true,
+  physical_format: true,
+  edition_name: true,
+  series: true,
+  works: true,
+} satisfies Record<keyof OLEdition, true>) as (keyof OLEdition)[]
+
+type EditionPage = { entries?: OLEdition[]; size?: number }
+
+export function trimEditions(body: unknown): EditionPage {
+  const page = (body ?? {}) as EditionPage
+  if (!Array.isArray(page.entries)) return page
+  return {
+    size: page.size,
+    entries: page.entries.map(
+      (e) => Object.fromEntries(EDITION_FIELDS.filter((k) => e?.[k] !== undefined).map((k) => [k, e[k]])) as unknown as OLEdition,
+    ),
+  }
+}
+
 /** Todas las ediciones de una obra, paginadas (algunas tienen más de 1.000: Dune daba error sin paginar). */
 export async function getEditions(workId: string, opts: FetchOptions & { max?: number } = {}): Promise<OLEdition[]> {
   const all: OLEdition[] = []
   if (!isWorkId(workId)) return all
   const max = opts.max ?? 1200
   for (let offset = 0; offset < max; offset += 200) {
-    const page = await olJson<{ entries?: OLEdition[]; size?: number }>(`/works/${workId}/editions.json?limit=200&offset=${offset}`, opts)
+    const page = await olJson<EditionPage>(`/works/${workId}/editions.json?limit=200&offset=${offset}`, { ...opts, trim: trimEditions })
     const entries = page?.entries ?? []
     all.push(...entries)
     if (entries.length < 200) break

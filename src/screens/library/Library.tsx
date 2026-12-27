@@ -5,15 +5,19 @@ import { STATUSES, type Book, type Reading } from '../../lib/model'
 import { openReading } from '../../lib/readings'
 import { navigate } from '../../router'
 import { STATUS_PLURAL, t } from '../../strings'
-import { Cover } from '../../ui/Cover'
+import { Cover, coverLabel } from '../../ui/Cover'
 import { Icon } from '../../ui/Icon'
 import { Section } from '../../ui/Section'
 import { Link } from '../../ui/TabBar'
+import { useIncremental } from '../../ui/useIncremental'
 import { ImportProgress } from '../import/ImportProgress'
 import { FinishedRow, ReadingRow } from './ReadingRow'
 import { YearNotice } from './YearNotice'
 import { SyncMark } from '../../ui/SyncMark'
 import { CheckNotice } from './CheckNotice'
+
+// El recordatorio de copia se carga aparte (el arranque tiene presupuesto); si no llega, no sale.
+const loadBackupNotice = () => import('./BackupNotice').then((m) => m.default)
 
 /** Leídos de un año: cada lectura cuenta en el año en que termina. Orden por fecha de fin. */
 export function readInYear(books: Book[], readings: Map<string, Reading[]>, year: number): { book: Book; end: string }[] {
@@ -34,6 +38,11 @@ export function Library() {
   const [finished, setFinished] = useState<string[]>([])
   const now = today()
   const year = yearOf(now)
+  const [BackupNotice, setBackupNotice] = useState<Awaited<ReturnType<typeof loadBackupNotice>> | null>(null)
+  const hasBooks = !!books?.length
+  useEffect(() => {
+    if (hasBooks) void loadBackupNotice().then((C) => setBackupNotice(() => C)).catch(() => undefined)
+  }, [hasBooks])
 
   useEffect(() => {
     if (!editing) return
@@ -61,6 +70,8 @@ export function Library() {
   }, [books])
 
   const thisYear = useMemo(() => (books && readings ? readInYear(books, readings, year) : []), [books, readings, year])
+  // Sus portadas, por tandas: en un año de muchas lecturas (o recién importado) son cientos.
+  const grid = useIncremental(thisYear.length, `biblioteca|${year}`)
 
   if (!books || !readings) return <main className="screen" aria-busy="true" />
 
@@ -116,6 +127,7 @@ export function Library() {
               ),
             )}
 
+            {BackupNotice && <BackupNotice books={books.length} />}
             <YearNotice books={books} readings={readings} today={now} />
             <CheckNotice books={books} />
 
@@ -144,13 +156,14 @@ export function Library() {
               <p className="empty">{t.library.noneThisYear}</p>
             ) : (
               <ul className="cover-grid">
-                {thisYear.map(({ book }) => (
+                {thisYear.slice(0, grid.count).map(({ book }) => (
                   <li key={book.id}>
-                    <Link to={{ name: 'book', id: book.id }} aria-label={book.title}>
+                    <Link to={{ name: 'book', id: book.id }} aria-label={coverLabel(book)}>
                       <Cover book={book} />
                     </Link>
                   </li>
                 ))}
+                {grid.more && <li ref={grid.sentinel} className="list-sentinel" aria-hidden="true" />}
               </ul>
             )}
           </div>

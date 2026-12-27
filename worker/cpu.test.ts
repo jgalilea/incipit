@@ -8,16 +8,20 @@
  * recibe `tooLarge` y el cliente lo parte (src/sync/engine.test.ts).
  *
  * El presupuesto aquí es de 6 ms: en producción cada petición suma ~2 ms más
- * (lo que se vio en las analíticas de Cloudflare con peticiones mínimas).
+ * (lo que se vio en las analíticas de Cloudflare con peticiones mínimas). En CI
+ * se ajusta a lo lenta que sea la máquina (worker/test/budget.ts).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LIMITS, type WireRecord } from '../src/sync/protocol'
 import type { SyncRecord } from '../src/sync/merge'
 import { SoftAuthenticator } from './test/authenticator'
+import { cpuBudget, measureReference } from './test/budget'
 import { Device, makeEnv, ORIGIN } from './test/helpers'
 import type { Env } from './env'
 
-const BUDGET_MS = 6
+const BASE_MS = 6
+/** El de esta máquina: se calcula antes de las pruebas. */
+let budgetMs = BASE_MS
 
 /**
  * Tiempo de CPU de este proceso, en ms. No el reloj de pared: con toda la batería
@@ -28,6 +32,11 @@ function cpuNow(): number {
   return (u.user + u.system) / 1000
 }
 
+beforeAll(() => {
+  const reference = measureReference(cpuNow)
+  budgetMs = cpuBudget(BASE_MS, reference, !!process.env.CI)
+  console.log(`referencia: ${reference.toFixed(2)} ms · presupuesto: ${budgetMs.toFixed(1)} ms`)
+})
 beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ success: true, hostname: 'incipit.test' }))
 })
@@ -118,7 +127,7 @@ function fullBatch(make: (i: number) => SyncRecord, kind: WireRecord['kind'] = '
   return out
 }
 
-describe(`presupuesto de CPU por petición (≤ ${BUDGET_MS} ms en el peor caso admitido)`, () => {
+describe(`presupuesto de CPU por petición (≤ ${BASE_MS} ms en el peor caso admitido)`, () => {
   it('subir un lote lleno de libros nuevos', async () => {
     const t = timedEnv()
     let round = 0
@@ -135,7 +144,7 @@ describe(`presupuesto de CPU por petición (≤ ${BUDGET_MS} ms en el peor caso 
       return spent
     })
     console.log(`subir lote lleno: ${ms.toFixed(1)} ms`)
-    expect(ms).toBeLessThan(BUDGET_MS)
+    expect(ms).toBeLessThan(budgetMs)
   })
 
   it('fundir un lote lleno en el que todos los campos de todos los libros chocan (lo más caro)', async () => {
@@ -150,7 +159,7 @@ describe(`presupuesto de CPU por petición (≤ ${BUDGET_MS} ms en el peor caso 
       expect((await d.sync(0, clash)).status).toBe(200)
     })
     console.log(`fundir lote lleno con choques en todos los campos: ${ms.toFixed(1)} ms`)
-    expect(ms).toBeLessThan(BUDGET_MS)
+    expect(ms).toBeLessThan(budgetMs)
   })
 
   it('fundir el máximo de lecturas pequeñas', async () => {
@@ -170,7 +179,7 @@ describe(`presupuesto de CPU por petición (≤ ${BUDGET_MS} ms en el peor caso 
       expect((await d.sync(0, base.map((w, k) => ({ ...w, data: reading(k, 1 + Math.abs(i)) })))).status).toBe(200)
     })
     console.log(`fundir ${LIMITS.pushBatch} lecturas: ${ms.toFixed(1)} ms`)
-    expect(ms).toBeLessThan(BUDGET_MS)
+    expect(ms).toBeLessThan(budgetMs)
   })
 
   it('un registro del tamaño máximo (64 KB), nuevo y fundido', async () => {
@@ -182,7 +191,7 @@ describe(`presupuesto de CPU por petición (≤ ${BUDGET_MS} ms en el peor caso 
       expect((await d.sync(0, [{ kind: 'book', id: 'big', data: big(Math.abs(i)) }])).status).toBe(200)
     })
     console.log(`registro de 64 KB: ${ms.toFixed(1)} ms`)
-    expect(ms).toBeLessThan(BUDGET_MS)
+    expect(ms).toBeLessThan(budgetMs)
   })
 
   it('bajar una página llena (hasta 500 registros o el tope de bytes)', async () => {
@@ -207,7 +216,7 @@ describe(`presupuesto de CPU por petición (≤ ${BUDGET_MS} ms en el peor caso 
       expect(r.body.more).toBe(true)
     })
     console.log(`bajar página llena: ${ms.toFixed(1)} ms`)
-    expect(ms).toBeLessThan(BUDGET_MS)
+    expect(ms).toBeLessThan(budgetMs)
   })
 
   it('cuentas, sesiones y passkeys', async () => {
@@ -235,7 +244,7 @@ describe(`presupuesto de CPU por petición (≤ ${BUDGET_MS} ms en el peor caso 
     results['entrar con passkey'] = cpuNow() - t0 - t.dbTime()
     results['datos de la cuenta'] = await cpu(t, () => phone.request('GET', '/api/account'))
     console.log(Object.entries(results).map(([k, v]) => `${k}: ${v.toFixed(1)} ms`).join(' · '))
-    for (const [what, ms] of Object.entries(results)) expect(ms, what).toBeLessThan(BUDGET_MS)
+    for (const [what, ms] of Object.entries(results)) expect(ms, what).toBeLessThan(budgetMs)
   })
 })
 
@@ -256,6 +265,6 @@ describe('CPU de traducir', () => {
     let n = 0
     const ms = await cpu(t, () => new Device(t.env, 'x', ORIGIN, `10.3.0.${++n}`).request('POST', '/api/translate', { workId: 'OL1W' }))
     console.log(`traducir: ${ms.toFixed(1)} ms`)
-    expect(ms).toBeLessThan(BUDGET_MS)
+    expect(ms).toBeLessThan(budgetMs)
   })
 })
