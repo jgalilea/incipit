@@ -34,8 +34,8 @@ test('recorrido básico', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { persisted: number }
     w.persisted = 0
-    if (!navigator.storage) Object.defineProperty(navigator, 'storage', { value: {} })
-    Object.defineProperty(navigator.storage, 'persist', { value: async () => (w.persisted++, true), configurable: true })
+    // En el prototipo: WebKit puede volver a crear `navigator.storage`, y lo puesto en el objeto se pierde.
+    StorageManager.prototype.persist = async () => (w.persisted++, true)
   })
   await page.route(/^https?:\/\/(?!localhost)/, (route) => route.abort())
   await mockOpenLibrary(page)

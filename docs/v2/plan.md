@@ -313,9 +313,9 @@ Decidido el 26-12-2026 (opción A): **GitHub Actions prueba y publica**. Hoy Wor
 su cuenta y solo hace la build. Descartada la B (Workers Builds sigue publicando, con `main` protegida y *pull requests*).
 - [ ] Flujo de GitHub Actions en cada push a `main`: tipos, pruebas, build y extremo a extremo; solo si todo pasa,
   `npx cf deploy --prebuilt`. El token, solo en el paso de publicar.
-  Escrito (`.github/workflows/publicar.yml`). **Ejecutado una vez (27-12-2026): falló en las pruebas de lógica y no
-  publicó** (`publicar` omitido; `cdf60c6` lo publicó Workers Builds). El fallo era real y está arreglado en local
-  (`sincronizacion.md` §8). Se marca cuando publique bien.
+  Escrito (`.github/workflows/publicar.yml`). **Ejecutado dos veces (27-12-2026): fallaron las pruebas y no publicó**
+  (`publicar` omitido; publicó Workers Builds). La primera encontró un fallo real (`sincronizacion.md` §8); la segunda, uno
+  de la prueba de WebKit. Arreglados. Se marca cuando publique bien.
 - [ ] Usuario: crear un token de Cloudflare con los permisos mínimos y guardarlo como secreto del repositorio en GitHub
   (nunca en un archivo: el repositorio es público).
 - [ ] Usuario: desconectar la publicación automática de Workers Builds, cuando el flujo nuevo haya publicado bien una vez
@@ -354,8 +354,9 @@ Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
 ### 5.5 Otros navegadores
 - [x] Pruebas automáticas en Firefox y WebKit (perfil de iPhone): el recorrido básico, escrito para local y para el flujo de
   GitHub. En local pasa en Chromium y Firefox.
-- [ ] Primera ejecución en WebKit: no arranca en el equipo del usuario, así que **sin probar hasta que se ejecute en
-  GitHub**.
+- [x] Primera ejecución en WebKit (27-12-2026): el recorrido pasa. En GitHub falló solo el espía de la prueba (WebKit vuelve a
+  crear `navigator.storage`); la app no tenía ningún fallo. En el equipo del usuario WebKit solo arranca con bibliotecas de
+  Ubuntu extraídas aparte.
 - [x] Firefox ya no pide almacenamiento persistente en la primera visita (solo cuando hay libros).
 - [ ] Usuario: prueba real en iPhone y Firefox (cámara, passkeys, app instalada, compartir): lista en
   [README.md](README.md).
