@@ -1,8 +1,8 @@
 /**
  * Motor de sincronización (docs/v2/sincronizacion.md §4).
  *
- * - Sube los registros pendientes (`dirty = 1`) en lotes, aplica lo que vuelve
- *   fundiéndolo campo a campo con lo local y guarda el cursor del servidor.
+ * - Sube los registros pendientes (`dirty = 1`) en lotes (cada libro, con sus
+ *   lecturas), aplica lo que vuelve fundiéndolo campo a campo con lo local y guarda el cursor del servidor.
  *   Repite mientras quede algo por bajar o por subir.
  * - Un registro deja de estar pendiente solo si no cambió mientras viajaba.
  * - Los libros recibidos se revisan (normalize.ts) al acabar la bajada, nunca con una página a medias.
@@ -104,23 +104,51 @@ export function sanitizeIncoming(w: WireRecord): Row | null {
   return clean
 }
 
-/** Los pendientes de subir, hasta el tope de registros y de bytes. */
-async function collectDirty(maxRecords: number, maxBytes: number, skip: Set<string>): Promise<WireRecord[]> {
-  const out: WireRecord[] = []
-  let bytes = 0
-  for (const kind of KINDS) {
-    const rows = await TABLES[kind]().where('dirty').equals(1).limit(maxRecords + skip.size).toArray()
-    for (const row of rows) {
-      if (out.length >= maxRecords) return out
-      if (skip.has(`${kind}:${row.id}`)) continue
-      const data = stripLocal(row)
-      const size = JSON.stringify(data).length
-      if (out.length && bytes + size > maxBytes) return out
+/**
+ * Los pendientes de subir, hasta el tope de registros y de bytes.
+ *
+ * Cada libro va en la misma petición que sus lecturas pendientes (el servidor la escribe de una vez): si
+ * no, otro dispositivo que sincronizara a media subida recibiría un «Leyendo» sin su lectura y lo pasaría
+ * a «Pendiente». Si un libro y sus lecturas no caben en una petición, van antes las lecturas: sueltas, a
+ * quien aún no tiene el libro no le cambian nada.
+ */
+function collectDirty(maxRecords: number, maxBytes: number, skip: Set<string>): Promise<WireRecord[]> {
+  // En una transacción: un libro y sus lecturas, del mismo momento.
+  return db.transaction('r', db.books, db.readings, db.settings, async () => {
+    const out: WireRecord[] = []
+    let bytes = 0
+    const wire = (kind: RecordKind, row: Row): WireRecord => ({ kind, id: row.id, data: stripLocal(row) })
+    const wanted = (kind: RecordKind, rows: Row[]) => rows.filter((r) => r.dirty && !skip.has(`${kind}:${r.id}`))
+    const pending = async (kind: RecordKind, limit: number) =>
+      wanted(kind, await TABLES[kind]().where('dirty').equals(1).limit(limit).toArray())
+    /** Los añade todos o ninguno. Un registro solo entra siempre en una petición vacía, aunque pase de bytes. */
+    const add = (records: WireRecord[]): boolean => {
+      const size = records.reduce((n, r) => n + JSON.stringify(r.data).length, 0)
+      const alone = !out.length && records.length === 1
+      if (out.length + records.length > maxRecords || (bytes + size > maxBytes && !alone)) return false
       bytes += size
-      out.push({ kind, id: row.id, data })
+      out.push(...records)
+      return true
     }
-  }
-  return out
+
+    for (const row of await pending('settings', maxRecords + skip.size)) if (!add([wire('settings', row)])) return out
+
+    for (const row of await pending('book', maxRecords + skip.size)) {
+      // Solo las lecturas de los libros que se van a subir, por su índice.
+      const readings = wanted('reading', (await TABLES.reading().where('bookId').equals(row.id).toArray()) as Row[])
+      const group = [...readings.map((r) => wire('reading', r)), wire('book', row)]
+      if (add(group)) continue
+      // No cabe ni en una petición vacía: las lecturas que quepan; el libro, cuando ya no quede ninguna.
+      if (!out.length) for (const record of group) if (!add([record])) break
+      return out
+    }
+
+    // Lo que quede de sitio, para las lecturas cuyo libro no está pendiente (o está apartado, o ya no existe).
+    const sent = new Set(out.filter((r) => r.kind === 'reading').map((r) => r.id))
+    for (const row of await pending('reading', maxRecords + skip.size + sent.size))
+      if (!sent.has(row.id) && !add([wire('reading', row)])) break
+    return out
+  })
 }
 
 /** Cuántos de los registros subidos siguen pendientes. */

@@ -116,19 +116,29 @@ En el servidor, por petición:
 
 En el navegador (`src/sync/engine.ts`):
 
-- Sube los registros con `dirty = 1` (de 200 en 200), aplica lo que vuelve fundiéndolo con lo local, guarda el cursor y
-  repite mientras haya `more` o queden pendientes.
+- Sube los registros con `dirty = 1` en lotes (150 registros y 64 KB como mucho), aplica lo que vuelve fundiéndolo con lo
+  local, guarda el cursor y repite mientras haya `more` o queden pendientes.
+- **Orden de subida** (fase 5, 27-12-2026, decidido por el usuario): los ajustes; después cada libro pendiente **en la misma
+  petición que sus lecturas pendientes** (el servidor la escribe en una transacción); al final, las lecturas cuyo libro no
+  está pendiente, está apartado o no existe. Si un libro y sus lecturas no caben ni en una petición vacía (más de 149
+  lecturas, 64 KB, o un lote partido por un fallo del servidor), van **antes las lecturas**, en las peticiones que haga
+  falta, y el libro al final. Activar pide menos: 5, 15, 41 y 67 peticiones con 300, 1.000, 3.000 y 5.000 libros (antes 6,
+  18, 51 y 83), porque así se llenan a la vez el tope de registros y el de bytes.
 - Un registro deja de estar pendiente solo si no ha cambiado mientras viajaba (mismo `updatedAt`).
 - Los registros que llegan se limpian con `src/backup/sanitize.ts`, como una copia importada.
 - **Los libros se revisan al acabar la bajada** (fase 5): los libros llegan antes que sus lecturas, y revisados con media
   biblioteca, los «Leyendo» pasaban a «Pendiente». Los que faltan por revisar se apuntan en `meta` (`normalizePending`)
   en la misma transacción que se guardan, así que cerrar la app a media bajada no los pierde.
-  - **Límite conocido:** «la bajada ha acabado» no quiere decir que el servidor lo tenga todo. Si un dispositivo sube un
-    lote grande (la primera vez, o una importación entre dos ya vinculados) y otro sincroniza a medias, recibe libros cuyas
-    lecturas aún no han subido: los «Leyendo» pasan a «Pendiente», eso se sube, y se arregla cuando el primero termina
-    (reproducido en la revisión con 200 libros: 119 afectados, todos restaurados al final; ya pasaba antes de la fase 5).
-    Un arreglo de raíz sería subir cada libro junto con sus lecturas (`collectDirty`): **no está hecho**, lo decide el
-    usuario.
+  - Sigue haciendo falta aunque cada libro suba con sus lecturas: la bajada va por páginas de 500, y las cuentas subidas
+    antes tienen primero los libros y después las lecturas.
+  - **Lo que queda** de «Leyendo» → «Pendiente» u otro estado visto a medias, siempre con arreglo al terminar la subida:
+    - un dispositivo con la versión anterior sigue subiendo primero los libros (y lo que dejó así a medias en el servidor);
+    - un libro que no cabe con sus lecturas en una petición: las lecturas llegan antes. A quien no tiene el libro no le
+      cambian nada; quien **ya lo tenía** ajusta su estado a esas lecturas y lo sube, normalmente al mismo que tiene el
+      primero (prueba en `uploadOrder.test.ts`). No está garantizado si llega solo una parte del historial;
+    - una lectura que el servidor no admite ni sola (se aparta): su libro llega sin ella;
+    - si dos dispositivos escriben los mismos registros a la vez, el servidor aplica los que chocan en una segunda
+      transacción.
 - **Sin espacio** (`quota` o `serverFull`, fase 5): se deja de subir y se sigue bajando con el mismo cursor; lo local queda
   pendiente y el error, a la vista (no cuenta como sincronizado). Los avisos automáticos solo bajan; abrir la app o
   «Sincronizar ahora» vuelven a probar a subir. Si ni bajando responde, no se reintenta solo.
@@ -241,7 +251,7 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
   middleware de relojes, que necesita cada escritura.
 - **Duplicados al juntar bibliotecas:** además de la misma obra, el mismo id de Goodreads (el mismo CSV importado en los
   dos dispositivos). Las notas iguales no se repiten al fundir. `mergeDuplicates` vive en `src/db/duplicates.ts`.
-- **Lote de subida:** como mucho 150 registros y 64 KB (el Worker tiene 10 ms de CPU; antes eran 200 registros y 200 KB);
+- **Lote de subida** (cada libro con sus lecturas, §4): como mucho 150 registros y 64 KB (el Worker tiene 10 ms de CPU; antes eran 200 registros y 200 KB);
   si el servidor responde «demasiado grande» o no admite el lote, se parte, y un registro que no cabe o no le vale solo
   se aparta (y se avisa con cuántos).
 

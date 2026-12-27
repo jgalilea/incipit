@@ -249,7 +249,7 @@ Decidido al construir (revisable):
 
 ## Fase 5: decidido al construir (27-12-2026)
 
-En la rama `fase-5`, sin unir. Lo marcado «usuario» se decidió al aprobar el plan (requisitos.md, ronda 22); el resto se
+Unida a `main` el 27-12-2026 (con permiso del usuario). Lo marcado «usuario» se decidió al aprobar el plan (requisitos.md, ronda 22); el resto se
 puede revisar.
 
 - **Publicar:** dos trabajos. `pruebas` (tipos, lógica, CPU, build, e2e y `cf deploy --dry-run`) no tiene secretos;
@@ -261,7 +261,9 @@ puede revisar.
   minutos, en memoria); el primer resultado se adelanta tras 0,8 s (usuario), aunque gasta peticiones si no se abre; de las
   ediciones se guardan solo los campos que se usan; los «Leídos» van por tandas. La imagen se dibuja como antes: reducir
   al descodificar la hacía más lenta ([analisis.md](analisis.md) §13).
-- **Listas virtualizadas: sin decidir.** Recomendación: no hacerlas.
+- **Listas virtualizadas: no** (usuario, 27-12-2026). Se quedan las tandas y `content-visibility`.
+- **Cada libro sube con sus lecturas** (usuario, 27-12-2026), en la misma petición, para que otro dispositivo que
+  sincronice a media subida no pase un «Leyendo» a «Pendiente» ([sincronizacion.md](sincronizacion.md) §4).
 - **Registros borrados:** no se purgan (podrían resucitar libros en otro dispositivo).
 - **«Cambiar edición»** vacía lo que la nueva edición no tiene.
 - **Sin espacio en la cuenta:** se sigue bajando y lo local queda pendiente.

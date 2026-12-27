@@ -1,6 +1,8 @@
 /**
  * Vincular un dispositivo vacío a una biblioteca de varias páginas: no sube nada ni cambia ningún estado.
  * Los libros llegan antes que sus lecturas y se revisaban con la bajada a medias (encontrado al medir, fase 5).
+ * Hoy cada libro sube con sus lecturas (uploadOrder.test.ts), pero las cuentas subidas antes siguen así en el
+ * servidor: aquí se suben primero los libros y después las lecturas, como hacía la versión anterior.
  */
 import { describe, expect, it } from 'vitest'
 import { activate, device, linkWithKey, live, restart, setupDevices, sync, TODAY, type Device } from './testing'
@@ -13,13 +15,18 @@ const READING = 20
 /** Una biblioteca de más de 500 registros, con libros «Leyendo» al principio (primera página). */
 async function library(broken?: string) {
   const movil = await device('movil')
+  const id = (i: number) => `b${String(i).padStart(4, '0')}`
   await movil.db.transaction('rw', movil.db.books, movil.db.readings, async () => {
-    for (let i = 0; i < BOOKS; i++)
-      await movil.repo.addBook({ id: `b${String(i).padStart(4, '0')}`, title: `Libro ${i}`, authors: ['X'], source: 'manual' }, i < READING ? 'reading' : 'toRead', TODAY)
+    for (let i = 0; i < BOOKS; i++) await movil.repo.addBook({ id: id(i), title: `Libro ${i}`, authors: ['X'], source: 'manual' }, 'toRead', TODAY)
+    for (let i = 0; i < READING; i++) await movil.db.books.update(id(i), { status: 'reading' })
   })
   // Un «Leyendo» sin ninguna lectura, ya antes de subir: viaja solo en la primera página.
   if (broken) await movil.db.books.update(broken, { status: 'reading' })
-  return { movil, key: await activate(movil) }
+  const key = await activate(movil)
+  for (let i = 0; i < READING; i++)
+    await movil.db.readings.put({ id: `r${id(i)}`, bookId: id(i), start: TODAY, end: null, result: 'ongoing', progress: [], updatedAt: movil.repo.stamp(), deleted: 0 })
+  await sync(movil)
+  return { movil, key }
 }
 
 function spy(dev: Device, cutAt = 0) {

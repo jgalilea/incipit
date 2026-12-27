@@ -43,15 +43,15 @@ Material de apoyo:
   llegan a los libros que se añadan o importen desde esta versión. El usuario ya ha probado el escáner y la traducción en su
   móvil (26-12-2026), y lo demás («Funciona todo»): **terminada**.
 
-- **Fase 5 (rendimiento, arreglos y resto): construida en la rama local `fase-5`, sin commit, sin unir y sin desplegar. No
+- **Fase 5 (rendimiento, arreglos y resto): unida a `main` el 27-12-2026 (con permiso del usuario). No
   está terminada.** Hecho: el flujo de GitHub Actions (sin ejecutar nunca), medidas y optimizaciones (`analisis.md` §13),
   los fallos conocidos, el recorrido básico en Chromium y Firefox, el recordatorio de copia, el guion para medir Google
   Books (sin clave, sin medir) y el README del repositorio. En local (27-12-2026, copia limpia sin `.dev.vars` ni
-  `datos/`): tipos bien, 887 pruebas de lógica (7 saltadas; en este equipo, 888 y 6) y 7 de CPU, 112 e2e (12 saltadas,
+  `datos/`): tipos bien, 895 pruebas de lógica (7 saltadas; en este equipo, 896 y 6) y 7 de CPU, 112 e2e (12 saltadas,
   entre ellas WebKit), `cf deploy --dry-run` bien y `npm audit` sin avisos.
-  **Falta, y depende del usuario:** los secretos en GitHub, unir y subir, desconectar Workers Builds, comprobar que un
-  fallo impide publicar, la prueba en iPhone y Firefox, la primera ejecución de WebKit (en GitHub), la clave de Google
-  Books y decidir sobre las listas virtualizadas (se recomienda no hacerlas). **Hasta desconectarlo, Workers Builds sigue
+  **Falta, y depende del usuario:** los secretos en GitHub, desconectar Workers Builds, comprobar que un
+  fallo impide publicar, la prueba en iPhone y Firefox, la primera ejecución de WebKit (en GitHub) y la clave de Google
+  Books. El 27-12-2026 el usuario decidió no virtualizar las listas y que cada libro suba con sus lecturas (hecho). **Hasta desconectarlo, Workers Builds sigue
   publicando cada push a `main`, sin probarlo.**
 
 ### Qué hay
@@ -107,7 +107,7 @@ local, el secreto de Turnstile sale de `.dev.vars` (copia `.dev.vars.example`) y
    independientes. El usuario ya la usa con el móvil y el ordenador; falta que pruebe a desvincular un dispositivo y a
    borrar los datos de sincronización (condición de «terminada»).
 5. **Fase 4**: unida a `main` el 25-12-2026. **Terminada el 26-12-2026.**
-   **Fase 5**: construida en la rama `fase-5`. Siguiente: que el usuario la revise y dé permiso para el commit; luego,
+   **Fase 5**: unida a `main` el 27-12-2026. Siguiente:
    los pasos de «Publicar con GitHub Actions» y «Prueba en un iPhone y en Firefox», más abajo, y la medida de Google Books
    ([herramientas](../../herramientas/README.md)). Ver [plan.md](plan.md).
 

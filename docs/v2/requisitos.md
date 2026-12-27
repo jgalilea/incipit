@@ -245,6 +245,11 @@ respondía):
 
 Y para terminar: «Plan aprobado».
 
+Sobre los dos puntos que quedaban sin decidir (27-12-2026; las listas virtualizadas y subir cada libro con sus lecturas):
+
+> 1. No virtualices
+> 2. Si, arreglalo, cada libro deberia subirse en suestante correspondiente
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

@@ -305,7 +305,7 @@ Repasada con el usuario el 26-12-2026 (requisitos.md, ronda 21). Al acabarla, la
 **Terminada cuando:** nada se publica sin pasar las pruebas, las mejoras de velocidad están medidas (antes y después), los
 fallos conocidos están resueltos o decididos, la app está probada en Safari y Firefox y el README está al día.
 
-**Estado (27-12-2026):** construida en la rama local `fase-5`, sin unir ni desplegar. **No está terminada:** queda lo sin
+**Estado (27-12-2026):** construida y unida a `main` (con permiso del usuario). **No está terminada:** queda lo sin
 marcar.
 
 ### 5.1 Pruebas antes de publicar
@@ -336,7 +336,7 @@ Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
   tandas, salvo «Muro» con 1.000 libros, +7–10 %).
 - [x] Datos guardados: caché de respuestas, portadas y registros borrados (no se purgan).
 - [x] **Listas virtualizadas: investigar** si compensan frente a las tandas de ahora (`src/ui/useIncremental.ts`), con lo
-  medido en 5.2. Recomendación: no virtualizar. **Falta que lo decida el usuario.**
+  medido en 5.2. Recomendación: no virtualizar. **Decidido por el usuario (27-12-2026): no se virtualiza.**
 
 ### 5.4 Fallos conocidos: analizarlos y resolverlos
 - [x] Etiqueta de accesibilidad de las portadas sin imagen de «Leídos» en el Resumen (`label-content-name-mismatch`).
@@ -345,10 +345,9 @@ Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
 - [x] Datos de dos ediciones mezclados si dos dispositivos completan el mismo libro sin sincronizarse.
 - [x] 4 avisos moderados de `npm audit` en herramientas de la build (ninguno llega al navegador).
 - [x] **Encontrado al medir** (`analisis.md` §13): un dispositivo vacío que se vinculaba a una biblioteca de más de 500
-  registros pasaba los «Leyendo» a «Pendiente» y lo subía. Ahora revisa los libros al acabar la bajada. **Sigue pudiendo
-  pasar** cuando un dispositivo sincroniza **mientras otro está subiendo un lote grande** (la primera subida, o una
-  importación entre dos ya vinculados): los libros llegan al servidor antes que sus lecturas, pasan a «Pendiente», se sube,
-  y se arregla cuando el primero termina (`sincronizacion.md` §4; el arreglo de raíz, sin decidir).
+  registros pasaba los «Leyendo» a «Pendiente» y lo subía. Ahora revisa los libros al acabar la bajada.
+- [x] Lo mismo **mientras otro dispositivo sube un lote grande** (decidido por el usuario el 27-12-2026): cada libro sube en
+  la misma petición que sus lecturas. Lo que queda, en `sincronizacion.md` §4.
 
 ### 5.5 Otros navegadores
 - [x] Pruebas automáticas en Firefox y WebKit (perfil de iPhone): el recorrido básico, escrito para local y para el flujo de
@@ -383,9 +382,8 @@ Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
 
 - Fase 5, del usuario: token y secretos en GitHub, permiso para unir y subir, desconectar Workers Builds y comprobar que
   un fallo impide publicar (5.1); prueba real en iPhone y Firefox (5.5); clave de Google Books (5.7).
-- Fase 5, **sin decidir:** listas virtualizadas (5.3). La recomendación es no hacerlas.
-- Fase 5, **sin decidir:** subir cada libro junto con sus lecturas (`collectDirty`), para que un «Leyendo» no pase un rato a
-  «Pendiente» si otro dispositivo sincroniza a media subida (5.4). No está hecho.
+- ~~Fase 5: listas virtualizadas (5.3)~~: decidido el 27-12-2026, no se hacen.
+- ~~Fase 5: subir cada libro junto con sus lecturas (5.4)~~: decidido el 27-12-2026 y hecho.
 - El repositorio no tiene `LICENSE`: sin ella nadie tiene permiso para reutilizar el código. Lo elige el usuario.
 - **Limitación conocida de las traducciones** (el usuario decidió el 25-12-2026 dejarlo así de momento): hoy cada dispositivo gasta cupo de IA por la misma
   sinopsis, porque `caches.default` solo funciona con dominio propio y la app está en workers.dev. La caché de las

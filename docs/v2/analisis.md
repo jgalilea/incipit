@@ -656,7 +656,11 @@ probado.
 200–350 ms), y cuesta una dependencia o código propio para las dos columnas del escritorio, la cuadrícula, volver al mismo
 sitio y la transición de la portada, además de perder «buscar en la página» y que los lectores de pantalla vean la lista
 entera. Con `content-visibility`, 3.000 libros quedan en unos 500 ms o menos; con 5.000, entre 670 y 860 ms. El prototipo
-era solo de una columna y no se comprobó nada de lo anterior. **Lo decide el usuario.**
+era solo de una columna y no se comprobó nada de lo anterior. **Decidido por el usuario (27-12-2026): no virtualizar.**
+
+**Subir cada libro con sus lecturas** (27-12-2026, después de lo de arriba; `sincronizacion.md` §4): activar pasa de 6, 18,
+51 y 83 peticiones a 5, 15, 41 y 67 (300, 1.000, 3.000 y 5.000 libros). En el simulador, preparar los lotes de 5.000
+libros tarda ~0,2 s en total (antes ~0,13 s) y activar, ~2,3 s (antes ~2,2 s).
 
 Visto de paso, y sin tocar: en un estante muy bajado, al volver atrás la portada no vuela de vuelta a su fila (igual antes y
 después).
