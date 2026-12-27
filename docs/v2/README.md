@@ -43,11 +43,14 @@ Material de apoyo:
   llegan a los libros que se añadan o importen desde esta versión. El usuario ya ha probado el escáner y la traducción en su
   móvil (26-12-2026), y lo demás («Funciona todo»): **terminada**.
 
+- **Primera ejecución del flujo en GitHub (27-12-2026, con `cdf60c6` en `main`):** falló en las pruebas de lógica y **no
+  publicó** (`publicar` quedó omitido); Workers Builds publicó `cdf60c6` por su cuenta. Encontró un fallo de verdad en la
+  sincronización ([sincronizacion.md](sincronizacion.md) §8), arreglado en local, **sin commit ni publicar**.
 - **Fase 5 (rendimiento, arreglos y resto): unida a `main` el 27-12-2026 (con permiso del usuario). No
-  está terminada.** Hecho: el flujo de GitHub Actions (sin ejecutar nunca), medidas y optimizaciones (`analisis.md` §13),
+  está terminada.** Hecho: el flujo de GitHub Actions (ejecutado una vez, ver abajo), medidas y optimizaciones (`analisis.md` §13),
   los fallos conocidos, el recorrido básico en Chromium y Firefox, el recordatorio de copia, el guion para medir Google
   Books (sin clave, sin medir) y el README del repositorio. En local (27-12-2026, copia limpia sin `.dev.vars` ni
-  `datos/`): tipos bien, 895 pruebas de lógica (7 saltadas; en este equipo, 896 y 6) y 7 de CPU, 112 e2e (12 saltadas,
+  `datos/`): tipos bien, 1083 pruebas de lógica (7 saltadas; en este equipo, 1084 y 6) y 7 de CPU, 112 e2e (12 saltadas,
   entre ellas WebKit), `cf deploy --dry-run` bien y `npm audit` sin avisos.
   **Falta, y depende del usuario:** los secretos en GitHub, desconectar Workers Builds, comprobar que un
   fallo impide publicar, la prueba en iPhone y Firefox, la primera ejecución de WebKit (en GitHub) y la clave de Google
@@ -67,7 +70,7 @@ Material de apoyo:
 | `src/*Strings.ts` | Textos de las pantallas que se cargan aparte (`strings.ts` va en el arranque, con presupuesto de 120 KB) |
 | `src/sw.ts` | Service worker (Workbox solo para la precarga) |
 | `tests/e2e/` | Pruebas de Playwright con un Open Library simulado |
-| `.github/workflows/publicar.yml` | **Fase 5:** prueba y, en `main`, publica la build probada (sin ejecutar aún) |
+| `.github/workflows/publicar.yml` | **Fase 5:** prueba y, en `main`, publica la build probada (una ejecución, fallida: no publicó) |
 | `src/backup/reminder.ts`, `src/screens/library/BackupNotice.tsx` | **Fase 5:** recordatorio de copia de seguridad |
 | `tests/e2e/navegadores.spec.ts`, `medidas.spec.ts`, `biblioteca.ts` | **Fase 5:** recorrido en Chromium, Firefox y WebKit; medidas (con `MEDIR`); biblioteca sintética |
 | `herramientas/fuentes/google-books.mjs` | **Fase 5:** qué aportaría Google Books (necesita clave; sin ejecutar de verdad) |
@@ -158,8 +161,9 @@ los pasos de abajo, sigue publicando Workers Builds.**
 **Sin confirmar** (solo se sabrá al publicar la primera vez): que baste el rol Editor de un solo Worker con `cf deploy
 --prebuilt` (los ejemplos de la documentación son con `wrangler`). Si `publicar` falla por permisos (403), cambia el alcance
 del token a **todos los Workers** (rol Editor del producto Workers; el antiguo permiso «Workers Scripts: Edit» equivale) y
-vuelve a lanzar el trabajo. No se ha probado el flujo en GitHub: aquí solo se ha simulado (sin `.dev.vars` ni `datos/`, con
-la zona horaria UTC), y en Ubuntu puede salir algo que en Fedora no.
+vuelve a lanzar el trabajo. El flujo se ha ejecutado **una vez** en GitHub (27-12-2026) y falló en las pruebas de lógica,
+así que `publicar` no llegó a ejecutarse; la build, las pruebas e2e y WebKit aún no han corrido allí. En local se han
+repetido como en GitHub (`CI=1`, `TZ=UTC`, 2 y 4 núcleos).
 
 ### Comprobar que un fallo impide publicar
 

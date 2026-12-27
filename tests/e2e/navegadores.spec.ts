@@ -68,6 +68,8 @@ test('recorrido básico', async ({ page }) => {
   await page.getByRole('link', { name: 'Buscar' }).click()
   await page.getByRole('searchbox', { name: 'Busca por título, autor o ISBN' }).fill('pedro paramo')
   await page.getByRole('button', { name: /Pedro Páramo/ }).click()
+  // La sinopsis va encima de los botones: al llegar los baja, y un toque en ese momento cae fuera.
+  await expect(page.locator('.hit-preview-synopsis')).toContainText('Vine a Comala')
   await page.getByRole('button', { name: 'Leído', exact: true }).click()
   await expect(page.locator('.hit-added')).toContainText('Añadido a Leído')
   await page.goto('/estante/leidos')
@@ -76,6 +78,8 @@ test('recorrido básico', async ({ page }) => {
   await rating.focus()
   await rating.press('End')
   await expect(rating).toHaveAttribute('aria-valuenow', '10')
+  // La cifra sale de la base de datos (el control se adelanta): sin esperarla, recargar puede cortar el guardado.
+  await expect(page.locator('.book-rating-n')).toHaveText('10')
   await page.reload()
   await expect(rating).toHaveAttribute('aria-valuenow', '10')
 

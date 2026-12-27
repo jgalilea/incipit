@@ -77,7 +77,7 @@ export async function applyMatch(
     confidence?: MatchConfidence
     /** El usuario lo ha elegido (otra obra en Revisar, «Volver a la automática»): sustituye lo escrito a mano. */
     replaceManual?: boolean
-    /** Lo hace la cola sola, no el usuario: con reloj débil (src/sync/clocks.ts). */
+    /** La edición la elige la app, no el usuario (la cola, o al añadir desde Buscar): con reloj débil (src/sync/clocks.ts). */
     automatic?: boolean
   } = {},
 ): Promise<string> {

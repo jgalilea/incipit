@@ -233,7 +233,7 @@ export async function addFromSearch(
   if (scanned) {
     await db.editions.put(toEdition(scanned.edition, hit.workId))
     const apply = async (m: MatchResult) =>
-      applyMatch(book.id, { ...m, main: scanned, fellBackToOriginal: scannedLanguage === 'original' }, { reviewed: true })
+      applyMatch(book.id, { ...m, main: scanned, fellBackToOriginal: scannedLanguage === 'original' }, { reviewed: true, automatic: true })
     if (resolved) complete(await apply(resolved))
     else
       void resolveWork(hit.workId)
@@ -242,13 +242,14 @@ export async function addFromSearch(
     return (await db.books.get(book.id)) ?? book
   }
   if (resolved) {
-    const id = await applyMatch(book.id, resolved, { reviewed: true })
+    // La edición principal la elige la app: automática, tarde lo que tarde. La que elige el usuario se fija después.
+    const id = await applyMatch(book.id, resolved, { reviewed: true, automatic: true })
     if (opts.pinned) await updateBook(id, { editionPinned: true })
     complete(id)
     return (await db.books.get(id)) ?? book
   }
   void resolveWork(hit.workId)
-    .then(async (m) => m && complete(await applyMatch(book.id, m, { reviewed: true })))
+    .then(async (m) => m && complete(await applyMatch(book.id, m, { reviewed: true, automatic: true })))
     .catch(() => undefined)
   return book
 }

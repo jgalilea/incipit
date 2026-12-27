@@ -20,6 +20,10 @@
  *
  * Lo que el usuario decide lleva además `BY_USER` con los campos que van juntos (src/lib/groups.ts):
  * todos reciben la hora, aunque su valor no cambie o estén vacíos.
+ *
+ * **Invariante:** lo que se escribe sin `AUTOMATIC` sobre un libro que ya existe nunca recibe un reloj al
+ * que lo automático pueda llegar (`userTime`), dé igual lo rápido que sea el dispositivo o lo atrasado que
+ * vaya su reloj. Todo lo que no decida el usuario tiene que ir marcado `automatic()`.
  */
 import type { DBCore, DBCoreMutateRequest, DBCoreTable, Middleware } from 'dexie'
 import { stamp } from '../db/stamp'
@@ -76,6 +80,21 @@ export function isUndecided(rec: SyncRecord, field: string): boolean {
  */
 const EDITION_STEP = 16
 
+/** Lo que se decide sobre un libro que ya existe lleva, como poco, la hora de su alta más esto. */
+const USER_FLOOR = 2000
+
+/**
+ * La hora de una decisión. Lo automático llega como mucho hasta el alta más el segundo de `isWeak` más
+ * `EDITION_STEP`; una decisión tiene que quedar por encima aunque se tome a los 5 ms del alta, o en un
+ * dispositivo con el reloj atrasado. En los primeros 4 s, el tiempo desde el alta cuenta a la mitad a
+ * partir de `USER_FLOOR` (creciente y sin salto: la última de dos decisiones sigue ganando); después, es
+ * la hora tal cual. Sin alta (lecturas y ajustes) no cambia nada.
+ */
+function userTime(now: number, created: number): number {
+  if (!created || now >= created + 2 * USER_FLOOR) return now
+  return created + USER_FLOOR + Math.max(0, Math.floor((now - created) / 2))
+}
+
 /** Un número en [0, 1) que sale del contenido (FNV-1a). En pasos de 1/4096: exacto junto a una hora en ms. */
 function fraction(text: string): number {
   let h = 0x811c9dc5
@@ -114,8 +133,11 @@ export function withClocks(before: Stored | undefined, written: Stored): Stored 
   // tiene el reloj adelantado, un cambio hecho aquí después de ver el suyo tiene
   // que ganarle igualmente.
   let at = value.updatedAt || stamp()
-  // Entera: los relojes de los datos de la edición llevan fracción, y la hora de un cambio no.
-  if (before) at = Math.max(at, Math.floor(maxClock(before)) + 1)
+  if (before) {
+    if (auto !== true) at = userTime(at, Math.floor(clocksOf(before).addedAt ?? 0))
+    // Entera: los relojes de los datos de la edición llevan fracción, y la hora de un cambio no.
+    at = Math.max(at, Math.floor(maxClock(before)) + 1)
+  }
   const clocks = touchClocks(before, value as Stored, at)
   let updatedAt = at
   if (auto) {

@@ -61,13 +61,22 @@ Decidido con el usuario el 23-12-2026 (antes era «de cada registro»).
     (`clocks.addedAt`). Lo que ya venía al dar de alta un libro (título o páginas de Goodreads) tiene la hora del alta, no
     un contador, y lo automático le suma de uno en uno. Los campos escritos a mano (con su marca) y lo decidido después no
     entran, y ganan como siempre. En ese segundo caben unos 60 cambios de edición de un mismo libro.
+  - **Lo decidido nunca cae donde llega lo automático** (27-12-2026). Todo lo que se escribe sin `automatic()` sobre un
+    libro que ya existe lleva como poco **la hora del alta más 2 s**, aunque se decida a los 5 ms o en un dispositivo con
+    el reloj atrasado (lo automático llega como mucho al alta más 1 s y 16). En los primeros 4 s, la hora guardada es
+    `alta + 2 s + la mitad de lo pasado desde el alta`; después, la hora tal cual. Así, de dos decisiones sigue ganando la
+    última. Diferencias con lo anterior en esos 4 s: dos decisiones en dispositivos distintos a 1 ms o menos pueden
+    empatar; las de un dispositivo con el reloj anterior al alta empatan en «alta + 2 s» (antes, ganaba quien más
+    escrituras llevara); y una decisión hecha con la versión anterior de la app pierde ante una nueva tomada hasta 2 s
+    antes. Sin alta (lecturas y ajustes) no cambia nada.
   - No se junta: sin edición (ni antes ni ahora), con la edición fijada, en las escrituras con lista de campos (fundir
     gemelos), ni por cambios que no son de estos datos (un intento de emparejar, géneros o saga sin `enrichedAt`).
   - Los relojes del usuario siguen siendo enteros, y `updatedAt` también (nunca menor que un reloj). El servidor no cambia.
   - **Límites:** un dispositivo con la versión anterior sigue sumando uno campo a campo y puede mezclar (también si es él
     quien cambia de edición mientras uno nuevo la completa); lo escrito antes conserva sus relojes; dos contenidos
-    distintos comparten fracción 1 de cada 4.096 veces (entonces, campo a campo). En un libro añadido desde Buscar, la
-    edición que se escribe en el primer segundo **sí se junta**; la que llega después lleva relojes de usuario y no.
+    distintos comparten fracción 1 de cada 4.096 veces (entonces, campo a campo). Al añadir desde Buscar, la edición
+    principal la elige la app y se escribe como automática: **se junta, tarde lo que tarde**; la que elige el usuario, no.
+    Lo que la versión publicada antes guardó en el primer segundo (o con el reloj atrasado) sigue contando como sin decidir.
   - Si queda un emparejado «con error» junto a una obra y una edición, al revisar lo recibido pasa a «emparejado», salvo
     que lo hubiera pedido el usuario (el reloj de `match` no es débil): ese error se queda a la vista.
 - **Fusionar dos versiones** (`src/sync/merge.ts`, la misma función en el navegador y en el Worker): para cada campo gana el
@@ -449,6 +458,11 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
 - **Segunda revisión independiente de la fase 5 (27-12-2026):** ningún fallo crítico, alto ni medio; tres bajos,
   arreglados: la prueba del recorte de ediciones solo exigía un 25 % (el criterio es un 50 %), el límite de «Leyendo» →
   «Pendiente» estaba descrito de menos (§4) y las cifras de pruebas de `README.md` estaban atrasadas.
+- **Primera ejecución en GitHub (27-12-2026):** falló en las pruebas de lógica y **no publicó** (`publicar` quedó omitido;
+  Workers Builds publicó `cdf60c6` por su cuenta, sin probarlo). No era solo una prueba inestable: era un fallo de juntar
+  la edición. Lo que el usuario decidía en el primer segundo, o con el reloj atrasado, contaba como «sin decidir», y un
+  cambio de edición automático en otro dispositivo (alta + 16) le ganaba. Reproducido con `taskset -c 0,1`. Arreglado con
+  la regla de §3 (`src/sync/userClocks.test.ts`, con la hora falsa: el resultado no depende de la máquina).
 
 ## 9. Pruebas
 

@@ -313,7 +313,9 @@ Decidido el 26-12-2026 (opción A): **GitHub Actions prueba y publica**. Hoy Wor
 su cuenta y solo hace la build. Descartada la B (Workers Builds sigue publicando, con `main` protegida y *pull requests*).
 - [ ] Flujo de GitHub Actions en cada push a `main`: tipos, pruebas, build y extremo a extremo; solo si todo pasa,
   `npx cf deploy --prebuilt`. El token, solo en el paso de publicar.
-  Escrito (`.github/workflows/publicar.yml`), pero **nunca se ha ejecutado en GitHub**: se marca cuando publique bien.
+  Escrito (`.github/workflows/publicar.yml`). **Ejecutado una vez (27-12-2026): falló en las pruebas de lógica y no
+  publicó** (`publicar` omitido; `cdf60c6` lo publicó Workers Builds). El fallo era real y está arreglado en local
+  (`sincronizacion.md` §8). Se marca cuando publique bien.
 - [ ] Usuario: crear un token de Cloudflare con los permisos mínimos y guardarlo como secreto del repositorio en GitHub
   (nunca en un archivo: el repositorio es público).
 - [ ] Usuario: desconectar la publicación automática de Workers Builds, cuando el flujo nuevo haya publicado bien una vez

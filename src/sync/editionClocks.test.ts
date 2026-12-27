@@ -92,14 +92,16 @@ describe('el reloj de la edición', () => {
     }
   })
 
-  it('una edición escrita al momento de añadir (Buscar) va junta; la que llega después, no', () => {
+  it('la edición que pone la app al añadir va junta, tarde lo que tarde; la que decide el usuario, nunca', () => {
     const added = imported()
-    const found = (after: number) => withClocks(added, { ...added, ...EDITIONS[0], workId: 'w', updatedAt: T + after } as Rec) as Rec
-    const soon = write(found(10), { enrichedAt: T })
-    expect(soon.clocks!.editionId).toBe(soon.clocks!.enrichedAt)
-    const late = write(found(5000), { enrichedAt: T })
-    expect(late.clocks!.editionId).toBe(T + 5000)
-    expect(late.clocks!.enrichedAt).not.toBe(late.clocks!.editionId)
+    for (const after of [10, 5000]) {
+      // Buscar escribe la edición principal como automática (src/catalog/search.ts).
+      const app = write(withClocks(added, automatic({ ...added, ...EDITIONS[0], workId: 'w', updatedAt: T + after }) as Rec) as Rec, { enrichedAt: T })
+      expect(app.clocks!.editionId).toBe(app.clocks!.enrichedAt)
+      const user = write(withClocks(added, { ...added, ...EDITIONS[0], workId: 'w', updatedAt: T + after } as Rec) as Rec, { enrichedAt: T })
+      expect(user.clocks!.editionId).toBeGreaterThanOrEqual(T + 2000)
+      expect(user.clocks!.enrichedAt).not.toBe(user.clocks!.editionId)
+    }
   })
 
   it('un intento fallido, los géneros o la saga no mueven el grupo; sin edición o con ella fijada, tampoco', () => {
