@@ -20,7 +20,7 @@ Los bocetos de referencia están en `bocetos/` (la propuesta final es `e-propues
 - **Dirección:** **https://incipit.jgalilea.workers.dev** (sin dominio propio por ahora). Se despliega con el CLI `cf`.
 - **Cuentas:** clave anónima con QR (también sirve de recuperación) y passkeys. Sin email hasta que haya dominio propio, porque enviar correo gratis lo exige.
 - **El Worker solo reenvía las peticiones y guarda las respuestas en caché**, porque el plan gratuito da 10 ms de CPU por petición. Emparejamientos, estadísticas e imágenes exportadas se calculan en el navegador.
-- La clave de Google Books vive como secreto del Worker. No hay proxies públicos.
+- No hay proxies públicos. (~~La clave de Google Books vive como secreto del Worker~~: descartado el 28-12-2026.)
 - Interfaz con React + TypeScript + Vite (se reaprovecha la v1).
 - **Código:** los identificadores (variables, funciones, tipos, archivos) en **inglés**, como en la v1; los comentarios, la
   interfaz y los commits, en español. Los nombres del dominio se traducen: obra → `work`, edición → `edition`,
@@ -161,7 +161,7 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
 
 ## Catálogo y ediciones
 
-- Fuentes: Open Library, Google Books (con nuestra clave), Wikipedia ES y Wikidata. Se cruzan por ISBN y se guardan en caché.
+- Fuentes: Open Library, ~~Google Books~~ (descartado el 28-12-2026), Wikipedia ES y Wikidata. Se cruzan por ISBN y se guardan en caché.
 - **Cada libro apunta a una obra y muestra su edición principal**, elegida automáticamente. Las reglas, por orden:
   1. En el idioma en que se leyó (por defecto, español).
   2. De España (ISBN 978-84), configurable en Ajustes.
@@ -215,7 +215,8 @@ Decidido con el usuario; tareas en [plan.md](plan.md).
 - ~~**Nada se publica sin pasar las pruebas**, con GitHub Actions, que prueba y, si todo pasa, publica (opción A)~~.
   **Cambiado el 28-12-2026 (usuario, opción B):** sigue publicando Workers Builds, que antes pasa los tipos y las pruebas de
   lógica. Las de navegador se pasan en GitHub, pero no impiden publicar.
-- **Google Books, por investigar**, con la clave de cada usuario como opción (antes, una nuestra como secreto del Worker).
+- **Google Books, descartado** (usuario, 28-12-2026: «si la ganancia es tan poca y está tan limitada, elimina google books»).
+  Aporta sinopsis nuevas a unos 30 de 221 libros y sus condiciones no dejan guardarlas ([analisis.md](analisis.md) §9).
 - **Recordatorio discreto de copia de seguridad.**
 - El README del repositorio se rehace al final de la fase.
 
@@ -270,7 +271,6 @@ puede revisar.
 - **Ediciones mezcladas:** los datos de la edición llevan el mismo reloj y al fundir gana un lado entero
   ([sincronizacion.md](sincronizacion.md) §3). No se cambia la fusión ni el Worker.
 - **`npm audit`:** `overrides` de `glob` solo para `workbox-build`; 0 avisos.
-- **Google Books:** de momento solo se mide; no se integra en la app.
 
 ## Fase 4: géneros, estadísticas, escáner, país y traducción (25-12-2026)
 
@@ -356,7 +356,7 @@ Decidido con el usuario sobre el boceto H (`bocetos/h-fase-4.html`), salvo lo ma
 - **El foco son los libros, no los cómics ni el manga** (el usuario los sigue en otras apps). Al importar se detectan y **no se importan por defecto**: aparecen en una lista desmarcada para marcar los que se quieran traer. Para detectar uno hacen falta **dos indicios**: los temas de Open Library por sí solos dan falsos positivos, porque *El gran Gatsby* o *1984* tienen adaptaciones en cómic.
 - **Goodreads no exporta la fecha de inicio:** las lecturas importadas solo tienen fecha de fin. Los leídos sin fecha (149 de 196 en la biblioteca de prueba) no cuentan en ningún resumen anual; desde la
   fase 4 **sí cuentan en «Siempre»** (pedido por el usuario el 25-12-2026).
-- **Catálogo para la importación:** de momento, solo Open Library. Google Books queda para más adelante, para cubrir las ediciones españolas que faltan, las portadas y los cómics si algún día interesan. Lo que no se encuentra queda con los datos de Goodreads y portada tipográfica, en la lista de revisar.
+- **Catálogo para la importación:** de momento, solo Open Library. ~~Google Books queda para más adelante~~ (descartado el 28-12-2026), para cubrir las ediciones españolas que faltan, las portadas y los cómics si algún día interesan. Lo que no se encuentra queda con los datos de Goodreads y portada tipográfica, en la lista de revisar.
 
 ### Reglas del emparejador (probadas con 310 libros reales)
 

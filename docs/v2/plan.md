@@ -109,7 +109,7 @@ Park*: la ficha de la edición de Debolsillo dice «Parque Jurásico» y su port
 en inglés. Hay que medir, con la biblioteca real y el mismo método que la prueba de Open Library
 (`src/catalog/real-match.test.ts`), qué aporta cada fuente:
 
-- [ ] **Google Books** (pendiente: hace falta una clave propia; sin clave da cuota agotada): ediciones españolas, portadas y, sobre todo,
+- [x] **Google Books** (medido y descartado el 28-12-2026, `analisis.md` §9): ediciones españolas, portadas y, sobre todo,
   **sinopsis en español**. Medir cobertura y calidad, y el consumo frente a la cuota de 1.000 consultas al día. La clave
   iría como secreto del Worker. Si compensa, adelantar a la fase 2 el respaldo previsto (hoy, en la fase 5).
 - [x] **BNE** (datos.bne.es): catálogo oficial español. Fiabilidad, velocidad, CORS y qué datos da (títulos y editoriales
@@ -361,11 +361,8 @@ Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
   opción A). Reglas en [decisiones.md](decisiones.md).
 
 ### 5.7 Google Books: investigar
-- [ ] Idea del usuario: que **cada usuario ponga su clave** (opcional). Medir con la biblioteca de ejemplo qué aporta
-  (ediciones, portadas, sinopsis en español) y si se puede llamar desde el navegador con la clave de cada uno. Hace falta
-  una clave para medir. Decidir después si se hace.
-  Guion listo (`herramientas/fuentes/google-books.mjs`), probado solo contra un servidor falso. **Sin medir: falta la
-  clave.** Se puede llamar desde el navegador (CORS); lo que queda por saber, en [analisis.md](analisis.md) §9.
+- [x] Medido el 28-12-2026 con una clave del usuario y **descartado**: unos 30 de 221 libros ganarían sinopsis y sus
+  condiciones no permiten guardarla ([analisis.md](analisis.md) §9).
 
 ### 5.8 Arreglos del uso diario y cierre
 - [ ] Lo que salga con el uso.
@@ -378,7 +375,7 @@ Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
 
 ## Pendiente de decidir o de recibir del usuario
 
-- Fase 5, del usuario: prueba real en iPhone y Firefox (5.5); clave de Google Books (5.7).
+- Fase 5, del usuario: prueba real en iPhone y Firefox (5.5).
 - ~~Fase 5: listas virtualizadas (5.3)~~: decidido el 27-12-2026, no se hacen.
 - ~~Fase 5: subir cada libro junto con sus lecturas (5.4)~~: decidido el 27-12-2026 y hecho.
 - El repositorio no tiene `LICENSE`: sin ella nadie tiene permiso para reutilizar el código. Lo elige el usuario.

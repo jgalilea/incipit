@@ -255,6 +255,8 @@ Sobre los dos puntos que quedaban sin decidir (27-12-2026; las listas virtualiza
 - Tras explicarle el token de Cloudflare: «consideras que es necesario o un paso extra que lo complica todo?». Se le dieron tres
   opciones: (A) token y que publique GitHub; (B) que Workers Builds pase los tipos y las pruebas de lógica antes de
   publicar; (C) dejarlo como estaba. Eligió: «voy a optar por la B».
+- Google Books, con la medida delante. Primero, una clave en el servidor: «vale, hacemos la B». Al ver que la ganancia eran unos
+  30 libros y que Google no deja guardar las sinopsis: «Si la ganancia es tan poca y esta tan limitada elimina google books».
 
 ## Ronda 9 — Cierre de la sesión
 

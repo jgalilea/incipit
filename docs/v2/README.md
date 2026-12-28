@@ -47,12 +47,11 @@ Material de apoyo:
   ([sincronizacion.md](sincronizacion.md) §8), arreglado en `8860dc7`; con `f096fc2` pasó todo, también en WebKit.
 - **Fase 5 (rendimiento, arreglos y resto): unida a `main` el 27-12-2026 (con permiso del usuario). No
   está terminada.** Hecho: todas las pruebas en GitHub Actions, medidas y optimizaciones (`analisis.md` §13),
-  los fallos conocidos, el recorrido básico en Chromium y Firefox, el recordatorio de copia, el guion para medir Google
-  Books (sin clave, sin medir) y el README del repositorio. En local (27-12-2026, copia limpia sin `.dev.vars` ni
+  los fallos conocidos, el recorrido básico en Chromium y Firefox, el recordatorio de copia, la medida de Google
+  Books (descartado) y el README del repositorio. En local (27-12-2026, copia limpia sin `.dev.vars` ni
   `datos/`): tipos bien, 1083 pruebas de lógica (7 saltadas; en este equipo, 1084 y 6) y 7 de CPU, 112 e2e (12 saltadas,
   entre ellas WebKit), `cf deploy --dry-run` bien y `npm audit` sin avisos.
-  **Falta, y depende del usuario:** la prueba en iPhone y Firefox y la clave de Google
-  Books. El 27-12-2026 el usuario decidió no virtualizar las listas y que cada libro suba con sus lecturas (hecho).
+  **Falta, y depende del usuario:** la prueba en iPhone y Firefox. El 27-12-2026 el usuario decidió no virtualizar las listas y que cada libro suba con sus lecturas (hecho).
 
 ### Qué hay
 
@@ -70,7 +69,6 @@ Material de apoyo:
 | `.github/workflows/pruebas.yml` | **Fase 5:** todas las pruebas en cada push (no publica) |
 | `src/backup/reminder.ts`, `src/screens/library/BackupNotice.tsx` | **Fase 5:** recordatorio de copia de seguridad |
 | `tests/e2e/navegadores.spec.ts`, `medidas.spec.ts`, `biblioteca.ts` | **Fase 5:** recorrido en Chromium, Firefox y WebKit; medidas (con `MEDIR`); biblioteca sintética |
-| `herramientas/fuentes/google-books.mjs` | **Fase 5:** qué aportaría Google Books (necesita clave; sin ejecutar de verdad) |
 | `docs/capturas/` | Capturas del README del repositorio (datos inventados) |
 | `scripts/security-headers.ts` | Genera el `_headers` de los recursos estáticos (CSP y caché) en cada build |
 | `worker/` | El código del Worker (`/api/*`): cuentas, sesiones, passkeys, Turnstile, `/api/sync` con D1, el plan B de Wikidata y `/api/translate` (Workers AI). Pruebas en Node con un D1 simulado |
@@ -101,15 +99,14 @@ local, el secreto de Turnstile sale de `.dev.vars` (copia `.dev.vars.example`) y
 
 1. Que el usuario instale la app en el móvil, importe su CSV real, revise los dudosos y la use a diario. Con eso, la fase 1
    está terminada. Lo que salga de ese uso, se corrige.
-2. ~~Investigar otras fuentes de datos~~: hecho; Wikidata y BNE ya completan los libros. Google Books, pendiente de clave.
+2. ~~Investigar otras fuentes de datos~~: hecho; Wikidata y BNE ya completan los libros. Google Books, medido y descartado.
 3. ~~Fase 2~~: **terminada el 23-12-2026** y en producción (el usuario compartió su resumen desde el móvil).
 4. **Fase 3** (cuentas y sincronización): **unida a `main` y en producción el 24-12-2026**, tras tres revisiones
    independientes. El usuario ya la usa con el móvil y el ordenador; falta que pruebe a desvincular un dispositivo y a
    borrar los datos de sincronización (condición de «terminada»).
 5. **Fase 4**: unida a `main` el 25-12-2026. **Terminada el 26-12-2026.**
    **Fase 5**: unida a `main` el 27-12-2026. Siguiente:
-   lo pendiente de «Publicar» y «Prueba en un iPhone y en Firefox», más abajo, y la medida de Google Books
-   ([herramientas](../../herramientas/README.md)). Ver [plan.md](plan.md).
+   lo pendiente de «Publicar» y «Prueba en un iPhone y en Firefox», más abajo. Ver [plan.md](plan.md).
 
 Para desplegar: push a `main` (Workers Builds prueba, construye y publica; ver «Publicar»). A mano, `npm run deploy` (`npm run build && cf deploy
 --prebuilt`) con la sesión de `npx cf auth login`. En ambos casos, pregunta antes al usuario.

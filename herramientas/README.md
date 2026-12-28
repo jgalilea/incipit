@@ -74,27 +74,6 @@ totales. A las fuentes solo van ids, ISBN, títulos o autores.
 | `wikidata.mjs` | Saga, país, título en español y Wikipedia de cada obra (`analisis.md` §9) |
 | `bne.mjs` | Qué tiene el catálogo de la BNE de cada ISBN |
 | `generos.mjs` | Géneros de Wikidata, temas de Open Library y materias de la BNE de cada libro (`analisis.md` §12); lo usa la prueba `REAL_GENRES=1` |
-| `google-books.mjs` | Qué aportaría Google Books sobre Open Library: ediciones en español, portadas, páginas y sinopsis en español (`analisis.md` §9). Necesita clave; **aún sin ejecutar contra Google** |
-
-### `google-books.mjs`
-
-```sh
-N=~/.nvm/versions/node/v24.16.0/bin/node
-read -rs GOOGLE_BOOKS_KEY && export GOOGLE_BOOKS_KEY   # pégala y pulsa Intro: así no queda en el historial
-$N herramientas/fuentes/google-books.mjs --limite 10    # una prueba corta
-$N herramientas/fuentes/google-books.mjs                # todo
-```
-
-- **Clave:** en [Google Cloud](https://console.cloud.google.com/apis/credentials), activa la «Books API» y crea una clave.
-  Solo se lee de `GOOGLE_BOOKS_KEY` y viaja en la cabecera `X-Goog-Api-Key`; no se escribe en ningún sitio.
-- **Entrada:** la biblioteca ya emparejada (`datos/importacion-goodreads/`, sin cómics) y, si está,
-  `datos/fuentes/wikidata.json`. A Google solo van título, autor e ISBN.
-- **Cuota:** una consulta por segundo, como mucho tres o cuatro por libro (1.000 al día por defecto). Con un 429 o un 403
-  se para; al repetirlo sigue donde se quedó (`datos/fuentes/cache-google/`).
-- **Salida:** totales en pantalla y el detalle en `datos/fuentes/google-books.json`. En páginas, `sinDatoDeOpenLibrary`
-  incluye las ediciones cuyas páginas no guardó el prototipo, no solo las que no las tienen.
-- **Sin clave:** `GOOGLE_BOOKS_URL=http://127.0.0.1:PUERTO` (solo servidores locales) y `GOOGLE_BOOKS_PAUSA` (ms) sirven
-  para probarlo; caché y resultado aparte (`…-pruebas`).
 
 ## Pruebas de la app
 

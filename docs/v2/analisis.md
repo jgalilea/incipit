@@ -127,7 +127,7 @@ están en `datos/importacion-goodreads/`, fuera de git. Las herramientas, en `he
 
 **Lo que falta:**
 - **Libros sin traducir o sin publicar:** lo correcto es quedarse en el idioma original.
-- **Ediciones españolas que Open Library no tiene:** Google Books, en el futuro.
+- **Ediciones españolas que Open Library no tiene:** sin otra fuente (Google Books, descartado el 28-12-2026, §9).
 - **Autoediciones y obras de fans:** revisión manual.
 - **Cómics y manga en español,** muy mal cubiertos por Open Library. Quedan fuera del foco.
 
@@ -237,22 +237,25 @@ con CORS y respuesta en MARC.
 
 Sus «series» (campo 490) son colecciones de la editorial (Bestseller, Biblioteca Michael Crichton), no sagas.
 
-### Google Books
+### Google Books: medido y descartado (28-12-2026)
 
-Sin clave responde 429 (cuota a cero), igual que el 20-12-2026. **Pendiente de medir con una clave propia.**
+Medido con una clave del usuario sobre los 221 libros (sin cómics) de la biblioteca de ejemplo: 197 encontrados en español.
 
-**Fase 5.** `herramientas/fuentes/google-books.mjs` mide qué aportaría sobre Open Library (ediciones en español, portadas,
-páginas y sinopsis en español). **No se ha ejecutado contra Google** (no hay clave): solo contra un servidor falso, así que
-no hay ninguna cifra.
+| | Le falta a Open Library | Lo aporta Google |
+|---|---:|---:|
+| Edición española | 34 | 10 |
+| Portada | 25 | 12 |
+| Páginas (inflado: cuenta datos que el prototipo no guardó) | 77 | 50 |
+| Sinopsis en español | 212 | 157, pero solo **47** sin artículo en la Wikipedia en español |
 
-- **Desde el navegador se puede:** `www.googleapis.com/books/v1` responde con CORS a cualquier origen (comprobado el
-  26-12-2026 sobre una respuesta 429) y el *preflight* admite la clave en la cabecera `X-Goog-Api-Key` (27-12-2026). Así que
-  es técnicamente posible que la app llame con la clave de cada usuario.
-- **Sin saber:** cuánto aporta; si con una clave válida las respuestas y las miniaturas de portada se pueden usar igual
-  desde la app (las miniaturas salen de `books.google.com`: CORS y caché sin comprobar, y habría que añadirlo a la CSP);
-  cómo restringir una clave que vive en el navegador; cuánto le cuesta a un usuario sacarla; las condiciones de atribución
-  y enlace que Google exige al mostrar sus datos ([branding](https://developers.google.com/books/branding)) y si permiten
-  guardarlos en la biblioteca; y la cuota real (1.000 consultas al día, según lo comprobado en §3).
+De esas 47, 17 tienen descripción en Open Library que ya se puede traducir en la app: quedan unos 30 libros sin ninguna.
+
+**Por qué no** ([condiciones](https://developers.google.com/terms), [marca](https://developers.google.com/books/branding)):
+- No permite copias permanentes ni guardar más de lo que diga la cabecera de caché: no se vería sin conexión.
+- Exige el gráfico «powered by Google» y enlaces a Google Books junto a lo que se muestre.
+- Portadas: la muestra a color era de 128 × 192 px, sin CORS (no se pueden dibujar en la imagen del Resumen).
+
+El guion de medir está en el historial (`46804d2`, `herramientas/fuentes/google-books.mjs`).
 
 ### Otras
 
@@ -287,7 +290,7 @@ Tras el bloqueo de Wikimedia al Brave del usuario («tráfico SPARQL automático
     inventada y 5 números completados.
 - **Goodreads:** la exportación ya trae la saga en el título (`seriesSource: goodreads`), pero solo al importar.
 - **BNE (campos 490/830 del MARC):** sin medir. Suele traer la colección de la editorial más que la saga.
-- **Google Books:** pendiente de clave (ver arriba). **ISFDB:** solo ciencia ficción y fantasía.
+- **Google Books:** descartado (ver arriba). **ISFDB:** solo ciencia ficción y fantasía.
 - **País del autor:** sin alternativa razonable a Wikidata.
 
 ## 10. Auditoría de código, seguridad y rendimiento (23-12-2026)
@@ -414,7 +417,7 @@ definitivas (`src/catalog/genreRules.ts`) dan **179 de 209 (85,6 %)**: `REAL_GEN
 src/catalog/genres-real.test.ts`, con los datos que recoge `herramientas/fuentes/generos.mjs`. La cifra es de las reglas
 solas: en la app además se descartan las materias de la BNE cuando su título es de otro libro y se hereda el género de la
 saga. Fallos vistos: *La compañía negra* sale ciencia ficción; quedan tomos sin género en sagas con el resto etiquetado
-(La Torre Oscura, Geralt, Otori). Google Books no se ha medido (sin clave).
+(La Torre Oscura, Geralt, Otori). Google Books, descartado (§9).
 
 ### Explorar por temática, contra Open Library de verdad
 
