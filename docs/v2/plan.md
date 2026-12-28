@@ -388,3 +388,19 @@ Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
   `fase-5` (5.4; límites en [sincronizacion.md](sincronizacion.md) §3).
 - Subir y desplegar: siempre preguntando antes (un push a `main` es producción: Workers Builds lo despliega).
 - Cierre de la fase 1: que el usuario confirme que usa a diario la app instalada con su biblioteca real.
+
+---
+
+## Futuro, por investigar (sin decidir)
+
+- **Durable Objects en vez de D1 para la sincronización** (apuntado por el usuario el 28-12-2026). Un objeto por cuenta, con su
+  propia base SQLite. Hoy no hace falta: el dispositivo es la copia principal y la fusión por campo no depende del orden.
+  - **Qué aportaría:** cambios al instante entre dispositivos abiertos (WebSockets), escrituras de una cuenta en cola sin
+    reintentos y espacio por cuenta, en vez de los 500 MB de una sola base (unas 770 cuentas de 300 libros,
+    [analisis.md](analisis.md) §11).
+  - **Cuándo mirarlo:** si se quiere tiempo real o si la base se acerca a ~250 MB (el mismo umbral que para repartir cuentas en
+    varias bases o pasar al plan de pago).
+  - **Qué investigar:** límites y precio actuales del plan gratuito (peticiones, duración, filas y espacio), jurisdicción de la
+    UE, qué gasta un WebSocket abierto con hibernación, cómo encontrar la cuenta al entrar con clave, código o passkey (haría falta
+    un índice aparte, quizá en D1) y cómo migrar las cuentas que ya hay sin cortes.
+  - **Se reaprovecharía:** las reglas de fusión (`src/sync/merge.ts`) y casi todo el protocolo ([sincronizacion.md](sincronizacion.md)).
