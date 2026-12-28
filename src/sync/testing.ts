@@ -58,6 +58,8 @@ export interface Device {
 let env: unknown
 let current: Device | null = null
 let ip = 1
+/** Los dispositivos de la prueba en curso: al acabar, sus reintentos pendientes no pueden saltar en otra. */
+let created: Device[] = []
 
 /** El entorno del Worker de la prueba en curso (su D1 simulado, sus límites…). */
 export const workerEnv = () => env
@@ -113,7 +115,9 @@ export async function device(name: string, dbName = `incipit-${name}-${Math.rand
     import('../db/settings'),
   ])
   vi.doUnmock('../db/db')
-  return { name, engine, repo, db: dbm.db, state, api: apim.api, actions, wipe, log, duplicates, enrich, queue, recountry, settings, cookies: new Map() }
+  const dev: Device = { name, engine, repo, db: dbm.db, state, api: apim.api, actions, wipe, log, duplicates, enrich, queue, recountry, settings, cookies: new Map() }
+  created.push(dev)
+  return dev
 }
 
 /** Como cerrar la app y volver a abrirla: los mismos datos y cookies, con el motor recién cargado. */
@@ -132,6 +136,13 @@ export async function on<T>(dev: Device, fn: () => Promise<T>): Promise<T> {
     current = null
   }
 }
+
+/**
+ * Aplaza sin fecha lo que el motor tenga programado (tras un corte, el reintento a los 15 s). El `fetch`
+ * simulado va con las cookies del dispositivo en curso: en una máquina lenta, el reintento de uno saltaba
+ * cuando la prueba ya iba por otro y parecía cosa de este.
+ */
+export const silence = (dev: Device) => dev.engine.scheduleSync(2 ** 31 - 1)
 
 /** Cuántas sincronizaciones han empezado en el dispositivo (según su registro). */
 export const runs = (dev: Device) => dev.log.getSyncLog().filter((l) => l.includes('sincronización: empieza')).length
@@ -207,6 +218,8 @@ export function setupDevices(): void {
   })
   afterEach(() => {
     vi.useRealTimers()
+    created.forEach(silence)
+    created = []
     vi.unstubAllGlobals()
     current = null
   })

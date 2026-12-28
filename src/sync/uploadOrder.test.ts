@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { Status } from '../lib/model'
-import { activate, device, fakeFetch, linkWithKey, live, setupDevices, sync, TODAY, type Device } from './testing'
+import { activate, device, fakeFetch, linkWithKey, live, setupDevices, silence, sync, TODAY, type Device } from './testing'
 
 setupDevices()
 
@@ -235,6 +235,7 @@ describe('subir cada libro con sus lecturas', () => {
         await add(a, specs)
         const fromA = spy(a, cut)
         await sync(a)
+        silence(a)
         const done = a.state.getSyncStatus().phase === 'idle'
         const fromB = spy(b)
         await sync(b)
