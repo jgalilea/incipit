@@ -104,9 +104,9 @@ Cloudflare con D1 y Workers AI.
 
 ## Publicación
 
-Hoy, cada push a `main` lo construye y publica Workers Builds de Cloudflare, **sin pasar las pruebas**. El flujo de GitHub
-Actions que prueba y solo entonces publica ([`publicar.yml`](.github/workflows/publicar.yml)) ya se ejecuta, pero todavía
-no publica; faltan los pasos de [docs/v2/README.md](docs/v2/README.md).
+Cada push a `main` lo publica Workers Builds de Cloudflare, que antes pasa los tipos y las pruebas de lógica. GitHub Actions
+([`pruebas.yml`](.github/workflows/pruebas.yml)) pasa además las de navegador (Chromium, Firefox y WebKit). Los detalles,
+en [docs/v2/README.md](docs/v2/README.md).
 
 ## Errores y sugerencias
 

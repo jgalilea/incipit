@@ -309,19 +309,14 @@ fallos conocidos están resueltos o decididos, la app está probada en Safari y 
 marcar.
 
 ### 5.1 Pruebas antes de publicar
-Decidido el 26-12-2026 (opción A): **GitHub Actions prueba y publica**. Hoy Workers Builds publica cada push a `main` por
-su cuenta y solo hace la build. Descartada la B (Workers Builds sigue publicando, con `main` protegida y *pull requests*).
-- [ ] Flujo de GitHub Actions en cada push a `main`: tipos, pruebas, build y extremo a extremo; solo si todo pasa,
-  `npx cf deploy --prebuilt`. El token, solo en el paso de publicar.
-  Escrito (`.github/workflows/publicar.yml`). **Ejecutado dos veces (27-12-2026): fallaron las pruebas y no publicó**
-  (`publicar` omitido; publicó Workers Builds). La primera encontró un fallo real (`sincronizacion.md` §8); la segunda, uno
-  de la prueba de WebKit. Arreglados. Se marca cuando publique bien.
-- [ ] Usuario: crear un token de Cloudflare con los permisos mínimos y guardarlo como secreto del repositorio en GitHub
-  (nunca en un archivo: el repositorio es público).
-- [ ] Usuario: desconectar la publicación automática de Workers Builds, cuando el flujo nuevo haya publicado bien una vez
-  (si no, se publicaría dos veces, y una sin probar).
-- [ ] Comprobar que una prueba que falla impide publicar y que se conservan el secreto de Turnstile, D1 y Workers AI.
-- [ ] Actualizar AGENTS.md y `docs/v2/` (hoy dicen que despliega Workers Builds).
+Decidido el 28-12-2026: **publica Workers Builds, y antes pasa los tipos y las pruebas de lógica** en su comando de build;
+GitHub Actions pasa todas, sin publicar. Sustituye a la opción A del 26-12-2026 (GitHub prueba y publica), que exigía un
+token de Cloudflare en GitHub.
+- [x] Flujo de GitHub Actions en cada push a `main` (`.github/workflows/pruebas.yml`): tipos, pruebas, build y extremo a
+  extremo en Chromium, Firefox y WebKit. Pasó entero el 27-12-2026 (`f096fc2`).
+- [ ] Usuario: cambiar el comando de build de Workers Builds (pasos en [README.md](README.md), «Publicar»).
+- [ ] Comprobar que publica con el comando nuevo y que una prueba que falla lo impide.
+- [x] AGENTS.md y `docs/v2/` al día.
 
 ### 5.2 Medir (antes de tocar nada)
 Hecho el 26-12-2026 (en [analisis.md](analisis.md) §13).
@@ -383,8 +378,7 @@ Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
 
 ## Pendiente de decidir o de recibir del usuario
 
-- Fase 5, del usuario: token y secretos en GitHub, permiso para unir y subir, desconectar Workers Builds y comprobar que
-  un fallo impide publicar (5.1); prueba real en iPhone y Firefox (5.5); clave de Google Books (5.7).
+- Fase 5, del usuario: cambiar el comando de build de Workers Builds y comprobar que un fallo impide publicar (5.1); prueba real en iPhone y Firefox (5.5); clave de Google Books (5.7).
 - ~~Fase 5: listas virtualizadas (5.3)~~: decidido el 27-12-2026, no se hacen.
 - ~~Fase 5: subir cada libro junto con sus lecturas (5.4)~~: decidido el 27-12-2026 y hecho.
 - El repositorio no tiene `LICENSE`: sin ella nadie tiene permiso para reutilizar el código. Lo elige el usuario.

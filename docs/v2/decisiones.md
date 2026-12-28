@@ -212,8 +212,9 @@ Decidido con el usuario el 23-12-2026. El diseño técnico está en [sincronizac
 Decidido con el usuario; tareas en [plan.md](plan.md).
 
 - **Cómics y manga, fuera** de Incipit: ya hay otras apps. **Email con enlace mágico, fuera.**
-- **Nada se publica sin pasar las pruebas**, con GitHub Actions, que prueba y, si todo pasa, publica (opción
-  A). Sustituye a Workers Builds cuando esté montado; hasta entonces, sigue publicando él.
+- ~~**Nada se publica sin pasar las pruebas**, con GitHub Actions, que prueba y, si todo pasa, publica (opción A)~~.
+  **Cambiado el 28-12-2026 (usuario, opción B):** sigue publicando Workers Builds, que antes pasa los tipos y las pruebas de
+  lógica. Las de navegador se pasan en GitHub, pero no impiden publicar.
 - **Google Books, por investigar**, con la clave de cada usuario como opción (antes, una nuestra como secreto del Worker).
 - **Recordatorio discreto de copia de seguridad.**
 - El README del repositorio se rehace al final de la fase.
@@ -244,7 +245,8 @@ Decidido al construir (revisable):
 - Versiones mínimas que exige el código: **Safari/iOS 17.5, Firefox 124 y Chrome/Edge 123** (`light-dark()`,
   `AbortSignal.any`).
 - El almacenamiento persistente se pide solo cuando ya hay libros: Firefox lo pregunta con un aviso.
-- Un fallo del recorrido básico en Firefox o WebKit impide publicar (usuario, 26-12-2026). En local, el que no arranque se
+- ~~Un fallo del recorrido básico en Firefox o WebKit impide publicar (usuario, 26-12-2026)~~: con la opción B
+  (28-12-2026), GitHub avisa pero ya está publicado. En local, el que no arranque se
   salta con un aviso.
 
 ## Fase 5: decidido al construir (27-12-2026)
@@ -252,9 +254,7 @@ Decidido al construir (revisable):
 Unida a `main` el 27-12-2026 (con permiso del usuario). Lo marcado «usuario» se decidió al aprobar el plan (requisitos.md, ronda 22); el resto se
 puede revisar.
 
-- **Publicar:** dos trabajos. `pruebas` (tipos, lógica, CPU, build, e2e y `cf deploy --dry-run`) no tiene secretos;
-  `publicar` solo en un push a `main` y sube **la misma build probada**, sin volver a construirla. El token solo existe en
-  su último paso; acciones fijadas por SHA; secretos en el entorno `produccion`.
+- **Publicar:** Workers Builds, con las pruebas de lógica delante (usuario, 28-12-2026). GitHub solo prueba, sin secretos.
 - **CPU del Worker:** 6 ms en local; en GitHub el límite se escala con una carga de referencia medida en la misma máquina,
   y nunca baja de 6.
 - **Velocidad:** la obra y sus ediciones se piden a la vez; volver a una búsqueda reciente no la repite (20 búsquedas, 10

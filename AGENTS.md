@@ -2,12 +2,11 @@
 
 Incipit es un diario de lecturas personal en español: una PWA sin red social, alternativa a Goodreads.
 
-- **`main` es Incipit 2.0.** Cada push a `main` lo despliega Cloudflare (Workers Builds) en https://incipit.jgalilea.workers.dev,
-  por su cuenta y **sin pasar las pruebas**.
-- **GitHub Actions** (`.github/workflows/publicar.yml`, fase 5) prueba y debe publicar. **Aún no ha publicado
-  nunca** (faltan los secretos). Falta que publique bien, desconectar
-  Workers Builds y comprobarlo: pasos en [`docs/v2/README.md`](docs/v2/README.md). Mientras tanto, pasa las pruebas en
-  local antes de subir a `main`.
+- **`main` es Incipit 2.0.** Cada push a `main` lo publica Cloudflare (Workers Builds) en https://incipit.jgalilea.workers.dev.
+  Su comando de build tiene que pasar antes los tipos y las pruebas de lógica
+  ([`docs/v2/README.md`](docs/v2/README.md), «Publicar»); **mientras no se haya comprobado ahí, no lo des por hecho**.
+- **GitHub Actions** (`.github/workflows/pruebas.yml`) pasa todas las pruebas, también las de navegador, pero **no impide
+  publicar**: pasa las e2e en local antes de subir a `main`.
 - **La v1 está archivada** en la etiqueta `v1.0.0` y en la rama `v1`: no se toca. GitHub Pages sigue sirviendo su última
   publicación (https://jgalilea.github.io/incipit/) y ya no se actualiza.
 

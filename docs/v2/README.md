@@ -43,20 +43,17 @@ Material de apoyo:
   llegan a los libros que se añadan o importen desde esta versión. El usuario ya ha probado el escáner y la traducción en su
   móvil (26-12-2026), y lo demás («Funciona todo»): **terminada**.
 
-- **Primeras ejecuciones del flujo en GitHub (27-12-2026):** con `cdf60c6` falló en las pruebas de lógica y encontró un fallo
-  de verdad en la sincronización ([sincronizacion.md](sincronizacion.md) §8), arreglado en `8860dc7`. Con `8860dc7` pasó
-  todo menos el recorrido de WebKit, por un fallo de la propia prueba, también arreglado. Las dos veces `publicar` quedó
-  omitido, como debe, y publicó Workers Builds por su cuenta.
+- **Pruebas en GitHub (27-12-2026):** la primera ejecución encontró un fallo de verdad en la sincronización
+  ([sincronizacion.md](sincronizacion.md) §8), arreglado en `8860dc7`; con `f096fc2` pasó todo, también en WebKit.
 - **Fase 5 (rendimiento, arreglos y resto): unida a `main` el 27-12-2026 (con permiso del usuario). No
-  está terminada.** Hecho: el flujo de GitHub Actions (ejecutado una vez, ver abajo), medidas y optimizaciones (`analisis.md` §13),
+  está terminada.** Hecho: todas las pruebas en GitHub Actions, medidas y optimizaciones (`analisis.md` §13),
   los fallos conocidos, el recorrido básico en Chromium y Firefox, el recordatorio de copia, el guion para medir Google
   Books (sin clave, sin medir) y el README del repositorio. En local (27-12-2026, copia limpia sin `.dev.vars` ni
   `datos/`): tipos bien, 1083 pruebas de lógica (7 saltadas; en este equipo, 1084 y 6) y 7 de CPU, 112 e2e (12 saltadas,
   entre ellas WebKit), `cf deploy --dry-run` bien y `npm audit` sin avisos.
-  **Falta, y depende del usuario:** los secretos en GitHub, desconectar Workers Builds, comprobar que un
+  **Falta, y depende del usuario:** cambiar el comando de build de Workers Builds, comprobar que un
   fallo impide publicar, la prueba en iPhone y Firefox y la clave de Google
-  Books. El 27-12-2026 el usuario decidió no virtualizar las listas y que cada libro suba con sus lecturas (hecho). **Hasta desconectarlo, Workers Builds sigue
-  publicando cada push a `main`, sin probarlo.**
+  Books. El 27-12-2026 el usuario decidió no virtualizar las listas y que cada libro suba con sus lecturas (hecho).
 
 ### Qué hay
 
@@ -71,7 +68,7 @@ Material de apoyo:
 | `src/*Strings.ts` | Textos de las pantallas que se cargan aparte (`strings.ts` va en el arranque, con presupuesto de 120 KB) |
 | `src/sw.ts` | Service worker (Workbox solo para la precarga) |
 | `tests/e2e/` | Pruebas de Playwright con un Open Library simulado |
-| `.github/workflows/publicar.yml` | **Fase 5:** prueba y, en `main`, publica la build probada (una ejecución, fallida: no publicó) |
+| `.github/workflows/pruebas.yml` | **Fase 5:** todas las pruebas en cada push (no publica) |
 | `src/backup/reminder.ts`, `src/screens/library/BackupNotice.tsx` | **Fase 5:** recordatorio de copia de seguridad |
 | `tests/e2e/navegadores.spec.ts`, `medidas.spec.ts`, `biblioteca.ts` | **Fase 5:** recorrido en Chromium, Firefox y WebKit; medidas (con `MEDIR`); biblioteca sintética |
 | `herramientas/fuentes/google-books.mjs` | **Fase 5:** qué aportaría Google Books (necesita clave; sin ejecutar de verdad) |
@@ -112,10 +109,10 @@ local, el secreto de Turnstile sale de `.dev.vars` (copia `.dev.vars.example`) y
    borrar los datos de sincronización (condición de «terminada»).
 5. **Fase 4**: unida a `main` el 25-12-2026. **Terminada el 26-12-2026.**
    **Fase 5**: unida a `main` el 27-12-2026. Siguiente:
-   los pasos de «Publicar con GitHub Actions» y «Prueba en un iPhone y en Firefox», más abajo, y la medida de Google Books
+   lo pendiente de «Publicar» y «Prueba en un iPhone y en Firefox», más abajo, y la medida de Google Books
    ([herramientas](../../herramientas/README.md)). Ver [plan.md](plan.md).
 
-Para desplegar: push a `main` (Workers Builds construye y publica con `npx cf deploy --prebuilt`). A mano, `npm run deploy` (`npm run build && cf deploy
+Para desplegar: push a `main` (Workers Builds prueba, construye y publica; ver «Publicar»). A mano, `npm run deploy` (`npm run build && cf deploy
 --prebuilt`) con la sesión de `npx cf auth login`. En ambos casos, pregunta antes al usuario.
 
 **Primer despliegue de la fase 3** (23-12-2026, con permiso del usuario):
@@ -135,45 +132,31 @@ sesión, clave falsa rechazada, token de Turnstile falso rechazado por siteverif
 rutas de la app sirven `index.html`. Un Chromium sin ventana no pasa de Turnstile (le pide marcar la casilla, como debe con
 un robot): el recorrido completo en producción lo prueba el usuario en el móvil.
 
-## Publicar con GitHub Actions (fase 5)
+## Publicar
 
-`.github/workflows/publicar.yml` prueba cada push a `main`, cada *pull request* y lo que se lance a mano; **solo en un push a
-`main` con todo en verde** publica la misma build que ha probado. A mano (*Run workflow*) solo prueba. **Mientras no se hagan
-los pasos de abajo, sigue publicando Workers Builds.**
+Decidido por el usuario el 28-12-2026 (opción B): **publica Workers Builds, y antes pasa los tipos y las pruebas de lógica**.
+Si algo falla, la build falla y no se publica.
 
-### Pasos del usuario, en este orden
+- **Comando de build** (panel → Workers & Pages → `incipit` → Settings → Build → *Build command*):
+  `npm run typecheck && npm test && npm run build`
+- **Comando de despliegue** (no cambia): `npx cf deploy --prebuilt`
 
-1. **Token de Cloudflare.** En el panel: Account settings → Access management → **Account API tokens** → Create token →
-   *Start from scratch*. Alcance **Specified Workers**, solo el Worker `incipit`, con el rol **Editor**. Sin más permisos: la
-   documentación dice que publicar un Worker con bindings (D1, etc.) no exige permisos sobre esos recursos
-   ([Workers roles](https://developers.cloudflare.com/workers/authorization/workers/)). Cópialo: solo se muestra una vez. Nunca
-   en un archivo del repositorio.
-2. **ID de la cuenta** ([dónde está](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)).
-3. **En GitHub:** Settings → Environments → New environment → `produccion`. En *Deployment branches and tags*, *Selected
-   branches* → `main`. Dentro, dos *environment secrets*: `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`. (Como secretos del
-   repositorio también funcionan, pero cualquier rama podría llegar a leerlos con otro flujo.)
-4. **Unir a `main` y subir** (con tu permiso). Si `git push` rechaza el archivo del flujo, a la credencial le falta el permiso
-   `workflow`. Esa primera vez publican los dos, Workers Builds y GitHub, con el mismo código.
-5. Mira en la pestaña *Actions* que `publicar` termina bien. Luego **desconecta Workers Builds**: panel → Workers & Pages →
-   `incipit` → Settings → Builds → **Disconnect**.
-6. **Comprueba en producción** que se conserva todo: la app abre, se sincroniza (D1), crear una cuenta pasa Turnstile (su
-   secreto) y «Traducir» funciona (Workers AI).
+Este ajuste vive en Cloudflare, no en el repositorio. Workers Builds pone `CI=true`: el presupuesto de CPU
+(`worker/cpu.test.ts`) se ajusta a su máquina. **Pendiente:** que el usuario lo cambie y comprobarlo con una subida.
 
-**Sin confirmar** (solo se sabrá al publicar la primera vez): que baste el rol Editor de un solo Worker con `cf deploy
---prebuilt` (los ejemplos de la documentación son con `wrangler`). Si `publicar` falla por permisos (403), cambia el alcance
-del token a **todos los Workers** (rol Editor del producto Workers; el antiguo permiso «Workers Scripts: Edit» equivale) y
-vuelve a lanzar el trabajo. Las dos primeras ejecuciones en GitHub (27-12-2026) fallaron en las
-pruebas, así que `publicar` aún no ha llegado a ejecutarse. En local se han
-repetido como en GitHub (`CI=1`, `TZ=UTC`, 2 y 4 núcleos).
+`.github/workflows/pruebas.yml` pasa todo en cada push, también las e2e en Chromium, Firefox y WebKit. **No impide
+publicar**: si falla una prueba de navegador, GitHub avisa cuando ya está publicado. Por eso, antes de subir se pasan en
+local. El 27-12-2026 (`f096fc2`) pasó entero.
+
+Se descartó que publicara GitHub (opción A): exigía un token de Cloudflare en GitHub. El trabajo que lo hacía está en el
+historial (`f096fc2`, `.github/workflows/publicar.yml`), por si se retoma.
 
 ### Comprobar que un fallo impide publicar
-
-Después del paso 5 (antes, Workers Builds publicaría igual):
 
 1. Apunta la versión publicada: panel → `incipit` → Deployments.
 2. Sube a `main` un commit con una prueba que falla a propósito, por ejemplo un archivo `src/fallo.test.ts` con
    `import { expect, it } from 'vitest'` e `it('fallo a propósito', () => expect(1).toBe(2))`.
-3. En *Actions*, `pruebas` queda en rojo y `publicar`, **omitido** (*skipped*). En Deployments sigue la misma versión.
+3. En Cloudflare, la build queda en rojo y en Deployments sigue la misma versión.
 4. Deshaz el commit (`git revert`) y sube: esta vez publica, con el mismo código de antes.
 
 ## Prueba en un iPhone y en Firefox (fase 5, pendiente)

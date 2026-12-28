@@ -250,6 +250,12 @@ Sobre los dos puntos que quedaban sin decidir (27-12-2026; las listas virtualiza
 > 1. No virtualices
 > 2. Si, arreglalo, cada libro deberia subirse en suestante correspondiente
 
+## Ronda 23 — Quién publica (28-12-2026)
+
+- Tras explicarle el token de Cloudflare: «consideras que es necesario o un paso extra que lo complica todo?». Se le dieron tres
+  opciones: (A) token y que publique GitHub; (B) que Workers Builds pase los tipos y las pruebas de lógica antes de
+  publicar; (C) dejarlo como estaba. Eligió: «voy a optar por la B».
+
 ## Ronda 9 — Cierre de la sesión
 
 | Pregunta | Respuesta |

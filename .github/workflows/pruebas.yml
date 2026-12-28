@@ -1,0 +1,61 @@
+# Todas las pruebas de Incipit, también las de navegador: en cada push a main, pull request o a mano.
+#
+# No publica ni tiene ningún secreto. Publica Workers Builds (Cloudflare), que antes pasa los tipos y las pruebas de
+# lógica en su comando de build (docs/v2/README.md, «Publicar»). Si aquí falla algo de navegador, avisa: ya está publicado.
+#
+# Las acciones van fijadas por SHA (la versión, al lado) para que una etiqueta movida no cambie lo que se ejecuta.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# En los pull requests, la ejecución nueva cancela la anterior.
+concurrency:
+  group: pruebas-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CF_SEND_TELEMETRY: 'false'
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Navegadores de Playwright que usan los proyectos de playwright.config.ts (separados por espacios).
+      NAVEGADORES: chromium firefox webkit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Instalar los navegadores de Playwright
+        run: npx playwright install --with-deps $NAVEGADORES
+      - name: Tipos
+        run: npm run typecheck
+      - name: Pruebas de lógica y presupuesto de CPU
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Pruebas de extremo a extremo
+        run: npm run e2e
+      - name: Comprobar la build sin publicar
+        run: npx cf deploy --prebuilt --dry-run
+      - name: Guardar las trazas de lo que ha fallado
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trazas
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
