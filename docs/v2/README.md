@@ -51,8 +51,7 @@ Material de apoyo:
   Books (sin clave, sin medir) y el README del repositorio. En local (27-12-2026, copia limpia sin `.dev.vars` ni
   `datos/`): tipos bien, 1083 pruebas de lógica (7 saltadas; en este equipo, 1084 y 6) y 7 de CPU, 112 e2e (12 saltadas,
   entre ellas WebKit), `cf deploy --dry-run` bien y `npm audit` sin avisos.
-  **Falta, y depende del usuario:** cambiar el comando de build de Workers Builds, comprobar que un
-  fallo impide publicar, la prueba en iPhone y Firefox y la clave de Google
+  **Falta, y depende del usuario:** la prueba en iPhone y Firefox y la clave de Google
   Books. El 27-12-2026 el usuario decidió no virtualizar las listas y que cada libro suba con sus lecturas (hecho).
 
 ### Qué hay
@@ -142,7 +141,14 @@ Si algo falla, la build falla y no se publica.
 - **Comando de despliegue** (no cambia): `npx cf deploy --prebuilt`
 
 Este ajuste vive en Cloudflare, no en el repositorio. Workers Builds pone `CI=true`: el presupuesto de CPU
-(`worker/cpu.test.ts`) se ajusta a su máquina. **Pendiente:** que el usuario lo cambie y comprobarlo con una subida.
+(`worker/cpu.test.ts`) se ajusta a su máquina. Cambiado por el usuario y comprobado el 28-12-2026: publica con todo en verde
+y, con una prueba rota a propósito (`9987c62`), se para antes de construir y sigue la versión anterior.
+
+**Ojo con el panel:** si se toca `incipit` desde el panel de Cloudflare (añadir un secreto, por ejemplo), la última versión
+pasa a ser del panel y la publicación siguiente se para con «Aborting the upload operation because of conflicts», aunque las
+diferencias sean solo de forma. Se arregla publicando una vez a mano, tras mirar esas diferencias y con permiso del usuario:
+`npm run build && npx cf deploy --prebuilt --force`. Pasó el 28-12-2026 al añadir `GOOGLE_BOOKS_KEY`; los secretos se
+conservaron. No se deja `--force` puesto: ese freno evita pisar cambios.
 
 `.github/workflows/pruebas.yml` pasa todo en cada push, también las e2e en Chromium, Firefox y WebKit. **No impide
 publicar**: si falla una prueba de navegador, GitHub avisa cuando ya está publicado. Por eso, antes de subir se pasan en

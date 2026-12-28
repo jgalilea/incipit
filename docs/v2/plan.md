@@ -314,8 +314,8 @@ GitHub Actions pasa todas, sin publicar. Sustituye a la opción A del 26-12-2026
 token de Cloudflare en GitHub.
 - [x] Flujo de GitHub Actions en cada push a `main` (`.github/workflows/pruebas.yml`): tipos, pruebas, build y extremo a
   extremo en Chromium, Firefox y WebKit. Pasó entero el 27-12-2026 (`f096fc2`).
-- [ ] Usuario: cambiar el comando de build de Workers Builds (pasos en [README.md](README.md), «Publicar»).
-- [ ] Comprobar que publica con el comando nuevo y que una prueba que falla lo impide.
+- [x] Usuario: cambiar el comando de build de Workers Builds (28-12-2026; [README.md](README.md), «Publicar»).
+- [x] Comprobado el 28-12-2026 que publica con el comando nuevo y que una prueba que falla lo impide.
 - [x] AGENTS.md y `docs/v2/` al día.
 
 ### 5.2 Medir (antes de tocar nada)
@@ -378,7 +378,7 @@ Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
 
 ## Pendiente de decidir o de recibir del usuario
 
-- Fase 5, del usuario: cambiar el comando de build de Workers Builds y comprobar que un fallo impide publicar (5.1); prueba real en iPhone y Firefox (5.5); clave de Google Books (5.7).
+- Fase 5, del usuario: prueba real en iPhone y Firefox (5.5); clave de Google Books (5.7).
 - ~~Fase 5: listas virtualizadas (5.3)~~: decidido el 27-12-2026, no se hacen.
 - ~~Fase 5: subir cada libro junto con sus lecturas (5.4)~~: decidido el 27-12-2026 y hecho.
 - El repositorio no tiene `LICENSE`: sin ella nadie tiene permiso para reutilizar el código. Lo elige el usuario.
