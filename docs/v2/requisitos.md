@@ -257,6 +257,8 @@ Sobre los dos puntos que quedaban sin decidir (27-12-2026; las listas virtualiza
   publicar; (C) dejarlo como estaba. Eligió: «voy a optar por la B».
 - Google Books, con la medida delante. Primero, una clave en el servidor: «vale, hacemos la B». Al ver que la ganancia eran unos
   30 libros y que Google no deja guardar las sinopsis: «Si la ganancia es tan poca y esta tan limitada elimina google books».
+- Licencia: «quiero una licencia que obligue a mantenerse gratis como incipit». Con las opciones delante: «AGPL-3.0 quiero
+  usar, pon esa».
 
 ## Ronda 9 — Cierre de la sesión
 

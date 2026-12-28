@@ -378,7 +378,6 @@ Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
 - Fase 5, del usuario: prueba real en iPhone y Firefox (5.5).
 - ~~Fase 5: listas virtualizadas (5.3)~~: decidido el 27-12-2026, no se hacen.
 - ~~Fase 5: subir cada libro junto con sus lecturas (5.4)~~: decidido el 27-12-2026 y hecho.
-- El repositorio no tiene `LICENSE`: sin ella nadie tiene permiso para reutilizar el código. Lo elige el usuario.
 - **Limitación conocida de las traducciones** (el usuario decidió el 25-12-2026 dejarlo así de momento): hoy cada dispositivo gasta cupo de IA por la misma
   sinopsis, porque `caches.default` solo funciona con dominio propio y la app está en workers.dev. La caché de las
   consultas a Wikidata por el servidor tiene la misma limitación. Además, **cualquiera puede agotar la cuota del día en

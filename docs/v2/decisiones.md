@@ -215,6 +215,8 @@ Decidido con el usuario; tareas en [plan.md](plan.md).
 - ~~**Nada se publica sin pasar las pruebas**, con GitHub Actions, que prueba y, si todo pasa, publica (opción A)~~.
   **Cambiado el 28-12-2026 (usuario, opción B):** sigue publicando Workers Builds, que antes pasa los tipos y las pruebas de
   lógica. Las de navegador se pasan en GitHub, pero no impiden publicar.
+- **Licencia: AGPL-3.0** (usuario, 28-12-2026), a nombre de Javier Galilea. Quien publique una versión modificada, también como
+  web, tiene que compartir su código. No prohíbe cobrar; se descartaron MIT y PolyForm Noncommercial.
 - **Google Books, descartado** (usuario, 28-12-2026: «si la ganancia es tan poca y está tan limitada, elimina google books»).
   Aporta sinopsis nuevas a unos 30 de 221 libros y sus condiciones no dejan guardarlas ([analisis.md](analisis.md) §9).
 - **Recordatorio discreto de copia de seguridad.**

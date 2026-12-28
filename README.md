@@ -111,3 +111,14 @@ en [docs/v2/README.md](docs/v2/README.md).
 ## Errores y sugerencias
 
 En las [incidencias del repositorio](https://github.com/jgalilea/incipit/issues).
+
+## Licencia
+
+Copyright © 2026 Javier Galilea.
+
+Incipit es software libre con la licencia [GNU AGPL 3.0](LICENSE) (solo esa versión). Puedes usarlo, estudiarlo, modificarlo
+y compartirlo. Si distribuyes una versión modificada, o la ofreces como servicio web, tienes que publicar su código con la
+misma licencia y conservar los avisos de autoría. Se ofrece sin ninguna garantía.
+
+La tipografía Inter Tight tiene su propia licencia, [SIL Open Font 1.1](src/assets/fonts/LICENSE-OFL.txt). Las portadas,
+sinopsis y demás datos de los libros son de sus dueños y no forman parte de este repositorio.

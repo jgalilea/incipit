@@ -8,8 +8,14 @@ import { syntheticBackup } from './biblioteca'
 import { mockOpenLibrary } from './catalog'
 
 const N = 1000
+/**
+ * Las máquinas de GitHub son más lentas y su velocidad varía mucho (la imagen, de 8 a 18 s): allí, el doble de
+ * tiempo. En local, los presupuestos de siempre.
+ */
+const SLOW = process.env.CI ? 2 : 1
 
-async function timed(label: string, budget: number, act: () => Promise<unknown>) {
+async function timed(label: string, base: number, act: () => Promise<unknown>) {
+  const budget = base * SLOW
   const t0 = Date.now()
   await act()
   const ms = Date.now() - t0
@@ -23,7 +29,7 @@ async function throttle(page: Page) {
 }
 
 test('biblioteca de 1.000 libros: cada pantalla se pinta a tiempo', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(120_000 * SLOW)
   await page.clock.setFixedTime(new Date('2026-12-21T10:00:00+01:00'))
   await mockOpenLibrary(page)
   await page.goto('/ajustes')
@@ -82,7 +88,7 @@ test('biblioteca de 1.000 libros: cada pantalla se pinta a tiempo', async ({ pag
   await page.getByRole('button', { name: 'Siempre', exact: true }).click()
   await timed('Resumen: imagen «Completa» 9:16', 15000, async () => {
     await page.getByRole('button', { name: 'Crear la imagen' }).click()
-    await expect(page.locator('img.export-preview')).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('img.export-preview')).toBeVisible({ timeout: 15_000 * SLOW })
   })
 })
 
