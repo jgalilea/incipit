@@ -393,6 +393,8 @@ Hecho el 27-12-2026 (antes y después, en [analisis.md](analisis.md) §13).
 
 ## Futuro, por investigar (sin decidir)
 
+- **Dominio propio** en vez de `workers.dev` (29-12-2026). Plan completo en [mudanza-dominio.md](mudanza-dominio.md). Mejor antes de
+  enseñar la app a desconocidos: los datos de cada navegador van ligados a la dirección.
 - **Durable Objects en vez de D1 para la sincronización** (apuntado por el usuario el 28-12-2026). Un objeto por cuenta, con su
   propia base SQLite. Hoy no hace falta: el dispositivo es la copia principal y la fusión por campo no depende del orden.
   - **Qué aportaría:** cambios al instante entre dispositivos abiertos (WebSockets), escrituras de una cuenta en cola sin
