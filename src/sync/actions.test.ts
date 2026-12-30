@@ -162,6 +162,30 @@ describe('vincular y desvincular', () => {
   })
 })
 
+describe('desvinculado desde fuera sin haber sincronizado aún', () => {
+  it.each([
+    ['borrar los datos del servidor', (d: Awaited<ReturnType<typeof device>>): Promise<unknown> => d.actions.deleteServerData()],
+    ['pedir un código', (d: Awaited<ReturnType<typeof device>>): Promise<unknown> => d.actions.createLinkCode()],
+    ['cargar la pantalla', (d: Awaited<ReturnType<typeof device>>): Promise<unknown> => d.actions.loadAccount()],
+    ['crear una clave nueva', (d: Awaited<ReturnType<typeof device>>): Promise<unknown> => d.actions.rotateKey()],
+  ])('al %s, queda como desvinculado en el momento y sin la clave', async (_, run) => {
+    const movil = await device('movil')
+    const key = await activate(movil)
+    const tableta = await device('tableta')
+    await linkWithKey(tableta, key)
+    const info = await on(movil, () => movil.actions.loadAccount())
+    await on(movil, () => movil.actions.removeDevice(info.devices.find((d) => !d.current)!.id))
+
+    await expect(on(tableta, () => run(tableta))).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(tableta.state.getSyncStatus().phase).toBe('lost')
+    const state = await tableta.state.loadSyncState()
+    expect(state).toMatchObject({ linked: false, lost: true })
+    expect(state.key).toBeUndefined()
+    // Los datos del servidor siguen: quien lo quitó sigue como estaba.
+    expect((await on(movil, () => movil.actions.loadAccount())).devices).toHaveLength(1)
+  })
+})
+
 describe('clave nueva', () => {
   it('la anterior deja de valer; este dispositivo guarda la nueva y el otro olvida la que tenía', async () => {
     const movil = await device('movil')

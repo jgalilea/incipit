@@ -478,14 +478,7 @@ async function run(force: boolean): Promise<void> {
 async function handleError(e: unknown, lastSync?: number): Promise<void> {
   const code = e instanceof SyncApiError ? e.code : 'server'
   syncLog(`sincronización: error ${code}${e instanceof SyncApiError ? '' : ` (${e instanceof Error ? e.message : String(e)})`}`)
-  if (code === 'unauthorized') {
-    // La sesión ya no existe: se desvinculó desde otro dispositivo o se borraron los datos.
-    // La clave se olvida también (si el dispositivo se perdió, que no sirva para volver a entrar).
-    epoch++
-    setSyncStatus({ phase: 'lost' })
-    await local(resetSyncState({ lost: true }), 'desvincular').catch(() => undefined)
-    return
-  }
+  if (code === 'unauthorized') return markLost()
   const offline = code === 'network' || (typeof navigator !== 'undefined' && navigator.onLine === false)
   setSyncStatus({ phase: offline ? 'offline' : 'error', error: code, lastSync })
   // Sin espacio incluso sin subir nada: reintentar no sirve; se vuelve a probar al abrir la app o a mano.
@@ -507,6 +500,18 @@ async function handleError(e: unknown, lastSync?: number): Promise<void> {
 }
 
 /* ------------------------------------------------------ vincular y desvincular */
+
+/**
+ * La sesión ya no existe: se desvinculó desde otro dispositivo o se borraron los datos. Lo puede
+ * descubrir una sincronización o un botón de la pantalla. La clave se olvida también (si el
+ * dispositivo se perdió, que no sirva para volver a entrar).
+ */
+export async function markLost(): Promise<void> {
+  epoch++
+  clearTimeout(timer)
+  setSyncStatus({ phase: 'lost' })
+  await local(resetSyncState({ lost: true }), 'desvincular').catch(() => undefined)
+}
 
 /** Marca todo como pendiente de subir (al vincular: las dos bibliotecas se juntan). */
 export async function markAllDirty(): Promise<void> {

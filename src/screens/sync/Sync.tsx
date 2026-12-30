@@ -125,6 +125,10 @@ export function Sync({ link = false }: { link?: boolean }) {
 
 function Intro({ state, onActivate, onLink }: { state: SyncState; onActivate: () => void; onLink: () => void }) {
   const books = useBooks()
+  // Se puede llegar aquí desde el final del panel (al descubrir que ya no está vinculado): que se vea el aviso.
+  useEffect(() => {
+    if (state.lost) scrollTo(0, 0)
+  }, [state.lost])
   return (
     <main className="screen sync">
       <nav className="subnav caps">

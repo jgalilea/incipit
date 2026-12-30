@@ -252,6 +252,8 @@ records    (user_id, kind, id, seq INT, data TEXT, PRIMARY KEY (user_id, kind, i
   creó una nueva y entonces la olvida.
 - **La clave se olvida** también si el dispositivo pierde la sesión (401: lo desvincularon o se borraron los datos). Si
   el dispositivo se perdió, que no sirva para volver a entrar.
+  El 401 cuenta venga de donde venga, de una sincronización o de un botón de la pantalla: pasa a «Desvinculado» en el
+  momento (30-12-2026: antes los botones solo enseñaban el error y el panel seguía como si estuviera vinculado).
 - **La cuenta atrás del código** va con el reloj del propio dispositivo desde que llega (10 minutos), no con la hora del
   servidor: con la hora del móvil desajustada salían cifras absurdas.
 - **Relojes por campo monótonos:** un cambio local siempre toma una hora posterior a todo lo que ya sabía el registro,

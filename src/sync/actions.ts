@@ -4,13 +4,26 @@
  * una clave nueva y añadir passkeys. Se carga con esa pantalla.
  */
 import { api, deviceName, SyncApiError } from './api'
-import { startLinked, stopLinked } from './engine'
+import { markLost, startLinked, stopLinked } from './engine'
 import { isCode, isKey, normalize } from './key'
 import { syncLog } from './log'
 import type { AccountInfo } from './protocol'
 import { limitResetTime, loadSyncState, saveSyncState } from './state'
 
 export { SyncApiError }
+
+/**
+ * Para lo que exige estar vinculado: si el servidor ya no reconoce la sesión, este dispositivo pasa a
+ * «Desvinculado» en el momento, sin esperar a la siguiente sincronización.
+ */
+async function linked<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request
+  } catch (e) {
+    if (e instanceof SyncApiError && e.code === 'unauthorized') await markLost()
+    throw e
+  }
+}
 
 /** Huella de la clave (como `AccountInfo.keyId`): el principio de su SHA-256. Sin Web Crypto (http en la red local), nada. */
 export async function keyIdOf(key: string): Promise<string | undefined> {
@@ -78,9 +91,9 @@ export async function linkWithPasskey(onLinked?: () => void): Promise<void> {
 /** Añade una passkey a la cuenta desde este dispositivo (ya vinculado). */
 export async function addPasskey(): Promise<void> {
   const { startRegistration } = await import('@simplewebauthn/browser')
-  const { challengeId, options } = await api.passkeyRegisterOptions()
+  const { challengeId, options } = await linked(api.passkeyRegisterOptions())
   const response = await startRegistration({ optionsJSON: options as never })
-  await api.passkeyRegister(challengeId, response, deviceName())
+  await linked(api.passkeyRegister(challengeId, response, deviceName()))
 }
 
 /** ¿Puede este navegador usar passkeys? */
@@ -93,7 +106,7 @@ export function passkeysSupported(): boolean {
  * clave nueva, la que guardaba este ya no vale: se olvida.
  */
 export async function loadAccount(): Promise<AccountInfo> {
-  const info = await api.account()
+  const info = await linked(api.account())
   const state = await loadSyncState()
   if (state.key && state.keyId && info.keyId !== state.keyId) await saveSyncState({ key: undefined, keyId: undefined })
   return info
@@ -101,25 +114,25 @@ export async function loadAccount(): Promise<AccountInfo> {
 
 /** Solo los dispositivos vinculados (la consulta ligera que hace el QR mientras se ve). */
 export async function loadDevices() {
-  return (await api.devices()).devices
+  return (await linked(api.devices())).devices
 }
 
 export async function rotateKey(): Promise<string> {
-  const { key } = await api.rotateKey()
+  const { key } = await linked(api.rotateKey())
   await saveSyncState({ key, keyId: await keyIdOf(key) })
   return key
 }
 
 export async function createLinkCode() {
-  return api.createLinkCode()
+  return linked(api.createLinkCode())
 }
 
 export async function removeDevice(id: string): Promise<void> {
-  await api.removeDevice(id)
+  await linked(api.removeDevice(id))
 }
 
 export async function removePasskey(id: string): Promise<void> {
-  await api.removePasskey(id)
+  await linked(api.removePasskey(id))
 }
 
 /** Desvincula este dispositivo (con `erase`, borra también sus libros). */
@@ -136,7 +149,7 @@ export async function unlink(erase: boolean): Promise<void> {
 
 /** Borra de verdad todo lo del servidor y desvincula todos los dispositivos. Los libros de aquí se quedan. */
 export async function deleteServerData(): Promise<void> {
-  await api.deleteAccount()
+  await linked(api.deleteAccount())
   await stopLinked(false)
 }
 

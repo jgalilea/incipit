@@ -144,6 +144,38 @@ test('activar, vincular con el código del QR, cambios que viajan, desvincular y
   await tabletCtx.close()
 })
 
+test('quitado desde otro dispositivo con la pantalla abierta: el primer botón que toca lo muestra desvinculado', async ({ browser, baseURL }) => {
+  const address = ip()
+  const { context: phoneCtx, page: phone } = await deviceContext(browser, baseURL!, address)
+  const { context: tabletCtx, page: tablet } = await deviceContext(browser, baseURL!, address)
+  await phone.goto('/ajustes/sincronizar')
+  await phone.getByRole('button', { name: 'Activar la sincronización' }).click()
+  await phone.getByRole('button', { name: 'Ya la he guardado' }).click()
+  await phone.getByRole('button', { name: 'Ahora no' }).click()
+  await phone.getByRole('button', { name: 'Mostrar QR' }).click()
+  const code = (await phone.getByTestId('link-code').innerText()).trim()
+  await tablet.goto('/ajustes/sincronizar')
+  await tablet.getByRole('button', { name: 'Vincular este dispositivo' }).click()
+  await tablet.getByLabel('Código o clave').fill(code)
+  await tablet.getByRole('button', { name: 'Vincular', exact: true }).click()
+  await expect(tablet.locator('.sync-status')).toContainText('Sincronizado')
+
+  // El móvil quita la tableta de la lista; la tableta aún no lo sabe.
+  await expect(phone.getByText(/✓ .* vinculado\./)).toBeVisible({ timeout: 10_000 })
+  await phone.getByRole('button', { name: 'Desvincular', exact: true }).click()
+  await phone.locator('.confirm').getByRole('button', { name: 'Desvincular', exact: true }).click()
+  await expect(phone.locator('.confirm')).toHaveCount(0)
+
+  await tablet.getByRole('button', { name: 'Borrar mis datos del servidor' }).click()
+  await tablet.locator('.confirm').getByRole('button', { name: 'Borrar mis datos del servidor' }).click()
+  await expect(tablet.getByText('Se desvinculó desde otro dispositivo')).toBeInViewport()
+  await expect(tablet.getByRole('button', { name: 'Activar la sincronización' })).toBeVisible()
+  await tablet.screenshot({ path: test.info().outputPath('desvinculado.png') })
+
+  await phoneCtx.close()
+  await tabletCtx.close()
+})
+
 test('passkey: se añade en un dispositivo y sirve para vincular otro', async ({ browser, baseURL }) => {
   const address = ip()
   const { context: phoneCtx, page: phone } = await deviceContext(browser, baseURL!, address)
